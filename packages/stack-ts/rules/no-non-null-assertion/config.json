@@ -1,0 +1,16 @@
+{
+  "rules": {
+    "@typescript-eslint/no-non-null-assertion": ["error"],
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "VariableDeclarator[definite=true]",
+        "message": "definite assignment `!:` is banned"
+      },
+      {
+        "selector": "PropertyDefinition[definite=true]",
+        "message": "definite assignment `!:` is banned"
+      }
+    ]
+  }
+}
