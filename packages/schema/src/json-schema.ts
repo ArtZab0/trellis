@@ -43,7 +43,7 @@ const render = (stem: string, schema: Schema.Top): GeneratedFile => {
     ...document.schema,
     ...(definitions ? { $defs: document.definitions } : {}),
   };
-  return { file: `${stem}.schema.json`, text: `${JSON.stringify(json, null, 2)}\n` };
+  return { file: `${stem}.schema.json`, text: `${JSON.stringify(json, undefined, 2)}\n` };
 };
 
 /** The JSON Schema files `pnpm gen` writes to `schemas/`, derived from the Effect Schemas. */

@@ -14,18 +14,11 @@ import {
   type Violation,
 } from "../types.js";
 
-/** Files handed to `cruise`. Others are skipped silently, like the other adapters. */
 const SUPPORTED = /\.(?:ts|tsx|mts|cts|js|mjs|cjs)$/;
 
 const PathCondition = Schema.Record(Schema.String, Schema.Unknown);
 
-/**
- * One dependency-cruiser `forbidden` rule entry as JSON (ADR-0018). `from` and `to` are
- * required. `name` comes from the Trellis rule id, so it is not allowed here, and neither is
- * `scope`: only module-level rules are supported. Unknown top-level keys are rejected. The
- * inner shape of `from`/`to` is dependency-cruiser's; `validateWithCruiser` checks it.
- * `severity: "ignore"` makes the rule silent; any other severity reports a violation.
- */
+// WHY: only `comment`, `severity`, `from` and `to` are accepted, so a config cannot set options of its own (ADR-0018).
 const DepCruiseConfig = Schema.Struct({
   comment: Schema.optionalKey(Schema.String),
   severity: Schema.optionalKey(Schema.Literals(["error", "warn", "info", "ignore"])),
@@ -65,7 +58,6 @@ const forbiddenRule = (name: string, c: DepCruiseConfig): IForbiddenRuleType => 
   to: c.to,
 });
 
-/** Options shared by validation and runs. No config file, no cache, no tsconfig is ever read. */
 const baseOptions = (
   baseDir: string,
   forbidden: ReadonlyArray<IForbiddenRuleType>,
@@ -74,13 +66,10 @@ const baseOptions = (
   cache: false,
   validate: true,
   ruleSet: { forbidden: [...forbidden] },
-  // Follow nothing: the input files are the only modules read; their imports are resolved (so
-  // `to` conditions work) but not entered.
   doNotFollow: { path: "." },
   tsPreCompilationDeps: true,
 });
 
-/** dependency-cruiser's own validation (schema, unsafe regexes) by cruising zero files. */
 const validateWithCruiser = (c: DepCruiseConfig): Effect.Effect<void, EngineConfigError> =>
   Effect.tryPromise({
     try: () => cruise([], baseOptions("/", [forbiddenRule("check", c)])),
@@ -107,12 +96,7 @@ interface Position {
   readonly col: number;
 }
 
-/**
- * Where an import of `specifier` sits in `text`: the 1-based line and column of the opening
- * quote of the first string equal to `specifier` right after `from`, `import`, `import(`,
- * `export ... from` or `require(`. dependency-cruiser exposes no position, so this is a text
- * match (a comment that looks like an import can fool it). `none` when nothing matches.
- */
+// WHY: the position is a text match of the first import of the specifier, not a parse, so it can differ from the real import site (ADR-0018).
 const findImport = (text: string, specifier: string): Option.Option<Position> => {
   const pattern = new RegExp(
     `(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)(["'\`])${escapeRegExp(specifier)}\\1`,
@@ -124,17 +108,16 @@ const findImport = (text: string, specifier: string): Option.Option<Position> =>
   return Option.some({ line: before.length, col: (before[before.length - 1] ?? "").length + 1 });
 };
 
-/**
- * Findings are per import. Each is reported on the importing file at the position of the first
- * import/export/require/dynamic import of the dependency's specifier (see `findImport`), and
- * at line 1, col 1 when that cannot be found. The target is in the message.
- */
+interface ViolationContext {
+  readonly rules: ReadonlyMap<string, LoadedRule>;
+  readonly inputs: ReadonlyMap<string, string>;
+  readonly texts: ReadonlyMap<string, string>;
+  readonly baseDir: string;
+}
+
 const toViolations = (
   result: ICruiseResult,
-  rules: ReadonlyMap<string, LoadedRule>,
-  inputs: ReadonlyMap<string, string>,
-  texts: ReadonlyMap<string, string>,
-  baseDir: string,
+  { rules, inputs, texts, baseDir }: ViolationContext,
 ): ReadonlyArray<Violation> =>
   result.summary.violations.flatMap((v) => {
     const abs = resolve(baseDir, v.from);
@@ -161,7 +144,6 @@ const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const byPosition = (a: Violation, b: Violation): number =>
   cmp(a.file, b.file) || a.line - b.line || a.col - b.col || cmp(a.message, b.message);
 
-/** Resolution like tsc/node: package `exports` conditions, `types`/`module` fields, `.d.ts`. */
 const resolveOptions = {
   extensions: [".ts", ".tsx", ".mts", ".cts", ".d.ts", ".js", ".mjs", ".cjs", ".json"],
   exportsFields: ["exports"],
@@ -202,7 +184,7 @@ const runCruise = (
         .pipe(Effect.mapError((e) => engineError(`cannot read ${abs}: ${e.message}`)));
       texts.set(abs, text);
     }
-    return [...toViolations(output, byId, inputs, texts, baseDir)].sort(byPosition);
+    return [...toViolations(output, { rules: byId, inputs, texts, baseDir })].sort(byPosition);
   });
 
 /**

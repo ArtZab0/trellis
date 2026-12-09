@@ -139,7 +139,6 @@ const sortedRules = (rules: ReadonlyArray<LoadedRule>): ReadonlyArray<LoadedRule
 const entriesOf = (rule: LoadedRule): ReadonlyArray<{ file: string; hash: string }> =>
   Option.match(rule.baseline, { onNone: () => [], onSome: (b) => b.locations });
 
-/** The files the run covered for `rule`; empty when the rule did not run. */
 const coveredFiles = (covered: Covered, rule: string): ReadonlySet<string> =>
   new Set(covered.filter((c) => c.rule === rule).flatMap((c) => c.files));
 

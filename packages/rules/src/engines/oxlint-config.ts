@@ -1,4 +1,6 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Result, Schema } from "effect";
+import { isRecord } from "../is-record.js";
+import { parseJsonText } from "../json-text.js";
 import { EngineConfigError } from "../types.js";
 
 /** A JS plugin the engine itself registers (never a rule config): its oxlint name and entry file. */
@@ -8,7 +10,6 @@ export interface OxlintPlugin {
   readonly entry: string;
 }
 
-/** oxlint's built-in plugin scopes. A rule id without a scope is a core (ESLint) rule. */
 const BUILT_IN_SCOPES: ReadonlySet<string> = new Set([
   "eslint",
   "typescript",
@@ -49,7 +50,6 @@ export const pluginScopes = (ids: ReadonlyArray<string>): ReadonlyArray<string> 
     ),
   ].sort();
 
-/** `{ rules: { "<rule id>": [severity, ...options] } }` (ADR-0018, ADR-0019). */
 const OxlintConfig = Schema.Struct({
   rules: Schema.Record(Schema.String, Schema.Array(Schema.Json)),
 });
@@ -99,11 +99,8 @@ export const parseOxlintConfig = (
   plugins: ReadonlyArray<OxlintPlugin>,
 ): Effect.Effect<OxlintRules, EngineConfigError> =>
   Effect.gen(function* () {
-    const json = yield* Effect.try({
-      try: (): unknown => JSON.parse(text),
-      catch: (e) => configError(`is not valid JSON: ${e instanceof Error ? e.message : "?"}`),
-    });
-    if (typeof json === "object" && json !== null && ("jsPlugins" in json || "plugins" in json)) {
+    const json = yield* parseJsonText(text);
+    if (isRecord(json) && ("jsPlugins" in json || "plugins" in json)) {
       return yield* configError("must not set jsPlugins or plugins; the engine registers plugins");
     }
     const decoded = Schema.decodeUnknownResult(OxlintConfig, { onExcessProperty: "error" })(json);
@@ -156,13 +153,27 @@ export interface Finding {
   readonly col: number;
 }
 
-/** `eslint(eqeqeq)` is the config key `eqeqeq`; `probe(no-foo)` is `probe/no-foo`. */
+// WHY: `eslint(eqeqeq)` maps to the config key `eqeqeq` and `probe(no-foo)` to `probe/no-foo` (ADR-0019).
 const keyOfCode = (code: string): string | undefined => {
-  const match = /^([^()]+)\((.+)\)$/.exec(code);
-  if (match === null) return undefined;
-  const [, scope, name] = match;
+  const match = Option.fromNullishOr(/^([^()]+)\((.+)\)$/.exec(code));
+  if (Option.isNone(match)) return undefined;
+  const [, scope, name] = match.value;
   if (scope === undefined || name === undefined) return undefined;
   return scope === "eslint" ? name : `${scope}/${name}`;
+};
+
+const parseJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
+
+const findingOf = (d: typeof Diagnostic.Type): Result.Result<Finding, string> => {
+  const key = d.code === undefined ? undefined : keyOfCode(d.code);
+  if (key === undefined) return Result.fail(`${d.filename}: ${d.message}`);
+  const span = d.labels?.[0]?.span;
+  return Result.succeed({
+    ruleKey: key,
+    filename: d.filename,
+    line: span?.line ?? 1,
+    col: span?.column ?? 1,
+  });
 };
 
 /**
@@ -177,33 +188,19 @@ export const parseOxlintOutput = (
       readonly _tag: "bad";
       readonly message: string;
     } => {
-  let json: unknown;
-  try {
-    json = JSON.parse(stdout);
-  } catch {
+  const json = parseJson(stdout);
+  if (Result.isFailure(json)) {
     return { _tag: "bad", message: `output is not JSON: ${stdout.slice(0, 300)}` };
   }
-  const decoded = Schema.decodeUnknownResult(Output)(json);
+  const decoded = Schema.decodeUnknownResult(Output)(json.success);
   if (decoded._tag === "Failure") {
     return { _tag: "bad", message: `unexpected output shape: ${String(decoded.failure)}` };
   }
-  const findings: Finding[] = [];
-  for (const d of decoded.success.diagnostics) {
-    const key = d.code === undefined ? undefined : keyOfCode(d.code);
-    if (key === undefined) {
-      return { _tag: "bad", message: `${d.filename}: ${d.message}` };
-    }
-    const span = d.labels?.[0]?.span;
-    findings.push({
-      ruleKey: key,
-      filename: d.filename,
-      line: span?.line ?? 1,
-      col: span?.column ?? 1,
-    });
-  }
+  const findings = Result.all(decoded.success.diagnostics.map(findingOf));
+  if (Result.isFailure(findings)) return { _tag: "bad", message: findings.failure };
   return {
     _tag: "ok",
-    findings,
+    findings: findings.success,
     files: decoded.success.number_of_files,
     rules: decoded.success.number_of_rules,
   };

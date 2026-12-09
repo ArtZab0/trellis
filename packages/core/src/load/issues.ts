@@ -3,8 +3,26 @@ import { SchemaIssue } from "effect";
 /** One leaf problem found by schema decoding, with its location in the input. */
 export interface Problem {
   readonly path: ReadonlyArray<PropertyKey>;
-  readonly issue: SchemaIssue.Issue;
+  readonly issue: LeafIssue;
 }
+
+/** The issue variants that are leaves of the issue tree (the others only wrap or group issues). */
+export type LeafIssue = Extract<
+  SchemaIssue.Issue,
+  {
+    readonly _tag:
+      | "Filter"
+      | "MissingKey"
+      | "UnexpectedKey"
+      | "InvalidType"
+      | "InvalidValue"
+      | "Forbidden"
+      | "AnyOf"
+      | "OneOf";
+  }
+>;
+
+const asLeaf = (issue: LeafIssue): LeafIssue => issue;
 
 const format = SchemaIssue.makeFormatterDefault();
 
@@ -20,15 +38,8 @@ export const problems = (
       return issue.issues.flatMap((child) => problems(child, path));
     case "Encoding":
       return problems(issue.issue, path);
-    case "Filter":
-    case "MissingKey":
-    case "UnexpectedKey":
-    case "InvalidType":
-    case "InvalidValue":
-    case "Forbidden":
-    case "AnyOf":
-    case "OneOf":
-      return [{ path, issue }];
+    default:
+      return [{ path, issue: asLeaf(issue) }];
   }
 };
 
@@ -53,15 +64,7 @@ export const fixOf = (problem: Problem, contract: string): string => {
       return `Add the required key "${key}" ${where}.`;
     case "UnexpectedKey":
       return `Remove "${key}" ${where}, or fix its spelling; it is not part of the ${contract} format.`;
-    case "Pointer":
-    case "Composite":
-    case "Encoding":
-    case "Filter":
-    case "InvalidType":
-    case "InvalidValue":
-    case "Forbidden":
-    case "AnyOf":
-    case "OneOf":
+    default:
       return `Change ${renderPath(problem.path) || "the file"} so it matches: ${messageOf(problem)}. See docs/CONTRACTS.md (${contract}).`;
   }
 };

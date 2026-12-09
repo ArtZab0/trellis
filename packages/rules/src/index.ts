@@ -33,8 +33,7 @@ export {
 export { eslintEngine } from "./engines/eslint.js";
 export { trellisEngine } from "./engines/trellis.js";
 export { engines, makeEngines } from "./engines.js";
-export { type OxlintOptions, type OxlintPlugin, oxlintEngine } from "./live/oxlint.js";
-export { dependencyCruiserEngine } from "./live/dependency-cruiser.js";
+export type { OxlintPlugin } from "./engines/oxlint-config.js";
 export {
   applyBaselines,
   BaselineWouldGrow,
