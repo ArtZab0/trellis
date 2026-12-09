@@ -11,6 +11,12 @@ export type {
   StageSummary,
 } from "./stage.js";
 
+export { type StaticOptions, staticStage } from "./stages/static.js";
+
+export { type StackRulesOptions, stackRulesStage } from "./stages/stack-rules.js";
+
+export { parseDepcruise, parseEslint, parseTsc } from "./stages/static-parse.js";
+
 export { unmeasured, unmeasuredDigest } from "./unmeasured.js";
 
 export {
