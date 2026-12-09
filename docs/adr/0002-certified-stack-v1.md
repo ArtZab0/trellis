@@ -24,3 +24,11 @@ same code run under production, test and deterministic simulation unchanged.
 ## Consequences
 - Contributors must learn Effect; the stack pack ships examples and agent skills for it.
 - A Rust stack (`stack-rs-v1`) is future work if performance demands it (e.g. flagship A throughput).
+
+## Amendments
+
+- 2026-12-09 (M2-05, approved by the owner):
+  - **Inheritance:** `extends` is allowed only when the superclass is a call expression, such as `Data.TaggedError("X")`, `Schema.Class<T>("T")(...)` or `Context.Tag("X")<...>()`. These are Effect's class factories. `extends SomeClass` (an identifier or member) stays banned.
+  - **`null` in domain types:** this means every `null` (type or value) in `src/**` outside `src/live/**`, where external APIs hand it in. `live/` converts it to `Option`.
+  - **`as const`** stays allowed. Every other `as` and `<T>x` assertion is banned.
+  - **Default exports** are banned in `src/**`. Tool config files outside `src/` (e.g. `eslint.config.js`) are out of scope.
