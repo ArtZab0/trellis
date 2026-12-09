@@ -115,6 +115,24 @@ describe("stack-ts rule packages", () => {
     ]);
   });
 
+  it("scope: no-suppressions and no-focused-tests fire in test files, the size rules do not", async () => {
+    const long = Array.from(
+      { length: 301 },
+      (_, i) => `export const a${String(i)} = ${String(i)};`,
+    );
+    const files = {
+      "src/a.test.ts": `// @ts-ignore\nit.only("a", () => {});\n${long.join("\n")}\n`,
+      "test/b.ts": `// @ts-ignore\nit.only("a", () => {});\n${long.join("\n")}\n`,
+    };
+    const suppress = ["src/a.test.ts", "test/b.ts"];
+    expect(await flaggedBy("no-suppressions", files)).toEqual(suppress);
+    expect(await flaggedBy("no-focused-tests", files)).toEqual(suppress);
+    expect(await flaggedBy("size-limits-file", files)).toEqual([]);
+    expect(await flaggedBy("size-limits-file", { "src/c.ts": `${long.join("\n")}\n` })).toEqual([
+      "src/c.ts",
+    ]);
+  });
+
   for (const id of ids) {
     it(`RULES-06 renders the violation messages for ${id}`, async () => {
       const loaded = await Effect.runPromise(loadAll);
