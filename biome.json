@@ -9,7 +9,7 @@
       "!**/dist",
       "!**/.turbo",
       "!**/fixtures",
-      "!**/vendor",
+      "!packages/stack-ts/vendor",
       "!schemas",
       "!!**/.claude"
     ]

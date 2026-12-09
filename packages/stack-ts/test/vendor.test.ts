@@ -23,7 +23,12 @@ const decodeJson = <A, I>(schema: Schema.Codec<A, I>, name: string): A =>
 
 const manifest = decodeJson(Schema.Record(Schema.String, Schema.String), "MANIFEST.sha256.json");
 const upstream = decodeJson(
-  Schema.Struct({ repo: Schema.String, commit: Schema.String, fetched: Schema.String }),
+  Schema.Struct({
+    repo: Schema.String,
+    commit: Schema.String,
+    fetched: Schema.String,
+    files: Schema.Array(Schema.String),
+  }),
   "UPSTREAM.json",
 );
 
@@ -40,6 +45,10 @@ describe("vendored anti-slop", () => {
   it("every file matches its manifest hash", () => {
     const wrong = onDisk.filter((f) => sha256(f) !== manifest[f]);
     expect(wrong).toEqual([]);
+  });
+
+  it("UPSTREAM.json lists exactly the manifest's files", () => {
+    expect([...upstream.files].sort()).toEqual(Object.keys(manifest).sort());
   });
 
   it("records the pinned upstream commit", () => {

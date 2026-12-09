@@ -4,7 +4,7 @@ kind: boundary
 engine: dependency-cruiser
 scope:
   include: ["**/src/**/*.{ts,tsx,mts,cts}"]
-  exclude: ["**/*.{test,spec}.{ts,tsx,mts,cts}", "**/src/live/**", "**/vendor/**"]
+  exclude: ["**/*.{test,spec}.{ts,tsx,mts,cts}", "**/src/live/**"]
 tier: 1
 message: message.md
 config: config.json

@@ -8,7 +8,7 @@ export default defineConfig(
       "**/node_modules/**",
       "**/.turbo/**",
       "**/fixtures/**",
-      "**/vendor/**",
+      "packages/stack-ts/vendor/**",
       "*.config.js",
     ],
   },
