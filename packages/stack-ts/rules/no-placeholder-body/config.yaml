@@ -1,0 +1,49 @@
+language: TypeScript
+rule:
+  any:
+    # A function, method or arrow whose body is exactly one placeholder return.
+    - all:
+        - kind: statement_block
+        - inside:
+            field: body
+            any:
+              - kind: function_declaration
+              - kind: function_expression
+              - kind: generator_function
+              - kind: generator_function_declaration
+              - kind: method_definition
+              - kind: arrow_function
+        - any:
+            - pattern: "{ return; }"
+            - pattern: "{ return undefined; }"
+            - pattern: "{ return {} as $T; }"
+            - pattern: "{ return [] as $T; }"
+    # A "not implemented" / TODO string used as the failure of Effect.fail, Effect.die,
+    # Effect.dieMessage or new Error.
+    - all:
+        - kind: string
+        - regex: "(?i)not implemented|todo"
+        - inside:
+            kind: arguments
+            stopBy: neighbor
+            inside:
+              kind: call_expression
+              stopBy: neighbor
+              has:
+                field: function
+                any:
+                  - pattern: Effect.fail
+                  - pattern: Effect.die
+                  - pattern: Effect.dieMessage
+    - all:
+        - kind: string
+        - regex: "(?i)not implemented|todo"
+        - inside:
+            kind: arguments
+            stopBy: neighbor
+            inside:
+              kind: new_expression
+              stopBy: neighbor
+              has:
+                field: constructor
+                pattern: Error
