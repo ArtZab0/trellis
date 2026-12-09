@@ -104,7 +104,7 @@ describe("ast-grep engine", () => {
   it("reports 1-based positions under the Trellis rule id", async () => {
     const rule = await loadRule(ruleDir);
     const file = join(ruleDir, "fixtures/bad/a.ts");
-    const found = await Effect.runPromise(astGrep.run([rule], [file]));
+    const found = await Effect.runPromise(astGrep.run([rule], [file], { root: "/" }));
     expect(found.map((v) => [v.rule, v.line, v.col])).toEqual([
       ["no-new-date", 1, 20],
       ["no-new-date", 2, 35],
@@ -120,7 +120,7 @@ describe("ast-grep engine", () => {
       ...base,
       configText: Option.some("language: Tsx\nrule: { pattern: new Date($$$A) }\n"),
     };
-    const found = await Effect.runPromise(astGrep.run([rule], [file]));
+    const found = await Effect.runPromise(astGrep.run([rule], [file], { root: "/" }));
     expect(found.map((v) => [v.line, v.col])).toEqual([[1, 22]]);
   });
 
@@ -178,7 +178,7 @@ describe("ast-grep engine", () => {
       configText: Option.some(`${language}rule: { pattern: new Date() }\n`),
     });
     const files = async (rule: LoadedRule) =>
-      (await Effect.runPromise(astGrep.run([rule], [ts, tsx]))).map((v) => v.file);
+      (await Effect.runPromise(astGrep.run([rule], [ts, tsx], { root: "/" }))).map((v) => v.file);
     expect(await files(withLang("language: TypeScript\n"))).toEqual([ts]);
     expect(await files(withLang("language: Tsx\n"))).toEqual([tsx]);
     expect(await files(withLang(""))).toEqual([ts, tsx]);

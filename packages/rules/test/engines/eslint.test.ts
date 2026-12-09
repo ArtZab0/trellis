@@ -91,7 +91,7 @@ describe("eslint engine", () => {
   it("reports every finding under the Trellis rule id with 1-based positions", async () => {
     const rule = await sample();
     const file = join(rule.dir, "fixtures/bad/a.ts");
-    const r = await run(Effect.suspend(() => engine.run([rule], [file])));
+    const r = await run(Effect.suspend(() => engine.run([rule], [file], { root: "/" })));
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.map((v) => [v.rule, v.line, v.col])).toEqual([
       ["no-explicit-any", 1, 17],
@@ -108,7 +108,9 @@ describe("eslint engine", () => {
     const anyEngine = await Effect.runPromise(
       eslintEngine.pipe(Effect.provideService(FileSystem.FileSystem, anyFs)),
     );
-    const r = await run(Effect.suspend(() => anyEngine.run([rule], [...skipped, bad])));
+    const r = await run(
+      Effect.suspend(() => anyEngine.run([rule], [...skipped, bad], { root: "/" })),
+    );
     if (r._tag !== "Success") throw new Error("expected success");
     expect(new Set(r.success.map((v) => v.file))).toEqual(new Set([bad]));
     const broken = "/virtual/broken.ts";
@@ -116,7 +118,7 @@ describe("eslint engine", () => {
     const virtual = await Effect.runPromise(
       eslintEngine.pipe(Effect.provideService(FileSystem.FileSystem, virtualFs)),
     );
-    const e = await run(Effect.suspend(() => virtual.run([rule], [broken])));
+    const e = await run(Effect.suspend(() => virtual.run([rule], [broken], { root: "/" })));
     if (e._tag !== "Failure") throw new Error("expected failure");
     expect(e.failure).toMatchObject({ _tag: "EngineError", engine: "eslint" });
     expect(e.failure.message).toContain(broken);
