@@ -28,7 +28,7 @@ same code run under production, test and deterministic simulation unchanged.
 ## Amendments
 
 - 2026-12-09 (M2-05, approved by the owner):
-  - **Inheritance:** `extends` is allowed only when the superclass is a call expression, such as `Data.TaggedError("X")`, `Schema.Class<T>("T")(...)` or `Context.Tag("X")<...>()`. These are Effect's class factories. `extends SomeClass` (an identifier or member) stays banned.
+  - **Inheritance:** `extends` is allowed only for a call expression whose callee chain is rooted at `Data`, `Schema`, `Context` or `Effect` (Effect's class factories), plus the non-call `Data.Class`; matched by name, so aliased imports of these namespaces are flagged. `extends SomeClass` (an identifier or member) and other calls such as `mixin(Base)` stay banned. Approved by the owner, 2026-12-09.
   - **`null` in domain types:** this means every `null` (type or value) in `src/**` outside `src/live/**`, where external APIs hand it in. `live/` converts it to `Option`.
   - **`as const`** stays allowed. Every other `as` and `<T>x` assertion is banned.
   - **Default exports** are banned in `src/**`. Tool config files outside `src/` (e.g. `eslint.config.js`) are out of scope.

@@ -1,0 +1,15 @@
+{
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "ClassDeclaration[superClass]:not([superClass.callee.object.name=/^(Data|Schema|Context|Effect)$/], [superClass.callee.callee.object.name=/^(Data|Schema|Context|Effect)$/], [superClass.callee.callee.callee.object.name=/^(Data|Schema|Context|Effect)$/], [superClass.callee.callee.callee.callee.object.name=/^(Data|Schema|Context|Effect)$/], [superClass.object.name='Data'][superClass.property.name='Class'])",
+        "message": "class inheritance is banned"
+      },
+      {
+        "selector": "ClassExpression[superClass]:not([superClass.callee.object.name=/^(Data|Schema|Context|Effect)$/], [superClass.callee.callee.object.name=/^(Data|Schema|Context|Effect)$/], [superClass.callee.callee.callee.object.name=/^(Data|Schema|Context|Effect)$/], [superClass.callee.callee.callee.callee.object.name=/^(Data|Schema|Context|Effect)$/], [superClass.object.name='Data'][superClass.property.name='Class'])",
+        "message": "class inheritance is banned"
+      }
+    ]
+  }
+}

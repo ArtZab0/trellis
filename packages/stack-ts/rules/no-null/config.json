@@ -1,0 +1,15 @@
+{
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "TSNullKeyword",
+        "message": "null is banned"
+      },
+      {
+        "selector": "Literal[raw='null']",
+        "message": "null is banned"
+      }
+    ]
+  }
+}

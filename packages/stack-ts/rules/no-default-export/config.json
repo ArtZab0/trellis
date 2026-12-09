@@ -1,0 +1,39 @@
+{
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "ExportDefaultDeclaration",
+        "message": "default export is banned"
+      },
+      {
+        "selector": "ExportNamedDeclaration > ExportSpecifier[exported.name='default']",
+        "message": "default export is banned"
+      },
+      {
+        "selector": "ExportNamedDeclaration > ExportSpecifier[exported.value='default']",
+        "message": "default export is banned"
+      },
+      {
+        "selector": "ExportAllDeclaration[exported.name='default']",
+        "message": "default export is banned"
+      },
+      {
+        "selector": "ExportAllDeclaration[exported.value='default']",
+        "message": "default export is banned"
+      },
+      {
+        "selector": "TSExportAssignment",
+        "message": "export = is banned"
+      },
+      {
+        "selector": "AssignmentExpression[left.object.name='module'][left.property.name='exports']",
+        "message": "module.exports is banned"
+      },
+      {
+        "selector": "AssignmentExpression[left.object.name='exports'][left.property.name='default']",
+        "message": "exports.default is banned"
+      }
+    ]
+  }
+}
