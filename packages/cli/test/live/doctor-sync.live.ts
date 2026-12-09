@@ -54,7 +54,10 @@ const settled = (out: Output): void => {
     return;
   }
   expect(out.exitCode, why(out)).toBe(1);
-  const lines = out.stdout.split("\n").filter((l) => /^(warning: )?[a-z]+(-[a-z]+)*[ :]/.test(l));
+  // Drift and warning lines only; sync's own `created` / `updated` report lines are not drift.
+  const lines = out.stdout
+    .split("\n")
+    .filter((l) => /^(warning: )?[a-z]+(-[a-z]+)*[ :]/.test(l) && !/^(created|updated) /.test(l));
   expect(lines.length, why(out)).toBeGreaterThan(0);
   for (const line of lines) expect(line, why(out)).toMatch(/^(warning: )?app-permissions\b/);
   expect(out.stdout, why(out)).not.toMatch(
