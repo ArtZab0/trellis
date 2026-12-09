@@ -1,5 +1,5 @@
 import { ESLint, Linter } from "eslint";
-import { Effect, FileSystem, Option, Schema } from "effect";
+import { Effect, FileSystem, Option, Result, Schema } from "effect";
 import tseslint from "typescript-eslint";
 import { parseJsonText } from "../json-text.js";
 import {
@@ -83,7 +83,7 @@ const parseConfig = (text: string): Effect.Effect<Rules, EngineConfigError> =>
     const json = yield* parseJsonText(text);
     const decoded = Schema.decodeUnknownResult(EslintConfig, { onExcessProperty: "error" })(json);
 
-    if (decoded._tag === "Failure") {
+    if (Result.isFailure(decoded)) {
       return yield* configError(
         `must be { "rules": { "<rule id>": [severity, ...options] } }: ${String(decoded.failure)}`,
       );
@@ -172,7 +172,7 @@ const runBatch = (batch: ReadonlyArray<Configured>, texts: Texts) => {
 
 const configure = (rule: LoadedRule): Effect.Effect<Configured, EngineError> =>
   Effect.gen(function* () {
-    if (rule.configText._tag === "None") {
+    if (Option.isNone(rule.configText)) {
       return yield* failure(`rule ${rule.pkg.id} has no config for the eslint engine`);
     }
 

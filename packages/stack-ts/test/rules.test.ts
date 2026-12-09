@@ -14,7 +14,7 @@ import { Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
 import { loadRules, makeEngines, lockedRuleIds, runRules, testRule } from "@trellis/rules";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { stackTsOxlintPlugins } from "../src/index.js";
+import { stackTsOxlintPlugins } from "../src/live/plugins.js";
 import { diskFs } from "./disk-fs.js";
 
 const rulesDir = fileURLToPath(new URL("../rules", import.meta.url));

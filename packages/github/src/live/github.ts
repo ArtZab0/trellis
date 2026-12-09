@@ -18,7 +18,7 @@ type Change = "created" | "updated" | "unchanged";
 
 type Call = (req: Omit<ApiRequest, "auth"> & { readonly auth?: string }) => ReturnType<typeof send>;
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+const same = <A>(a: A, b: A): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 const rulesetOps = (call: Call, base: string) => {
   const rulesets = Effect.gen(function* () {

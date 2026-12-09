@@ -31,14 +31,11 @@ const compareViolations = (a: Violation, b: Violation): number =>
   cmp(a.message, b.message) ||
   cmp(a.fix ?? "", b.fix ?? "");
 
-const canonicalViolation = (v: Violation) => ({
-  rule: v.rule,
-  file: v.file,
-  line: v.line,
-  col: v.col,
-  message: v.message,
-  ...(v.fix === undefined ? {} : { fix: v.fix }),
-});
+const canonicalViolation = (v: Violation) => {
+  const base = { rule: v.rule, file: v.file, line: v.line, col: v.col, message: v.message };
+
+  return v.fix === undefined ? base : { ...base, fix: v.fix };
+};
 
 /** Canonical JSON for a report: fixed key order, sorted contents, two-space indent, trailing newline. */
 export const serializeReport = (report: RuleReport): string =>
@@ -129,7 +126,7 @@ const runGroup = (
 
     const covered = group.map((r) => ({
       rule: r.pkg.id,
-      files: [...new Set(inScope.map(rel).filter((f) => matches(r, f)))].sort(cmp),
+      files: [...new Set(inScope.flatMap((f) => (matches(r, rel(f)) ? [rel(f)] : [])))].sort(cmp),
     }));
 
     if (inScope.length === 0) return { violations: [], covered };

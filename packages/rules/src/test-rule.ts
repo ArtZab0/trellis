@@ -1,6 +1,6 @@
 import { Data, Effect, Path } from "effect";
 import { renderMessage } from "./message.js";
-import { EngineError, Engines, type LoadedRule, type Violation } from "./types.js";
+import { type Engine, EngineError, Engines, type LoadedRule, type Violation } from "./types.js";
 
 /** The rule names an engine that is not registered. */
 export class EngineNotRegistered extends Data.TaggedError("EngineNotRegistered")<{
@@ -25,6 +25,29 @@ export interface RuleTestResult {
   readonly passed: boolean;
   readonly failures: ReadonlyArray<FixtureFailure>;
 }
+
+const runFixtures = (
+  engine: Engine,
+  loaded: LoadedRule,
+  abs: (rel: string) => string,
+): Effect.Effect<ReadonlyArray<Violation>, EngineError> =>
+  Effect.gen(function* () {
+    const { dir, pkg, fixtures } = loaded;
+
+    if (engine.fixtureRoot !== "fixtures") {
+      return yield* engine.run([loaded], [...fixtures.bad, ...fixtures.good].map(abs), {
+        root: dir,
+      });
+    }
+
+    const bad = yield* engine.run([loaded], fixtures.bad.map(abs), { root: abs(pkg.fixtures.bad) });
+
+    const good = yield* engine.run([loaded], fixtures.good.map(abs), {
+      root: abs(pkg.fixtures.good),
+    });
+
+    return [...bad, ...good];
+  });
 
 /**
  * Runs the rule's engine over its bad and good fixtures. Every bad file must produce at least
@@ -51,17 +74,7 @@ export const testRule = (
     const abs = (rel: string) => path.normalize(path.resolve(dir, rel));
     const inputs = new Set([...fixtures.bad, ...fixtures.good].map(abs));
 
-    const seen =
-      engine.fixtureRoot === "fixtures"
-        ? [
-            ...(yield* engine.run([loaded], fixtures.bad.map(abs), {
-              root: abs(pkg.fixtures.bad),
-            })),
-            ...(yield* engine.run([loaded], fixtures.good.map(abs), {
-              root: abs(pkg.fixtures.good),
-            })),
-          ]
-        : yield* engine.run([loaded], [...inputs], { root: dir });
+    const seen = yield* runFixtures(engine, loaded, abs);
 
     const mine = seen
       .filter((v) => v.rule === pkg.id)

@@ -14,14 +14,14 @@ export interface DesiredSettings {
 export const requiredChecks: ReadonlyArray<string> = ["trellis/gate", "trellis/policy"];
 
 /** What the Trellis GitHub App needs: post checks, label and review PRs, read code, sync rulesets. */
-export const requiredAppPermissions: Readonly<Record<string, Access>> = {
+export const requiredAppPermissions = {
   administration: "write",
   checks: "write",
   contents: "write",
   issues: "write",
   metadata: "read",
   pull_requests: "write",
-};
+} satisfies Readonly<Record<string, Access>>;
 
 const fixedLabels: ReadonlyArray<Label> = [
   {

@@ -171,7 +171,7 @@ export const applyBaselines = (
     const mine = located.filter((l) => l.violation.rule === rule.pkg.id);
     const here = new Set(mine.map((l) => l.hash));
     const kept = entries.filter((e) => present.has(e.file) && !files.has(e.file));
-    const newViolations = mine.filter((l) => !known.has(l.hash)).map((l) => l.violation);
+    const newViolations = mine.flatMap((l) => (known.has(l.hash) ? [] : [l.violation]));
 
     return {
       rule: rule.pkg.id,
@@ -179,8 +179,9 @@ export const applyBaselines = (
       count: kept.length + mine.length,
       newViolations,
       fixed: entries
-        .filter((e) => !present.has(e.file) || (files.has(e.file) && !here.has(e.hash)))
-        .map((e) => e.hash)
+        .flatMap((e) =>
+          !present.has(e.file) || (files.has(e.file) && !here.has(e.hash)) ? [e.hash] : [],
+        )
         .sort(cmp),
       verdict: newViolations.length === 0 ? "pass" : "fail",
     };

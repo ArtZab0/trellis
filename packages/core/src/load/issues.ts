@@ -1,4 +1,4 @@
-import { SchemaIssue } from "effect";
+import { Match, Predicate, SchemaIssue } from "effect";
 
 /** One leaf problem found by schema decoding, with its location in the input. */
 export interface Problem {
@@ -31,22 +31,18 @@ export const problems = (
   issue: SchemaIssue.Issue,
   path: ReadonlyArray<PropertyKey> = [],
 ): ReadonlyArray<Problem> => {
-  switch (issue._tag) {
-    case "Pointer":
-      return problems(issue.issue, [...path, ...issue.path]);
-    case "Composite":
-      return issue.issues.flatMap((child) => problems(child, path));
-    case "Encoding":
-      return problems(issue.issue, path);
-    default:
-      return [{ path, issue: asLeaf(issue) }];
-  }
+  return Match.value(issue).pipe(
+    Match.tag("Pointer", (i) => problems(i.issue, [...path, ...i.path])),
+    Match.tag("Composite", (i) => i.issues.flatMap((child) => problems(child, path))),
+    Match.tag("Encoding", (i) => problems(i.issue, path)),
+    Match.orElse((leaf) => [{ path, issue: asLeaf(leaf) }]),
+  );
 };
 
 /** Renders a path as `adapters.agents[0].runner`. */
 export const renderPath = (path: ReadonlyArray<PropertyKey>): string =>
   path.reduce<string>((acc, key) => {
-    if (typeof key === "number") return `${acc}[${String(key)}]`;
+    if (Predicate.isNumber(key)) return `${acc}[${String(key)}]`;
     const name = String(key);
 
     return acc === "" ? name : `${acc}.${name}`;
@@ -61,12 +57,16 @@ export const fixOf = (problem: Problem, contract: string): string => {
   const parent = renderPath(problem.path.slice(0, -1));
   const where = parent === "" ? "at the top level" : `under ${parent}`;
 
-  switch (problem.issue._tag) {
-    case "MissingKey":
-      return `Add the required key "${key}" ${where}.`;
-    case "UnexpectedKey":
-      return `Remove "${key}" ${where}, or fix its spelling; it is not part of the ${contract} format.`;
-    default:
-      return `Change ${renderPath(problem.path) || "the file"} so it matches: ${messageOf(problem)}. See docs/CONTRACTS.md (${contract}).`;
-  }
+  return Match.value(problem.issue).pipe(
+    Match.tag("MissingKey", () => `Add the required key "${key}" ${where}.`),
+    Match.tag(
+      "UnexpectedKey",
+      () =>
+        `Remove "${key}" ${where}, or fix its spelling; it is not part of the ${contract} format.`,
+    ),
+    Match.orElse(
+      () =>
+        `Change ${renderPath(problem.path) || "the file"} so it matches: ${messageOf(problem)}. See docs/CONTRACTS.md (${contract}).`,
+    ),
+  );
 };

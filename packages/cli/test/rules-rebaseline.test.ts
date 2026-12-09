@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hashLocation } from "@trellis/rules";
+import { stackTsOxlintPlugins } from "@trellis/stack-ts/live/plugins";
 import { Effect, FileSystem } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { commands, type Output, runCli } from "../src/index.js";
@@ -103,9 +104,10 @@ const project = (): string => {
 
 const rebaseline = (root: string, extra: ReadonlyArray<string> = []): Promise<Output> =>
   Effect.runPromise(
-    runCli(commands, ["rules", "rebaseline", ...extra], { cwd: root }).pipe(
-      Effect.provideService(FileSystem.FileSystem, nodeFileSystem),
-    ),
+    runCli(commands, ["rules", "rebaseline", ...extra], {
+      cwd: root,
+      plugins: stackTsOxlintPlugins,
+    }).pipe(Effect.provideService(FileSystem.FileSystem, nodeFileSystem)),
   );
 
 const baselinePath = (root: string): string => join(root, "rules", RULE, "baseline.json");
@@ -215,6 +217,7 @@ describe("trellis rules rebaseline", () => {
     const out = await Effect.runPromise(
       runCli(commands, ["rules", "rebaseline", "--root", basename(root)], {
         cwd: dirname(root),
+        plugins: stackTsOxlintPlugins,
       }).pipe(Effect.provideService(FileSystem.FileSystem, nodeFileSystem)),
     );
 

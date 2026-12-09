@@ -1,4 +1,5 @@
 import type { CodeHostShape } from "@trellis/github";
+import type { OxlintPlugin } from "@trellis/rules";
 import { Data, Effect, type FileSystem, Result, Schema, SchemaIssue } from "effect";
 import { type Flags, parseArgv } from "./args.js";
 
@@ -23,6 +24,11 @@ export interface Context {
    * call it; the bin builds the live one in `live/`, tests pass a `recordedFake` host.
    */
   readonly connect?: (repo: string | undefined) => Effect.Effect<CodeHostShape, ConfigError>;
+  /**
+   * The oxlint JS plugins the rule engine registers for `check` and `rules rebaseline`. The bin
+   * passes the stack's vendored plugins from `live/`; with none, oxlint rules fail to configure.
+   */
+  readonly plugins?: ReadonlyArray<OxlintPlugin>;
 }
 
 /** Opens the code host of a command's context, or a config error when none is wired. */

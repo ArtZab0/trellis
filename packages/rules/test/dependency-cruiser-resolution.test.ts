@@ -130,7 +130,7 @@ describe("dependency-cruiser resolution (no-unresolvable-import)", () => {
       "packages/rules/src/index.ts",
       "packages/rules/src/run-rules.ts",
       "packages/core/src/index.ts",
-      "packages/stack-ts/src/index.ts",
+      "packages/stack-ts/src/live/plugins.ts",
       "packages/stack-ts/test/rules.test.ts",
     ];
 

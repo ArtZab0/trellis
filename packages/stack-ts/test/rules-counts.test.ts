@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { loadRules, makeEngines, runRules } from "@trellis/rules";
 import { describe, expect, it } from "vitest";
-import { stackTsOxlintPlugins } from "../src/index.js";
+import { stackTsOxlintPlugins } from "../src/live/plugins.js";
 import { diskFs } from "./disk-fs.js";
 
 const rulesDir = fileURLToPath(new URL("../rules", import.meta.url));

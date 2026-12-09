@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { stackTsOxlintPlugins } from "@trellis/stack-ts/live/plugins";
 import { Effect, FileSystem } from "effect";
 import { commands } from "../commands.js";
 import { runCli } from "../registry.js";
@@ -9,6 +10,7 @@ const output = await Effect.runPromise(
   runCli(commands, process.argv.slice(2), {
     cwd: process.cwd(),
     connect: connectGitHub(process.cwd()),
+    plugins: stackTsOxlintPlugins,
   }).pipe(Effect.provideService(FileSystem.FileSystem, nodeFileSystem)),
 );
 

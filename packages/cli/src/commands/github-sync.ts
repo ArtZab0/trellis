@@ -41,8 +41,8 @@ export const githubSyncCommand = defineCommand({
         drift.filter((d) => !d.fixable),
       );
     }).pipe(
-      Effect.mapError((e) =>
-        e._tag === "CodeHostError" ? new ConfigError({ message: `GitHub: ${e.message}` }) : e,
+      Effect.catchTag("CodeHostError", (e) =>
+        Effect.fail(new ConfigError({ message: `GitHub: ${e.message}` })),
       ),
     ),
 });

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hashLocation } from "@trellis/rules";
+import { stackTsOxlintPlugins } from "@trellis/stack-ts/live/plugins";
 import { Effect, FileSystem, Schema } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { commands, type Output, runCli } from "../src/index.js";
@@ -73,7 +74,7 @@ const project = (config: string = "rules:\n  exclude: [rules/**]\n"): string => 
 
 const check = (root: string, extra: ReadonlyArray<string> = []): Promise<Output> =>
   Effect.runPromise(
-    runCli(commands, ["check", ...extra], { cwd: root }).pipe(
+    runCli(commands, ["check", ...extra], { cwd: root, plugins: stackTsOxlintPlugins }).pipe(
       Effect.provideService(FileSystem.FileSystem, nodeFileSystem),
     ),
   );
@@ -281,4 +282,24 @@ describe("trellis check", () => {
   it("rejects unknown flags", async () => {
     expect((await check(project(), ["--nope"])).exitCode).toBe(2);
   });
+
+  // RULES-07: the repo's own config and stack rules fail on a planted suppression.
+  it("fails on a planted suppression under the repo's real config", async () => {
+    const root = mkdtempSync(join(tmpdir(), "trellis-check-"));
+    dirs.push(root);
+    cpSync(join(here, "../../../.trellis/trellis.yaml"), join(root, ".trellis/trellis.yaml"));
+    cpSync(stackRules, join(root, "packages/stack-ts/rules"), { recursive: true });
+    put(root, "packages/demo/src/a.ts", "export const a = 1;\n");
+    const clean = await check(root);
+    expect(clean.stdout).toMatch(/No violations; 0 baselined; 46 rule\(s\)/);
+    expect(clean.exitCode).toBe(0);
+    put(
+      root,
+      "packages/demo/src/a.ts",
+      "// eslint-disable-next-line no-console\nexport const a = 1;\n",
+    );
+    const planted = await check(root);
+    expect(planted.exitCode).toBe(1);
+    expect(planted.stdout).toMatch(/^packages\/demo\/src\/a\.ts:1:\d+ no-suppressions \S/);
+  }, 60_000);
 });

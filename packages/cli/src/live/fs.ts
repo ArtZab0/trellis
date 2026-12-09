@@ -12,12 +12,25 @@ import { Brand, Effect, FileSystem, Option, PlatformError } from "effect";
 
 const byteSize = Brand.nominal<FileSystem.File.Info["size"]>();
 
+const reasonByCode = new Map<string, PlatformError.SystemErrorTag>([
+  ["ENOENT", "NotFound"],
+  ["EEXIST", "AlreadyExists"],
+  ["EACCES", "PermissionDenied"],
+  ["EPERM", "PermissionDenied"],
+]);
+
+const reasonOf = (cause: Error | string): PlatformError.SystemErrorTag => {
+  const code = cause instanceof Error && "code" in cause ? String(cause.code) : "";
+
+  return reasonByCode.get(code) ?? "Unknown";
+};
+
 const attempt = <A>(method: string, path: string, run: () => A) =>
   Effect.try({
     try: run,
     catch: (cause) =>
       PlatformError.systemError({
-        _tag: "Unknown",
+        _tag: reasonOf(cause instanceof Error ? cause : String(cause)),
         module: "FileSystem",
         method,
         description: cause instanceof Error ? cause.message : String(cause),

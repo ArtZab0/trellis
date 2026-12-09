@@ -5,7 +5,7 @@ import {
   type ICruiseOptions,
   type ICruiseResult,
 } from "dependency-cruiser";
-import { Effect, FileSystem, Option, Result, Schema } from "effect";
+import { Effect, FileSystem, Option, Predicate, Result, Schema } from "effect";
 import {
   type Engine,
   EngineConfigError,
@@ -34,9 +34,11 @@ const engineError = (message: string) => new EngineError({ engine: "dependency-c
 const describeCause = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
 
+const parseJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
+
 const readConfig = (text: string): Result.Result<DepCruiseConfig, EngineConfigError> =>
   Result.try({
-    try: (): unknown => JSON.parse(text),
+    try: () => parseJson(text),
     catch: (cause) => configError(`not valid JSON: ${describeCause(cause)}`),
   }).pipe(
     Result.flatMap((raw) =>
@@ -52,13 +54,16 @@ const readConfig = (text: string): Result.Result<DepCruiseConfig, EngineConfigEr
     ),
   );
 
-const forbiddenRule = (name: string, c: DepCruiseConfig): IForbiddenRuleType => ({
-  name,
-  severity: c.severity ?? "error",
-  ...(c.comment === undefined ? {} : { comment: c.comment }),
-  from: c.from,
-  to: c.to,
-});
+const forbiddenRule = (name: string, c: DepCruiseConfig): IForbiddenRuleType => {
+  const base: IForbiddenRuleType = {
+    name,
+    severity: c.severity ?? "error",
+    from: c.from,
+    to: c.to,
+  };
+
+  return c.comment === undefined ? base : { ...base, comment: c.comment };
+};
 
 const baseOptions = (
   baseDir: string,
@@ -82,7 +87,7 @@ const decodeConfig = (text: string): Effect.Effect<void, EngineConfigError> =>
   Effect.fromResult(readConfig(text)).pipe(Effect.flatMap(validateWithCruiser));
 
 const prepare = (rule: LoadedRule): Result.Result<IForbiddenRuleType, EngineError> => {
-  if (rule.configText._tag === "None") {
+  if (Option.isNone(rule.configText)) {
     return Result.fail(engineError(`rule ${rule.pkg.id}: has no config`));
   }
 
@@ -172,20 +177,25 @@ const runCruise = (
     const hasTsConfig = yield* fs.exists(tsConfigPath).pipe(Effect.orElseSucceed(() => false));
     const inputs = new Map(files.map((f) => [resolve(baseDir, f), f] as const));
 
+    const base: ICruiseOptions = {
+      ...baseOptions(baseDir, forbidden),
+      enhancedResolveOptions: resolveOptions,
+    };
+
+    const options: ICruiseOptions = hasTsConfig
+      ? { ...base, tsConfig: { fileName: tsConfigPath } }
+      : base;
+
     const { output } = yield* Effect.tryPromise({
       try: () =>
         cruise(
           [...inputs.keys()].map((abs) => relative(baseDir, abs)),
-          {
-            ...baseOptions(baseDir, forbidden),
-            ...(hasTsConfig ? { tsConfig: { fileName: tsConfigPath } } : {}),
-            enhancedResolveOptions: resolveOptions,
-          },
+          options,
         ),
       catch: (cause) => engineError(`cruise failed: ${describeCause(cause)}`),
     });
 
-    if (typeof output === "string") return yield* engineError("cruise returned text, not a result");
+    if (Predicate.isString(output)) return yield* engineError("cruise returned text, not a result");
     const byId = new Map(rules.map((r) => [r.pkg.id, r] as const));
     const importers = [...new Set(output.summary.violations.map((v) => resolve(baseDir, v.from)))];
     const texts = new Map<string, string>();

@@ -5,13 +5,13 @@ import {
   locate,
   lockedRuleIds,
   makeEngines,
+  type OxlintPlugin,
   type RuleReport,
   runRules,
   serializeReport,
   type Violation,
 } from "@trellis/rules";
-import { stackTsOxlintPlugins } from "@trellis/stack-ts";
-import { Effect, FileSystem, Path, Schema } from "effect";
+import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import { minimatch } from "minimatch";
 import { cmp, listFiles } from "../files.js";
 import { ConfigError, defineCommand, type Report } from "../registry.js";
@@ -85,7 +85,7 @@ const render = (o: Outcome): Effect.Effect<Report, ConfigError> =>
     })),
   );
 
-const check = (root: string) =>
+const check = (root: string, plugins: ReadonlyArray<OxlintPlugin>) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
 
@@ -129,7 +129,7 @@ const check = (root: string) =>
       exclude,
       warnings,
     });
-  }).pipe(Effect.provide(makeEngines({ plugins: stackTsOxlintPlugins })));
+  }).pipe(Effect.provide(makeEngines({ plugins })));
 
 const requireDirs = (
   given: ReadonlyArray<string>,
@@ -141,7 +141,7 @@ const requireDirs = (
     for (const [i, dir] of resolved.entries()) {
       const info = yield* Effect.option(fs.stat(dir));
 
-      if (info._tag === "None" || info.value.type !== "Directory") {
+      if (Option.isNone(info) || info.value.type !== "Directory") {
         return yield* config(
           `rules.dirs entry "${given[i] ?? dir}" does not exist or is not a directory`,
         );
@@ -149,8 +149,8 @@ const requireDirs = (
     }
   });
 
-const defectMessage = (defect: unknown): string => {
-  const text = defect instanceof Error ? defect.message : String(defect);
+const defectMessage = (cause: unknown): string => {
+  const text = cause instanceof Error ? cause.message : String(cause);
 
   return `trellis check: a rule engine crashed: ${text.split("\n")[0] ?? ""}`.slice(0, 300);
 };
@@ -172,7 +172,7 @@ export const checkCommand = defineCommand({
     Effect.gen(function* () {
       const path = yield* Path.Path;
 
-      return yield* check(path.resolve(context.cwd, args.root ?? "."));
+      return yield* check(path.resolve(context.cwd, args.root ?? "."), context.plugins ?? []);
     }).pipe(
       Effect.catchDefect((d) => Effect.fail(config(defectMessage(d)))),
       Effect.provide(Path.layer),

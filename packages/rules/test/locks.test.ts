@@ -68,7 +68,7 @@ const include = '["**/*.{ts,tsx,mts,cts}"]';
 const canon = (id: string) => readFileSync(join(fixtures, "locked", id, "config.json"), "utf8");
 
 const baseYaml = (id: string): string => {
-  const spec = lockedSpecs[id];
+  const spec = lockedSpecs.get(id);
   const [engine, kind] = spec === undefined ? ["eslint", "api-ban"] : [spec.engine, spec.kind];
 
   return `version: 1\nid: ${id}\nkind: ${kind}\nengine: ${engine}\nscope: { include: ${include} }\ntier: 1\nmessage: message.md\nfixtures: { bad: fixtures/bad, good: fixtures/good }\n`;
@@ -88,7 +88,7 @@ const root = (id: string, o: Opts = {}) => {
   cpSync(join(fixtures, "valid/no-throw"), dir, { recursive: true });
 
   const config =
-    o.config === undefined ? canon(id in lockedSpecs ? id : "no-suppressions") : o.config;
+    o.config === undefined ? canon(lockedSpecs.has(id) ? id : "no-suppressions") : o.config;
 
   const yaml = `${baseYaml(id)}${config === null ? "" : "config: config.json\n"}`;
   writeFileSync(join(dir, "rule.yaml"), (o.yaml ?? ((y) => y))(yaml));
@@ -129,7 +129,7 @@ describe("locked rules (RULES-05)", () => {
 
   it("the recorded hashes are those of the canonical config fixtures", () => {
     for (const id of lockedRuleIds) {
-      expect(configHash(canon(id))).toEqual(Option.some(lockedSpecs[id]?.configSha256));
+      expect(configHash(canon(id))).toEqual(Option.some(lockedSpecs.get(id)?.configSha256));
     }
   });
 

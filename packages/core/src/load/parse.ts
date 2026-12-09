@@ -1,5 +1,5 @@
 import { Predicate, Result, Schema } from "effect";
-import { isMap, LineCounter, parseDocument, stringify } from "yaml";
+import { isMap, isNode, LineCounter, parseDocument, stringify } from "yaml";
 import { InvalidContract, InvalidYaml, type LoadError, UnsupportedVersion } from "./errors.js";
 import { fixOf, messageOf, type Problem, problems, renderPath } from "./issues.js";
 
@@ -9,15 +9,6 @@ export interface Contract<A> {
   readonly version: number;
   readonly schema: Schema.Codec<A, unknown>;
 }
-
-const rangeStart = (node: unknown): number | undefined => {
-  if (typeof node !== "object" || Predicate.isNull(node)) return undefined;
-
-  if (!("range" in node) || !Array.isArray(node.range)) return undefined;
-  const start: unknown = node.range[0];
-
-  return typeof start === "number" ? start : undefined;
-};
 
 type ParsedDocument = ReturnType<typeof parseDocument>;
 
@@ -35,7 +26,7 @@ const position = (
 
   for (const depth of depths) {
     const node: unknown = depth === 0 ? doc.contents : doc.getIn(path.slice(0, depth), true);
-    const start = rangeStart(node);
+    const start = isNode(node) ? node.range?.[0] : undefined;
 
     if (start !== undefined) {
       const { line, col } = lines.linePos(start);
@@ -84,7 +75,7 @@ const versionFailure = (
 ): LoadError | undefined => {
   const declared: unknown = doc.get("version");
 
-  if (typeof declared !== "number" || declared === contract.version) return undefined;
+  if (!Predicate.isNumber(declared) || declared === contract.version) return undefined;
 
   return new UnsupportedVersion({
     file,
@@ -146,4 +137,5 @@ export const parseContract = <A>(
 };
 
 /** Prints a decoded contract value as YAML that {@link parseContract} reads back unchanged. */
-export const printContract = (value: unknown): string => stringify(value);
+export const printContract = <A>(contract: Contract<A>, value: A): string =>
+  stringify(Schema.encodeSync(contract.schema)(value));

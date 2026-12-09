@@ -6,6 +6,7 @@ import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import {
+  type Access,
   applySettings,
   desiredSettings,
   findDrift,
@@ -40,8 +41,9 @@ const want = desiredSettings(constitution, [
 
 const run = <A, E>(effect: Effect.Effect<A, E>): Promise<A> => Effect.runPromise(effect);
 
-const fake = (permissions = requiredAppPermissions): RecordedFake =>
-  recordedFake("acme/app", { appPermissions: permissions });
+const fake = (
+  permissions: Readonly<Record<string, Access>> = requiredAppPermissions,
+): RecordedFake => recordedFake("acme/app", { appPermissions: permissions });
 
 const kinds = async (f: RecordedFake) =>
   (await run(findDrift(f.host, want))).map((d) => `${d.kind}:${d.subject}`);

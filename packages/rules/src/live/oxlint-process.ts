@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import { EngineError } from "../types.js";
 
 const ID = "oxlint";
@@ -42,7 +42,7 @@ export const exec = (binary: string, args: ReadonlyArray<string>, cwd: string, t
           );
         } else if (e.killed === true) {
           resume(Effect.fail(failure(`oxlint timed out after ${String(timeoutMs)} ms`)));
-        } else if (typeof e.code === "string") {
+        } else if (Predicate.isString(e.code)) {
           resume(Effect.fail(failure(`cannot run ${binary}: ${describeCause(error)}`)));
         } else {
           resume(Effect.succeed({ stdout, stderr }));

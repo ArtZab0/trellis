@@ -34,7 +34,7 @@ describe("CORE-01 M1-04 contracts round-trip: parse(print(x)) equals x", () => {
   for (const contract of contracts) {
     it(`CORE-01 ${contract.name}, 1000 runs, fixed seed`, async () => {
       const property = (value: unknown): void => {
-        const parsed = parseContract(contract, "generated.json", printContract(value));
+        const parsed = parseContract(contract, "generated.json", printContract(contract, value));
         expect(Result.isSuccess(parsed) ? parsed.success : parsed.failure).toEqual(value);
       };
 

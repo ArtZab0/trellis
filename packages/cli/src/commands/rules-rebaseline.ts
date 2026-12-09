@@ -6,9 +6,8 @@ import {
   rebaseline,
   runRules,
 } from "@trellis/rules";
-import type { Violation } from "@trellis/rules";
+import type { OxlintPlugin, Violation } from "@trellis/rules";
 import type { Baseline } from "@trellis/schema";
-import { stackTsOxlintPlugins } from "@trellis/stack-ts";
 import { Effect, FileSystem, Option, Path, Result, Schema } from "effect";
 import { cmp, listFiles } from "../files.js";
 import { ConfigError, defineCommand, type Report } from "../registry.js";
@@ -101,6 +100,7 @@ const mapped = <A, E extends { readonly message: string }, R>(e: Effect.Effect<A
 const rebaselineAll = (
   root: string,
   dirs: ReadonlyArray<string>,
+  plugins: ReadonlyArray<OxlintPlugin>,
 ): Effect.Effect<Report, ConfigError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const loaded = yield* loadRules(dirs);
@@ -121,7 +121,7 @@ const rebaselineAll = (
     const changes = yield* writeChanged(loaded.rules, result.success);
 
     return summary(changes, result.success.length);
-  }).pipe(Effect.provide(makeEngines({ plugins: stackTsOxlintPlugins })));
+  }).pipe(Effect.provide(makeEngines({ plugins })));
 
 /**
  * `trellis rules rebaseline`: shrinks each rule's baseline.json after violations are fixed. It
@@ -147,6 +147,6 @@ export const rulesRebaselineCommand = defineCommand({
           ? [`${root}/rules`, `${root}/packages/stack-ts/rules`]
           : given.map((d) => path.resolve(context.cwd, d));
 
-      return yield* rebaselineAll(root, dirs);
+      return yield* rebaselineAll(root, dirs, context.plugins ?? []);
     }).pipe(Effect.provide(Path.layer)),
 });

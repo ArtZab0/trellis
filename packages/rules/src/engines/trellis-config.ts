@@ -1,5 +1,5 @@
 import { TrellisCheckConfig } from "@trellis/schema";
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { parseJsonText } from "../json-text.js";
 import { EngineConfigError } from "../types.js";
 
@@ -55,7 +55,7 @@ const decodeJson = (text: string) =>
       json,
     );
 
-    if (decoded._tag === "Failure") {
+    if (Result.isFailure(decoded)) {
       return yield* configError(
         `must be { "check": ..., "max": <n>, "allow": [...], "capped": [...] } with no other keys: ${String(decoded.failure)}`,
       );

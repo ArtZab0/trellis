@@ -1,5 +1,4 @@
-import { Effect, Option, Result, Schema } from "effect";
-import { isRecord } from "../is-record.js";
+import { Effect, Option, Predicate, Result, Schema } from "effect";
 import { parseJsonText } from "../json-text.js";
 import { EngineConfigError } from "../types.js";
 
@@ -59,7 +58,8 @@ export type OxlintRules = Readonly<Record<string, ReadonlyArray<unknown>>>;
 
 const configError = (message: string) => new EngineConfigError({ message });
 
-const isSeverity = (x: unknown): boolean => x === "warn" || x === "error" || x === 1 || x === 2;
+const isSeverity = (x: unknown): x is "warn" | "error" | 1 | 2 =>
+  x === "warn" || x === "error" || x === 1 || x === 2;
 
 /** The scope of a rule id: the text before the first `/`, or none for a core rule. */
 export const scopeOf = (id: string): string | undefined => {
@@ -107,13 +107,13 @@ export const parseOxlintConfig = (
   Effect.gen(function* () {
     const json = yield* parseJsonText(text);
 
-    if (isRecord(json) && ("jsPlugins" in json || "plugins" in json)) {
+    if (Predicate.hasProperty(json, "jsPlugins") || Predicate.hasProperty(json, "plugins")) {
       return yield* configError("must not set jsPlugins or plugins; the engine registers plugins");
     }
 
     const decoded = Schema.decodeUnknownResult(OxlintConfig, { onExcessProperty: "error" })(json);
 
-    if (decoded._tag === "Failure") {
+    if (Result.isFailure(decoded)) {
       return yield* configError(
         `must be { "rules": { "<rule id>": [severity, ...options] } }: ${String(decoded.failure)}`,
       );
@@ -197,34 +197,26 @@ const findingOf = (d: typeof Diagnostic.Type): Result.Result<Finding, string> =>
  * Parses the JSON that oxlint prints. A diagnostic without a rule code (a syntax error, a parse
  * failure) is not a rule finding, so it returns a message for the caller to turn into an error.
  */
-export const parseOxlintOutput = (
-  stdout: string,
-):
-  | ({ readonly _tag: "ok" } & Parsed)
-  | {
-      readonly _tag: "bad";
-      readonly message: string;
-    } => {
+export const parseOxlintOutput = (stdout: string): Result.Result<Parsed, string> => {
   const json = parseJson(stdout);
 
   if (Result.isFailure(json)) {
-    return { _tag: "bad", message: `output is not JSON: ${stdout.slice(0, 300)}` };
+    return Result.fail(`output is not JSON: ${stdout.slice(0, 300)}`);
   }
 
   const decoded = Schema.decodeUnknownResult(Output)(json.success);
 
-  if (decoded._tag === "Failure") {
-    return { _tag: "bad", message: `unexpected output shape: ${String(decoded.failure)}` };
+  if (Result.isFailure(decoded)) {
+    return Result.fail(`unexpected output shape: ${String(decoded.failure)}`);
   }
 
   const findings = Result.all(decoded.success.diagnostics.map(findingOf));
 
-  if (Result.isFailure(findings)) return { _tag: "bad", message: findings.failure };
+  if (Result.isFailure(findings)) return Result.fail(findings.failure);
 
-  return {
-    _tag: "ok",
+  return Result.succeed({
     findings: findings.success,
     files: decoded.success.number_of_files,
     rules: decoded.success.number_of_rules,
-  };
+  });
 };

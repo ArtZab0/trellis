@@ -1,16 +1,18 @@
 import { sha256 } from "@trellis/schema";
 import { Option, Result, Schema } from "effect";
-import { isRecord } from "./is-record.js";
+import { isJsonObject } from "./json-object.js";
 
-const parse = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
+const parse = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Json));
 
-const stable = (v: unknown): string => {
+const stable = (v: Schema.Json): string => {
   if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
 
-  if (isRecord(v)) {
-    const keys = Object.keys(v).sort();
+  if (isJsonObject(v)) {
+    const entries = Object.entries(v)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, item]) => `${JSON.stringify(k)}:${stable(item)}`);
 
-    return `{${keys.map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(",")}}`;
+    return `{${entries.join(",")}}`;
   }
 
   return JSON.stringify(v);
