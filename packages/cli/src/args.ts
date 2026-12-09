@@ -12,25 +12,29 @@ const isFlag = (token: string | undefined): boolean => token?.startsWith("--") ?
 
 /** Splits argv (without the node and script entries). A flag takes the next token unless it is a flag. */
 export const parseArgv = (argv: ReadonlyArray<string>): Argv => {
-  const positionals: Array<string> = [];
-  const flags: Record<string, string | boolean> = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    const token = argv[i] ?? "";
-    if (!isFlag(token)) {
-      positionals.push(token);
-      continue;
+  const step = (
+    rest: ReadonlyArray<string>,
+    positionals: ReadonlyArray<string>,
+    flags: Flags,
+  ): Argv => {
+    const [token, next, ...tail] = rest;
+    if (token === undefined) {
+      const [command, ...others] = positionals;
+      return { command, positionals: others, flags };
     }
+    if (!isFlag(token)) return step(rest.slice(1), [...positionals, token], flags);
     const body = token.slice(2);
     const eq = body.indexOf("=");
     if (eq >= 0) {
-      flags[body.slice(0, eq)] = body.slice(eq + 1);
-    } else if (i + 1 < argv.length && !isFlag(argv[i + 1])) {
-      flags[body] = argv[i + 1] ?? "";
-      i += 1;
-    } else {
-      flags[body] = true;
+      return step(rest.slice(1), positionals, {
+        ...flags,
+        [body.slice(0, eq)]: body.slice(eq + 1),
+      });
     }
-  }
-  const [command, ...rest] = positionals;
-  return { command, positionals: rest, flags };
+    if (next !== undefined && !isFlag(next)) {
+      return step(tail, positionals, { ...flags, [body]: next });
+    }
+    return step(rest.slice(1), positionals, { ...flags, [body]: true });
+  };
+  return step(argv, [], {});
 };

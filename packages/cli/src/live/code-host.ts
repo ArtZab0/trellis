@@ -1,4 +1,4 @@
-import { githubCodeHost } from "@trellis/github";
+import { githubCodeHost } from "@trellis/github/live/github";
 import { Effect } from "effect";
 import { resolveRepo, resolveToken } from "../github-access.js";
 import type { Context } from "../registry.js";

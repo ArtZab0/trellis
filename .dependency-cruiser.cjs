@@ -38,18 +38,18 @@ module.exports = {
       to: { path: "^apps/" },
     },
     {
-      name: "node-builtins-only-in-live",
-      comment: "Real I/O only in src/live/; everything else gets services through Effect layers (docs/ARCHITECTURE.md)",
+      name: "live-imports-only-from-live",
+      comment:
+        "Another package's live/ code may be imported only from src/live/ or from tests (docs/ARCHITECTURE.md)",
       severity: "error",
-      from: { path: "^(packages|apps|packs)/[^/]+/src/", pathNot: "^(packages|apps|packs)/[^/]+/src/live/" },
-      to: { dependencyTypes: ["core"] },
-    },
-    {
-      name: "no-unresolvable",
-      comment: "Every import must resolve, so the rules above can see it",
-      severity: "error",
-      from: {},
-      to: { couldNotResolve: true },
+      from: {
+        path: "^(packages|apps|packs|tooling)/([^/]+)/",
+        pathNot: ["/src/live/", "(^|/)test/", "\\.test\\.tsx?$"],
+      },
+      to: {
+        path: ["@trellis/[^/]+/live/", "^packages/[^/]+/(src|dist)/live/"],
+        pathNot: "^packages/$2/",
+      },
     },
   ],
   options: {

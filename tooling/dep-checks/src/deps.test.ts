@@ -30,14 +30,13 @@ describe("M0-03", () => {
     expect(result.status).toBe(1);
     expect(result.output).toContain("rules-allowed-imports");
   });
-
-  it("live/ restriction enforced for node built-ins", () => {
-    const result = cruise("builtin-outside-live");
+  it("importing another package's live/ code from outside src/live/ fails", () => {
+    const result = cruise("live-import-outside-live");
     expect(result.status).toBe(1);
-    expect(result.output).toContain("node-builtins-only-in-live");
+    expect(result.output).toContain("live-imports-only-from-live");
   });
 
-  it("node built-ins inside src/live/ pass", () => {
-    expect(cruise("builtin-in-live").status).toBe(0);
+  it("importing another package's live/ code from src/live/ passes", () => {
+    expect(cruise("live-import-from-live").status).toBe(0);
   });
 });

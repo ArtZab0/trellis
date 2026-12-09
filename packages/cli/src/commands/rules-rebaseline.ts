@@ -14,7 +14,6 @@ const config = (message: string) => new ConfigError({ message });
 
 type Fs = FileSystem.FileSystem;
 
-/** A baseline as canonical JSON: fixed key order, two-space indent, trailing newline. */
 const canonical = (b: Baseline): string =>
   `${JSON.stringify(
     {
@@ -23,7 +22,7 @@ const canonical = (b: Baseline): string =>
       count: b.count,
       locations: b.locations.map((l) => ({ file: l.file, hash: l.hash })),
     },
-    null,
+    undefined,
     2,
   )}\n`;
 
@@ -55,10 +54,6 @@ const summary = (changes: ReadonlyArray<Change>, baselines: number): Report => (
   json: { changed: changes.map((c) => ({ ...c })) },
 });
 
-/**
- * Writes each baseline whose content differs from the loaded one (to `<path>.tmp`, then a
- * rename); returns what changed. A failure names the baselines already written.
- */
 const writeChanged = (
   rules: ReadonlyArray<LoadedRule>,
   shrunk: ReadonlyArray<Baseline>,
