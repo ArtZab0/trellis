@@ -1,0 +1,22 @@
+# ADR-0018: Rule packages point to an engine-native config file
+
+Status: Proposed (blocks M2-02 and M2-03; a human accepts or rejects)
+
+## Decision
+
+- **New optional field.** `RulePackage` (CONTRACTS §5) gains `config?: string`, a path relative to the rule directory, like `message`. It stays `version: 1`: the field is optional, nothing has been released yet, and older `rule.yaml` files still parse.
+- **The file uses the engine's own format, not a new Trellis format.** There is one exception, the `trellis` engine.
+  - `eslint`: JSON `{ rules: { "<eslint or typescript-eslint rule id>": [severity, ...options] } }`. Only built-in ESLint and typescript-eslint rules are allowed. Custom ESLint plugin code is out of scope until a rule needs it.
+  - `ast-grep`: one ast-grep rule in YAML (`language`, `rule`, optional `constraints`/`utils`). `id`, `message` and `severity` come from `rule.yaml`, not from this file.
+  - `dependency-cruiser`: JSON for one `forbidden` rule entry (`from`, `to`, and so on). `name` is taken from the rule id.
+  - `semgrep`: one semgrep rule in YAML, read when the semgrep adapter is built (deferred out of M2-03).
+  - `trellis`: JSON `{ check: "file-lines" | "function-lines" | "complexity" | "params" | "comments" | "suppressions", ...limits }`. This one *is* a Trellis format, so it gets an Effect Schema in `@trellis/schema` and a generated JSON Schema.
+- **Every violation is reported under the Trellis rule id.** An adapter maps every finding from its config back to the package `id`. One package therefore equals one rule, whatever the engine is doing underneath.
+- **Parse at the boundary.** Each adapter decodes its config with Effect Schema at load time. A bad or missing config is a `RuleLoadError` (`invalid-config`) with a fix, not a runtime failure.
+- **Engine rule options are not exposed to the project's own config.** `.trellis/trellis.yaml` can scope or baseline a rule but cannot override what is inside its `config`. RULES-05 relies on this.
+
+## Why
+
+Before this, `rule.yaml` named an engine but gave it nothing to run, so no adapter could exist. Engine-native files let rule authors reuse what they already know and copy existing rules. They also save Trellis from building its own pattern language on top of four. A single optional path field keeps the contract change small. The one real new format (`trellis` checks) is schema-defined like every other contract.
+
+ADR-0009 is amended at the same time: the engines become runtime dependencies of `@trellis/rules`.
