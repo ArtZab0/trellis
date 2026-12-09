@@ -1,0 +1,33 @@
+{
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name=/^use(Layout|Insertion)?Effect$/]",
+        "message": "useEffect, useLayoutEffect and useInsertionEffect are banned"
+      },
+      {
+        "selector": "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.value=/^use(Layout|Insertion)?Effect$/]",
+        "message": "useEffect, useLayoutEffect and useInsertionEffect are banned"
+      },
+      {
+        "selector": "ExportNamedDeclaration[source.value='react'] > ExportSpecifier[local.name=/^use(Layout|Insertion)?Effect$/]",
+        "message": "useEffect, useLayoutEffect and useInsertionEffect are banned"
+      },
+      {
+        "selector": "ExportNamedDeclaration[source.value='react'] > ExportSpecifier[local.value=/^use(Layout|Insertion)?Effect$/]",
+        "message": "useEffect, useLayoutEffect and useInsertionEffect are banned"
+      },
+      {
+        "selector": "ExportAllDeclaration[source.value='react']",
+        "message": "re-exporting all of react is banned; it would export the effect hooks"
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      { "property": "useEffect", "message": "useEffect is banned" },
+      { "property": "useLayoutEffect", "message": "useLayoutEffect is banned" },
+      { "property": "useInsertionEffect", "message": "useInsertionEffect is banned" }
+    ]
+  }
+}
