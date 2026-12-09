@@ -1,0 +1,1 @@
+- PRs: merge yourself with a plain `gh pr merge --squash` once `verify` is green; never `--admin` (main enforces checks for admins too).

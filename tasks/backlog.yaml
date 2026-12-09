@@ -140,7 +140,7 @@ tasks:
     goal: Gate runner — stage model, GateServices (no network, simulated clock, seeded random), ordered merge, GateReport
     accept: [GATE-02, GATE-03]
     dependsOn: [M2-08, M1-04, M3-13]
-    status: todo
+    status: done
   - id: M3-02
     goal: Stages static, stack-rules, unit, build wired to existing tools
     accept: [each stage has pass/fail fixtures]
