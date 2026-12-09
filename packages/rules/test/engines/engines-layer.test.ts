@@ -37,14 +37,14 @@ const run = <A, E>(effect: Effect.Effect<A, E, Engines | FileSystem.FileSystem |
   Effect.runPromise(effect.pipe(Effect.provide(layer)));
 
 describe("engines layer", () => {
-  it("registers the four engines by manifest id", async () => {
+  it("registers the five engines by manifest id", async () => {
     const ids = await run(
       Effect.gen(function* () {
         const map = yield* Engines;
         return [...map.keys()].sort();
       }),
     );
-    expect(ids).toEqual(["ast-grep", "dependency-cruiser", "eslint", "trellis"]);
+    expect(ids).toEqual(["ast-grep", "dependency-cruiser", "eslint", "oxlint", "trellis"]);
   });
 
   it("RULES-06 renders one message per engine from message.md plus the engine's detail", async () => {

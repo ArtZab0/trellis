@@ -174,7 +174,7 @@ type RulePackage = {
   version: 1
   id: string                                // kebab-case, unique per pack/project
   kind: "api-ban" | "boundary" | "structure" | "semantic" | "ratchet" | "type" | "comment" | "suppression"
-  engine: "eslint" | "ast-grep" | "semgrep" | "dependency-cruiser" | "trellis"
+  engine: "eslint" | "ast-grep" | "semgrep" | "dependency-cruiser" | "trellis" | "oxlint"
   scope: { include: Glob[]; exclude?: Glob[] }  // include: at least one glob (ADR-0018 amendment)
   tier: 0 | 1 | 2 | 3                       // tier raised for PRs that touch matches
   message: string                           // path to message.md
@@ -197,7 +197,7 @@ type TrellisCheckConfig = {
 
 `config` is a path relative to the rule directory, like `message`. Per engine it holds: `eslint` JSON
 `{ rules: { "<id>": [severity, ...options] } }`; `ast-grep` one rule in YAML; `dependency-cruiser` one
-`forbidden` entry in JSON; `semgrep` one rule in YAML; `trellis` a `TrellisCheckConfig` (`markdown` needs `max`, `allow` and `capped`; it reads only `.md` files). Every violation
+`forbidden` entry in JSON; `oxlint` JSON `{ rules: { "<id>": [severity, ...options] } }` (plugins are registered by the engine, never by the config; ADR-0019); `semgrep` one rule in YAML; `trellis` a `TrellisCheckConfig` (`markdown` needs `max`, `allow` and `capped`; it reads only `.md` files). Every violation
 is reported under the package `id`. A missing or invalid file is a load error (`invalid-config`).
 
 ## 6. Task spec — `tasks/*.yaml` and orchestrator API

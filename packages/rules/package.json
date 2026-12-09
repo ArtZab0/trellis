@@ -18,12 +18,14 @@
   },
   "dependencies": {
     "@ast-grep/napi": "0.51.3",
+    "@oxlint/plugins": "1.78.0",
     "@trellis/core": "workspace:*",
     "@trellis/schema": "workspace:*",
     "dependency-cruiser": "18.7.2",
     "effect": "4.1.4",
     "eslint": "10.14.0",
     "minimatch": "11.0.9",
+    "oxlint": "1.78.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2",
     "yaml": "2.9.1"
