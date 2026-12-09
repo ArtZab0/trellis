@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Layer, PlatformError } from "effect";
+import { Effect, FileSystem, Layer, PlatformError, Sink } from "effect";
 
 const reason: PlatformError.SystemErrorTag = "PermissionDenied";
 
@@ -23,6 +23,18 @@ export const readOnlyFileSystem = (inner: FileSystem.FileSystem): FileSystem.Fil
     readLink: (path) => inner.readLink(path),
     realPath: (path) => inner.realPath(path),
     stat: (path) => inner.stat(path),
+    lstat: (path) => inner.lstat(path),
+    glob: (pattern, options) => inner.glob(pattern, options),
+    readDirectoryEntries: (path) => inner.readDirectoryEntries(path),
+    stream: (path, options) => inner.stream(path, options),
+    watch: (path, options) => inner.watch(path, options),
+    open: (path, options) =>
+      options?.flag === undefined || options.flag === "r"
+        ? inner.open(path, options)
+        : denied("open", path),
+    sink: (path) => Sink.fromEffect(denied("sink", path)),
+    makeTempDirectoryScoped: () => denied("makeTempDirectoryScoped", ""),
+    makeTempFileScoped: () => denied("makeTempFileScoped", ""),
     access: (path, options) => inner.access(path, options),
     writeFile: (path) => denied("writeFile", path),
     writeFileString: (path) => denied("writeFileString", path),

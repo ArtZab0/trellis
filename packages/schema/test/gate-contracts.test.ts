@@ -93,7 +93,8 @@ describe("ADR-0020 skipped results", () => {
 });
 
 describe("ADR-0017 failures", () => {
-  const report = (failures: unknown) => build(all(pass), { failures });
+  const report = (failures: ReadonlyArray<unknown>) =>
+    build(all(pass, failures.length === 0 ? {} : { unit: fail }), { failures });
 
   it("is required on a report and absent from a certificate", () => {
     expect(reportOk(build(all(pass)))).toBe(false);
@@ -110,5 +111,23 @@ describe("ADR-0017 failures", () => {
     const findings = (n: number) => Array.from({ length: n }, () => ({ message: "m" }));
     expect(reportOk(report([failure({ findings: findings(50) })]))).toBe(true);
     expect(reportOk(report([failure({ findings: findings(51) })]))).toBe(false);
+  });
+
+  it("ties failures to the failed results, once each, in stage order", () => {
+    const two = all(pass, { static: fail, dst: fail });
+    const ofStage = (stage: string) => failure({ stage });
+
+    expect(reportOk(build(two, { failures: [ofStage("static"), ofStage("dst")] }))).toBe(true);
+    expect(reportOk(build(two, { failures: [ofStage("dst"), ofStage("static")] }))).toBe(false);
+    expect(reportOk(build(two, { failures: [ofStage("static")] }))).toBe(false);
+    expect(reportOk(build(two, { failures: [ofStage("static"), ofStage("static")] }))).toBe(false);
+  });
+
+  it("rejects failures on a report with no failed result", () => {
+    expect(reportOk(build(all(pass), { failures: [failure()] }))).toBe(false);
+  });
+
+  it("rejects a failed result with no failures", () => {
+    expect(reportOk(build(all(pass, { unit: fail }), { failures: [] }))).toBe(false);
   });
 });

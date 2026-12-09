@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Random, Result } from "effect";
+import { Effect, FileSystem, Random, Result, Stream } from "effect";
 import { describe, expect, it } from "vitest";
 import { readOnlyFileSystem, seededRandomLayer, SimClock, simClockLayer } from "../src/index.js";
 
@@ -65,6 +65,41 @@ describe("DST-05 read-only FileSystem", () => {
     ];
 
     for (const write of writes) {
+      const result = await Effect.runPromise(Effect.result(write));
+      expect(Result.isFailure(result) ? result.failure.reason._tag : "no failure").toBe(
+        "PermissionDenied",
+      );
+    }
+  });
+
+  const flags = ["w", "wx", "a", "ax", "r+", "w+", "wx+", "a+", "ax+"] as const;
+
+  const writePaths = [
+    guarded.writeFile("/a", new Uint8Array()),
+    guarded.writeFileString("/a", "x"),
+    guarded.makeDirectory("/d", { recursive: true }),
+    guarded.makeTempDirectory(),
+    guarded.makeTempFile(),
+    guarded.remove("/a"),
+    guarded.rename("/a", "/b"),
+    guarded.copy("/a", "/b"),
+    guarded.copyFile("/a", "/b"),
+    guarded.chmod("/a", 0o777),
+    guarded.chown("/a", 1, 1),
+    guarded.link("/a", "/b"),
+    guarded.symlink("/a", "/b"),
+    guarded.truncate("/a", 0),
+    guarded.utimes("/a", 0, 0),
+    Effect.scoped(guarded.makeTempDirectoryScoped()),
+    Effect.scoped(guarded.makeTempFileScoped()),
+    Effect.scoped(guarded.open("/a", { flag: "w" })),
+    ...flags.map((flag) => Effect.scoped(guarded.open("/a", { flag }))),
+    Stream.make(new Uint8Array([1])).pipe(Stream.run(guarded.sink("/a"))),
+    Stream.make(new Uint8Array([1])).pipe(Stream.run(guarded.sink("/a", { flag: "a" }))),
+  ];
+
+  it("refuses every write path, including open with a write flag and sink", async () => {
+    for (const write of writePaths) {
       const result = await Effect.runPromise(Effect.result(write));
       expect(Result.isFailure(result) ? result.failure.reason._tag : "no failure").toBe(
         "PermissionDenied",

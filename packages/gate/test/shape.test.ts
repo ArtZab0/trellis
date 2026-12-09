@@ -56,4 +56,19 @@ describe("ADR-0017 failure shaping", () => {
     expect(report.bounds.propertySeeds).toEqual([]);
     expect(report.checks.independentShare).toBe(0);
   });
+
+  it("caps what at 200 UTF-16 units without splitting a surrogate pair (150 emoji end to end)", async () => {
+    const report = await execute(baseRun([stageOf("unit", failing("😀".repeat(150)))]));
+    const what = report.failures[0]?.what ?? "";
+
+    expect(what).toBe("😀".repeat(100));
+    expect(what.length).toBeLessThanOrEqual(200);
+    expect(Array.from(what).every((char) => char === "😀")).toBe(true);
+  });
+
+  it("keeps a BMP character that ends exactly at 200 units after an astral prefix", async () => {
+    const report = await execute(baseRun([stageOf("unit", failing(`${"😀".repeat(99)}ab!`))]));
+
+    expect(report.failures[0]?.what).toBe(`${"😀".repeat(99)}ab`);
+  });
 });

@@ -18,6 +18,19 @@ export const stripControl = (text: string): string => {
   return stripped === "" ? "(no printable text)" : stripped;
 };
 
+/** Longest prefix of whole code points that fits in `limit` UTF-16 units (the unit the schema counts). */
+export const truncateUnits = (text: string, limit: number): string => {
+  const points = Array.from(text).slice(0, limit);
+
+  const fits = (count: number, units: number): number => {
+    const next = units + (points[count]?.length ?? limit + 1);
+
+    return next <= limit ? fits(count + 1, next) : count;
+  };
+
+  return points.slice(0, fits(0, 0)).join("");
+};
+
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 const cleanFinding = (finding: Finding): Finding => {
@@ -46,7 +59,7 @@ export const shapeFailure = (
   inputs: Readonly<Record<string, string>>,
 ): StageFailure => ({
   stage,
-  what: Array.from(stripControl(failed.what)).slice(0, maxWhat).join(""),
+  what: truncateUnits(stripControl(failed.what), maxWhat),
   findings: failed.findings.slice(0, maxFindings).map(cleanFinding),
   truncated: Math.max(0, failed.findings.length - maxFindings),
   repro: { seed, inputs: { ...inputs, ...failed.repro.inputs } },

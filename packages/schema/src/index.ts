@@ -19,6 +19,7 @@ export {
   Certificate,
   Finding,
   GateReport,
+  GateReportShape,
   SkipReason,
   StageFailure,
 } from "./certificate.js";

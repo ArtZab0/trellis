@@ -1,34 +1,49 @@
 import { Clock, Effect, Layer } from "effect";
 import { HttpClient } from "effect/http";
-import { NondeterminismDefect } from "./errors.js";
+import { NondeterminismDefect, type NondeterminismSource } from "./errors.js";
+import type { TripLogShape } from "./trip-log.js";
 
-const clockRead = (method: string) =>
-  Effect.die(new NondeterminismDefect({ source: "clock", detail: `Clock.${method} was read` }));
+const trip = (log: TripLogShape, source: NondeterminismSource, detail: string) => {
+  const defect = new NondeterminismDefect({ source, detail });
 
-const clockReadSync = (method: string): number => Effect.runSync(clockRead(method));
+  log.record(defect);
 
-/** Replaces Effect's built-in `Clock`: any read dies with a `NondeterminismDefect`. */
-export const clockTripwireLayer: Layer.Layer<never> = Layer.succeed(Clock.Clock, {
-  currentTimeMillis: clockRead("currentTimeMillis"),
-  currentTimeNanos: clockRead("currentTimeNanos"),
-  monotonicTimeNanos: clockRead("monotonicTimeNanos"),
-  currentTimeMillisUnsafe: () => clockReadSync("currentTimeMillisUnsafe"),
-  currentTimeNanosUnsafe: () => BigInt(clockReadSync("currentTimeNanosUnsafe")),
-  monotonicTimeNanosUnsafe: () => BigInt(clockReadSync("monotonicTimeNanosUnsafe")),
-  sleep: () => clockRead("sleep"),
-});
+  return defect;
+};
 
-const networkTripwire = HttpClient.make((request) =>
-  Effect.die(
-    new NondeterminismDefect({ source: "network", detail: `${request.method} ${request.url}` }),
-  ),
-);
+const clockRead = (log: TripLogShape, method: string) =>
+  Effect.suspend(() => Effect.die(trip(log, "clock", `Clock.${method} was read`)));
+
+const clockReadSync = (log: TripLogShape, method: string): number =>
+  Effect.runSync(clockRead(log, method));
 
 /**
- * An `HttpClient` whose every request dies with a network `NondeterminismDefect`. Request tracing
- * is switched off so the request path never reads the (tripwired) `Clock` before this fires.
+ * Replaces Effect's built-in `Clock`: any read records a trip in `log` and dies with a
+ * `NondeterminismDefect`.
  */
-export const httpTripwireLayer: Layer.Layer<HttpClient.HttpClient> = Layer.merge(
-  Layer.succeed(HttpClient.HttpClient, networkTripwire),
-  Layer.succeed(HttpClient.TracerDisabledWhen, () => true),
-);
+export const clockTripwireLayer = (log: TripLogShape): Layer.Layer<never> =>
+  Layer.succeed(Clock.Clock, {
+    currentTimeMillis: clockRead(log, "currentTimeMillis"),
+    currentTimeNanos: clockRead(log, "currentTimeNanos"),
+    monotonicTimeNanos: clockRead(log, "monotonicTimeNanos"),
+    currentTimeMillisUnsafe: () => clockReadSync(log, "currentTimeMillisUnsafe"),
+    currentTimeNanosUnsafe: () => BigInt(clockReadSync(log, "currentTimeNanosUnsafe")),
+    monotonicTimeNanosUnsafe: () => BigInt(clockReadSync(log, "monotonicTimeNanosUnsafe")),
+    sleep: () => clockRead(log, "sleep"),
+  });
+
+const networkTripwire = (log: TripLogShape) =>
+  HttpClient.make((request) =>
+    Effect.suspend(() => Effect.die(trip(log, "network", `${request.method} ${request.url}`))),
+  );
+
+/**
+ * An `HttpClient` whose every request records a trip in `log` and dies with a network
+ * `NondeterminismDefect`. Request tracing is switched off so the request path never reads the
+ * (tripwired) `Clock` first.
+ */
+export const httpTripwireLayer = (log: TripLogShape): Layer.Layer<HttpClient.HttpClient> =>
+  Layer.merge(
+    Layer.succeed(HttpClient.HttpClient, networkTripwire(log)),
+    Layer.succeed(HttpClient.TracerDisabledWhen, () => true),
+  );

@@ -114,11 +114,28 @@ const reportResult = Schema.Union([
   skippedWith(SkipReason),
 ]);
 
-/** The shape of any build's gate output, where a stage may fail; never signed (CONTRACTS §9). */
-export const GateReport = Schema.Struct({
+/** `GateReport` without the failures-match-results check; for generating test values only. */
+export const GateReportShape = Schema.Struct({
   ...fields(reportResult),
   failures: Schema.Array(StageFailure),
 });
+
+const failuresMatchResults = Schema.makeFilter<{
+  readonly results: Readonly<Record<string, { readonly verdict: string }>>;
+  readonly failures: ReadonlyArray<{ readonly stage: string }>;
+}>((report) => {
+  const expected = StageName.literals.filter((name) => report.results[name]?.verdict === "fail");
+  const actual = report.failures.map((failure) => failure.stage);
+
+  return (
+    (expected.length === actual.length &&
+      expected.every((name, index) => name === actual[index])) ||
+    "failures must list exactly the failed stages, once each, in stage order (ADR-0017)"
+  );
+});
+
+/** The shape of any build's gate output, where a stage may fail; never signed (CONTRACTS §9). */
+export const GateReport = GateReportShape.check(failuresMatchResults);
 
 /** Decoded gate report. */
 export type GateReport = typeof GateReport.Type;

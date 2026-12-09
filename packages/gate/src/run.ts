@@ -48,6 +48,9 @@ const execute = (
 export const stagesRan = (report: GateReport): boolean =>
   Object.values(report.results).some((entry) => entry.verdict !== "skipped");
 
+/** Seeds are 32-bit unsigned integers: the seeded `Random` reduces them mod 2^32, so larger ones would alias. */
+export const Seed = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 4294967295 }));
+
 const placeholderHash = `sha256:${"0".repeat(64)}`;
 
 const assemble = (run: GateRun, outcomes: ReadonlyArray<StageOutcome>) =>
@@ -73,6 +76,11 @@ const assemble = (run: GateRun, outcomes: ReadonlyArray<StageOutcome>) =>
 export const runGate = (
   run: GateRun,
 ): Effect.Effect<GateReport, Schema.SchemaError, FileSystem.FileSystem> =>
-  Effect.forEach(StageName.literals, (name) => execute(run, name), {
-    concurrency: "unbounded",
-  }).pipe(Effect.flatMap((outcomes) => assemble(run, outcomes)));
+  Schema.decodeUnknownEffect(Seed)(run.seed).pipe(
+    Effect.flatMap(() =>
+      Effect.forEach(StageName.literals, (name) => execute(run, name), {
+        concurrency: "unbounded",
+      }),
+    ),
+    Effect.flatMap((outcomes) => assemble(run, outcomes)),
+  );

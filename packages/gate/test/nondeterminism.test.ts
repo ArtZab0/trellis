@@ -59,6 +59,68 @@ describe("GATE-02 nondeterminism fails a stage", () => {
     expect(first.results.dst).not.toEqual(other.results.dst);
   });
 
+  it("a stage that catches the tripwire defect and returns pass still fails", async () => {
+    const swallowing = custom("unit", () =>
+      Effect.exit(Clock.currentTimeMillis).pipe(
+        Effect.map(() => ({ verdict: "pass", summary: {} })),
+      ),
+    );
+    const catching = custom("static", () =>
+      Clock.currentTimeMillis.pipe(
+        Effect.catchCause(() => Effect.succeed(0)),
+        Effect.map(() => ({ verdict: "pass", summary: {} })),
+      ),
+    );
+    const caughtNetwork = custom("dst", () =>
+      HttpClient.get("https://example.com/").pipe(
+        Effect.catchCause(() => Effect.succeed({ verdict: "pass", summary: {} })),
+        Effect.map(() => ({ verdict: "pass", summary: {} })),
+      ),
+    );
+    const report = await execute(baseRun([swallowing, catching, caughtNetwork]));
+
+    expect(
+      [report.results.unit, report.results.static, report.results.dst].map((r) => r.verdict),
+    ).toEqual(["fail", "fail", "fail"]);
+    expect(
+      Object.fromEntries(
+        report.failures.map((failure) => [failure.stage, failure.findings[0]?.rule]),
+      ),
+    ).toEqual({
+      unit: "nondeterminism-clock",
+      static: "nondeterminism-clock",
+      dst: "nondeterminism-network",
+    });
+  });
+
+  it("the unsafe nanos and monotonic reads fail the stage too", async () => {
+    const reads: ReadonlyArray<Effect.Effect<unknown>> = [
+      Clock.clockWith((clock) => Effect.sync(() => clock.currentTimeNanosUnsafe())),
+      Clock.clockWith((clock) => Effect.sync(() => clock.monotonicTimeNanosUnsafe())),
+      Clock.clockWith((clock) => Effect.sync(() => clock.currentTimeMillisUnsafe())),
+      Clock.monotonicTimeNanos,
+    ];
+
+    for (const read of reads) {
+      const stage = custom("unit", () =>
+        Effect.map(read, () => ({ verdict: "pass", summary: {} })),
+      );
+      const report = await execute(baseRun([stage]));
+
+      expect(report.failures[0]?.findings[0]?.rule).toBe("nondeterminism-clock");
+    }
+  });
+
+  it("a stage that trips a wire and then dies with another defect stays a defect", async () => {
+    const mixed = custom("unit", () =>
+      Effect.exit(Clock.currentTimeMillis).pipe(
+        Effect.flatMap(() => Effect.die(new Error("boom"))),
+      ),
+    );
+
+    await expect(execute(baseRun([mixed]))).rejects.toThrow("boom");
+  });
+
   it("any other defect stays a defect", async () => {
     const boom = custom("unit", () => Effect.die(new Error("boom")));
 

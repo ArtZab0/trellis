@@ -10,12 +10,18 @@ const Args = Schema.Struct({
 
 const config = (message: string) => new ConfigError({ message });
 
+const maxSeed = 4294967295;
+
 const parseSeed = (text: string | undefined): Effect.Effect<number, UsageError> => {
   const seed = Number(text ?? "0");
 
-  return Number.isSafeInteger(seed)
+  return Number.isInteger(seed) && seed >= 0 && seed <= maxSeed
     ? Effect.succeed(seed)
-    : Effect.fail(new UsageError({ message: "trellis gate: --seed must be a safe integer" }));
+    : Effect.fail(
+        new UsageError({
+          message: `trellis gate: --seed must be an integer from 0 to ${String(maxSeed)}`,
+        }),
+      );
 };
 
 const failedStages = (report: GateReport): ReadonlyArray<string> =>

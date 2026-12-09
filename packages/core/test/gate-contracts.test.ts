@@ -10,7 +10,7 @@ import {
   printContract,
 } from "../src/index.js";
 
-import { check } from "./support.js";
+import { check, checkGateReport } from "./support.js";
 
 const reversedKeys = (value: Canonicalizable): Canonicalizable => {
   if (Array.isArray(value)) return value.map(reversedKeys);
@@ -38,7 +38,12 @@ describe("CORE-01 M1-04 contracts round-trip: parse(print(x)) equals x", () => {
         expect(Result.isSuccess(parsed) ? parsed.success : parsed.failure).toEqual(value);
       };
 
-      expect(await check(contract, property)).toBe("Passed");
+      const result =
+        contract === gateReportContract
+          ? await checkGateReport(property)
+          : await check(contract, property);
+
+      expect(result).toBe("Passed");
     }, 60_000);
   }
 });

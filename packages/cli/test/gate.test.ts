@@ -93,19 +93,35 @@ describe("trellis gate", () => {
     expect(out.stderr).toContain("not in the pipeline");
   });
 
-  it("exits 2 for an invalid --stage name, a bad --seed and a bare flag", async () => {
+  it("exits 2 with a message for an invalid --stage name, a bad --seed and a bare flag", async () => {
     const stages = [stage("static", pass)];
 
-    for (const argv of [
-      ["gate", "--stage", "nope"],
-      ["gate", "--seed", "x"],
-      ["gate", "--seed", "-1"],
-      ["gate", "--stage"],
-      ["gate", "--seed", "99999999999999999999"],
-      ["gate", "--bogus"],
-    ]) {
-      expect((await run(argv, stages)).exitCode).toBe(2);
+    const cases: ReadonlyArray<readonly [ReadonlyArray<string>, string]> = [
+      [["gate", "--stage", "nope"], "stage"],
+      [["gate", "--seed", "x"], "seed"],
+      [["gate", "--seed", "-1"], "seed"],
+      [["gate", "--stage"], "stage"],
+      [
+        ["gate", "--seed", "99999999999999999999"],
+        "--seed must be an integer from 0 to 4294967295",
+      ],
+      [["gate", "--seed", "4294967296"], "--seed must be an integer from 0 to 4294967295"],
+      [["gate", "--bogus"], "bogus"],
+    ];
+
+    for (const [argv, message] of cases) {
+      const out = await run(argv, stages);
+
+      expect(out.exitCode).toBe(2);
+      expect(out.stderr).toContain(message);
     }
+  });
+
+  it("accepts the largest seed, 4294967295", async () => {
+    const out = await run(["gate", "--seed", "4294967295"], [stage("static", pass)]);
+
+    expect(out.exitCode).toBe(0);
+    expect(out.stdout).toContain("seed 4294967295");
   });
 
   it("exits 2 on a defect in a stage", async () => {
@@ -146,6 +162,7 @@ describe("trellis gate", () => {
 
     expect(out.exitCode).toBe(1);
     expect(parse(out.stdout).failures[0]?.repro.seed).toBe(7);
+    expect(parse(out.stdout).failures[0]?.rerun).toBe("trellis gate --stage unit --seed 7");
   });
 
   it("--json prints the GateReport", async () => {
@@ -172,5 +189,8 @@ describe("trellis gate", () => {
     );
 
     expect(again.failures).toEqual([first.failures[0]]);
+    expect(again.failures[0]).toEqual(first.failures[0]);
+    expect(again.results.unit).toEqual(first.results.unit);
+    expect(again.results.unit.verdict).toBe("fail");
   });
 });

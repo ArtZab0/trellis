@@ -11,4 +11,6 @@ export { seededRandomLayer } from "./seeded-random.js";
 
 export { SimClock, type SimClockShape, simClockLayer } from "./sim-clock.js";
 
+export { makeTripLog, type TripLogShape } from "./trip-log.js";
+
 export { clockTripwireLayer, httpTripwireLayer } from "./tripwires.js";

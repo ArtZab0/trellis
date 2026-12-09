@@ -3,12 +3,15 @@ import {
   clockTripwireLayer,
   convertNondeterminism,
   httpTripwireLayer,
-  type NondeterminismError,
+  makeTripLog,
+  type NondeterminismDefect,
+  NondeterminismError,
   readOnlyFileSystemLayer,
   seededRandomLayer,
   simClockLayer,
 } from "@trellis/dst";
 import type { FileSystem } from "effect";
+import type { TripLogShape } from "@trellis/dst";
 import type { StageFailure } from "@trellis/schema";
 import { shapeFailure } from "./shape.js";
 import type { DigestString, ReportEntry, Stage, StageId, StageResult } from "./stage.js";
@@ -19,8 +22,13 @@ export interface StageOutcome {
   readonly failure: Option.Option<StageFailure>;
 }
 
-const servicesFor = (seed: number) =>
-  Layer.mergeAll(simClockLayer(0), clockTripwireLayer, httpTripwireLayer, seededRandomLayer(seed));
+const servicesFor = (seed: number, log: TripLogShape) =>
+  Layer.mergeAll(
+    simClockLayer(0),
+    clockTripwireLayer(log),
+    httpTripwireLayer(log),
+    seededRandomLayer(seed),
+  );
 
 const nondeterminismResult = (error: NondeterminismError): StageResult => ({
   verdict: "fail",
@@ -46,9 +54,13 @@ const outcomeOf = (
       : Option.none(),
 });
 
+const asError = (defect: NondeterminismDefect): NondeterminismError =>
+  new NondeterminismError({ source: defect.source, detail: defect.detail });
+
 /**
  * Runs one stage under fresh gate services (simulated clock, clock and network tripwires, seeded
- * random, read-only file system). A tripwire becomes a failed stage; any other defect stays a defect.
+ * random, read-only file system). A tripwire becomes a failed stage, even when the stage caught the
+ * defect and returned a pass (the trip is recorded in a per-stage log); any other defect stays a defect.
  */
 export const runStage = (
   stage: Stage,
@@ -63,11 +75,22 @@ export const runStage = (
     return outcomeOf(stage.name, seed, result, inputRecord(digests));
   });
 
-  return convertNondeterminism(program).pipe(
-    Effect.catchTag("NondeterminismError", (error) =>
-      Effect.succeed(outcomeOf(stage.name, seed, nondeterminismResult(error), {})),
-    ),
-    Effect.provide(servicesFor(seed)),
-    Effect.provide(readOnlyFileSystemLayer),
-  );
+  const failed = (error: NondeterminismError): StageOutcome =>
+    outcomeOf(stage.name, seed, nondeterminismResult(error), {});
+
+  return Effect.gen(function* () {
+    const log = yield* makeTripLog;
+
+    const outcome = yield* convertNondeterminism(program).pipe(
+      Effect.map((value): StageOutcome | NondeterminismError => value),
+      Effect.catchTag("NondeterminismError", (error) => Effect.succeed(error)),
+      Effect.provide(servicesFor(seed, log)),
+    );
+
+    const [tripped] = yield* log.trips;
+
+    if (outcome instanceof NondeterminismError) return failed(outcome);
+
+    return tripped === undefined ? outcome : failed(asError(tripped));
+  }).pipe(Effect.provide(readOnlyFileSystemLayer));
 };
