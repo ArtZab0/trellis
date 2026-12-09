@@ -9,3 +9,7 @@ Dev/tooling: `typescript`, `@types/node` (major version matches the pinned Node 
 Added by ADR-0012/0015: `oxlint`; vendored `dmmulroy/anti-slop` (pinned commit, license confirmed by a human first); container images (pinned by digest, used only inside sandboxes): Ceph RADOS Gateway, Beancount.
 
 Anything else: open an issue labelled `needs-human` with the package name, purpose, weekly downloads, age, maintainers, license and install scripts.
+
+## Amendments
+
+- 2026-12-09 (ADR-0018, proposed): `typescript`, `eslint`, `typescript-eslint`, `@ast-grep/napi` and `dependency-cruiser` may also be **runtime** dependencies of `@trellis/rules` only, because its engine adapters call them in-process. They are pinned to the versions in the root `package.json`, and no other package may take them at runtime.
