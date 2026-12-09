@@ -1,4 +1,4 @@
-Do not mock modules in tests (`vi.mock`, `vi.doMock`, `jest.mock`, `jest.unstable_mockModule`).
+Do not mock modules in tests: no `mock`, `doMock` or `unstable_mockModule` on `vi` or `jest`.
 
 Why: Module mocks replace code behind the type checker's back and tie tests to import paths.
 

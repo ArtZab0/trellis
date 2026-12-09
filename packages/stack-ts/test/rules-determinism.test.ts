@@ -36,7 +36,7 @@ describe("RULES-08: the oxlint engine is deterministic", () => {
     const root = mkdtempSync(join(tmpdir(), "stack-ts-rules08-"));
     const loaded = await Effect.runPromise(loadRules([rulesDir]).pipe(Effect.provide(layer)));
     const rules = loaded.rules.filter((r) => r.pkg.engine === "oxlint");
-    expect(rules.length).toBeGreaterThanOrEqual(19);
+    expect(rules.length).toBe(19);
     const files = rules.flatMap((rule) =>
       [...rule.fixtures.bad, ...rule.fixtures.good].map((f) => {
         const dest = join("src", rule.pkg.id, f.replace(/^fixtures\//, ""));
@@ -51,7 +51,7 @@ describe("RULES-08: the oxlint engine is deterministic", () => {
       );
     const reports: string[] = [];
     for (let i = 0; i < 5; i += 1) reports.push(await run());
-    expect(reports[0]).toMatch(/"rule": "no-array-filter-map"/);
+    for (const rule of rules) expect(reports[0]).toContain(`"rule": "${rule.pkg.id}"`);
     expect(new Set(reports).size).toBe(1);
   }, 240_000);
 });
