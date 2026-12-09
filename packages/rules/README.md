@@ -31,3 +31,5 @@ Each entry in `failures` gives the fixture `file` (relative to the rule director
 `testRule` needs the `Engines` service: a map from engine id to `Engine`. A rule whose
 `engine` is not in the map fails with `EngineNotRegistered`; an engine crash fails with
 `EngineError`. Tests can supply a scripted fake `Engine` (see `test/test-rule.test.ts`).
+
+A rule's `config` is decoded at load only if its engine is registered. Configs for engines that are not registered are not decoded at load, so callers must register every engine they plan to run.

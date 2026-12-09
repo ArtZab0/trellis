@@ -1,6 +1,8 @@
+import type { RulePackage } from "@trellis/schema";
 import { loadContract, ruleContract } from "@trellis/core";
-import { Effect, FileSystem, Result } from "effect";
+import { Effect, FileSystem, Option, Result } from "effect";
 import {
+  Engines,
   type LoadedRule,
   RuleLoadError,
   type RuleLoadReason,
@@ -87,12 +89,58 @@ const fixtureFiles = (
     return files.map((file) => `${rel.replace(/\/+$/, "")}/${file}`);
   });
 
+const invalidConfig = (id: string, path: string, problem: string, fix: string) =>
+  fail("invalid-config", id, path, fix, `rule ${id}: config ${path} ${problem}`);
+
+/**
+ * When the manifest sets `config`, the file must exist, be readable and pass its engine's
+ * `decodeConfig`. A rule whose engine is not registered is not decoded here; `testRule` and
+ * `runRules` report that as `EngineNotRegistered`.
+ */
+const checkConfig = (
+  dir: string,
+  pkg: RulePackage,
+): Effect.Effect<Option.Option<string>, RuleLoadError, Fs | Engines> =>
+  Effect.gen(function* () {
+    if (pkg.config === undefined) return Option.none();
+    const fs = yield* FileSystem.FileSystem;
+    const path = `${dir}/${pkg.config}`;
+    const create = `Create ${path}, or point config at an existing file.`;
+    const present = yield* fs.exists(path).pipe(Effect.orElseSucceed(() => false));
+    if (!present) return yield* invalidConfig(pkg.id, path, "does not exist", create);
+    const text = yield* fs
+      .readFileString(path)
+      .pipe(
+        Effect.catch((e) =>
+          invalidConfig(pkg.id, path, `cannot be read: ${e.message}`, `Make ${path} readable.`),
+        ),
+      );
+    const engine = (yield* Engines).get(pkg.engine);
+    if (engine === undefined) return Option.some(text);
+    yield* engine
+      .decodeConfig(text)
+      .pipe(
+        Effect.catch((e) =>
+          invalidConfig(
+            pkg.id,
+            path,
+            `is invalid for engine ${pkg.engine}: ${e.message}`,
+            `Edit ${path} so the ${pkg.engine} engine accepts it.`,
+          ),
+        ),
+      );
+    return Option.some(text);
+  });
+
 /**
  * Loads `<dir>/rule.yaml` and its fixtures. The directory name must equal the rule `id`, the
  * `message` file must exist, and both `fixtures.bad` and `fixtures.good` must hold files.
- * Fixture paths are relative to `dir`, sorted.
+ * If `config` is set, that file must exist and decode through the engine's `decodeConfig`
+ * (`invalid-config`). Fixture paths are relative to `dir`, sorted.
  */
-export const loadRulePackage = (dir: string): Effect.Effect<LoadedRule, RulePackageError, Fs> =>
+export const loadRulePackage = (
+  dir: string,
+): Effect.Effect<LoadedRule, RulePackageError, Fs | Engines> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const pkg = yield* loadContract(ruleContract, `${dir}/rule.yaml`);
@@ -117,9 +165,10 @@ export const loadRulePackage = (dir: string): Effect.Effect<LoadedRule, RulePack
         `rule ${pkg.id}: message file ${messagePath} does not exist`,
       );
     }
+    const configText = yield* checkConfig(dir, pkg);
     const bad = yield* fixtureFiles(dir, pkg.id, "bad", pkg.fixtures.bad);
     const good = yield* fixtureFiles(dir, pkg.id, "good", pkg.fixtures.good);
-    return { dir, pkg, fixtures: { bad, good } };
+    return { dir, pkg, configText, fixtures: { bad, good } };
   });
 
 /** Subdirectories of `root` that hold a `rule.yaml`, sorted. A missing `root` counts as empty. */
@@ -147,7 +196,9 @@ export interface LoadedRules {
 }
 
 /** Loads every `<dirs[i]>/<id>/rule.yaml`. Errors are collected, not first-fail. */
-export const loadRules = (dirs: ReadonlyArray<string>): Effect.Effect<LoadedRules, never, Fs> =>
+export const loadRules = (
+  dirs: ReadonlyArray<string>,
+): Effect.Effect<LoadedRules, never, Fs | Engines> =>
   Effect.gen(function* () {
     const found = yield* Effect.forEach(dirs, ruleDirs);
     const results = yield* Effect.forEach(found.flat(), (dir) =>

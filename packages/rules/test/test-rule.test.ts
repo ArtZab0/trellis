@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import type { RulePackage } from "@trellis/schema";
-import { Effect, Path } from "effect";
+import { Effect, Option, Path } from "effect";
 import { describe, expect, it } from "vitest";
 import {
   type Engine,
@@ -26,6 +26,7 @@ const pkg: RulePackage = {
 const loaded: LoadedRule = {
   dir,
   pkg,
+  configText: Option.none(),
   fixtures: {
     bad: ["fixtures/bad/a.ts", "fixtures/bad/nested/b.ts"],
     good: ["fixtures/good/a.ts"],
@@ -43,6 +44,7 @@ const violation = (rel: string, rule = "no-throw"): Violation => ({
 /** A fake engine that reports exactly the scripted violations. */
 const fake = (script: ReadonlyArray<Violation>): Engine => ({
   id: "eslint",
+  decodeConfig: () => Effect.void,
   run: () => Effect.succeed(script),
 });
 
@@ -108,9 +110,10 @@ describe("testRule", () => {
   });
 
   it("passes the rule and absolute fixture paths to the engine", async () => {
-    const calls: Array<{ rules: ReadonlyArray<RulePackage>; files: ReadonlyArray<string> }> = [];
+    const calls: Array<{ rules: ReadonlyArray<LoadedRule>; files: ReadonlyArray<string> }> = [];
     const spy: Engine = {
       id: "eslint",
+      decodeConfig: () => Effect.void,
       run: (rules, files) => {
         calls.push({ rules, files });
         return Effect.succeed([]);
@@ -119,7 +122,7 @@ describe("testRule", () => {
     await run([spy]);
     expect(calls).toEqual([
       {
-        rules: [pkg],
+        rules: [loaded],
         files: [
           `${dir}/fixtures/bad/a.ts`,
           `${dir}/fixtures/bad/nested/b.ts`,
@@ -132,6 +135,7 @@ describe("testRule", () => {
   it("surfaces an EngineError as a typed failure", async () => {
     const boom: Engine = {
       id: "eslint",
+      decodeConfig: () => Effect.void,
       run: () => Effect.fail(new EngineError({ engine: "eslint", message: "crashed" })),
     };
     const r = await run([boom]);

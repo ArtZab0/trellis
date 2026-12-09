@@ -5,7 +5,7 @@ import { Constitution } from "./constitution.js";
 import { EvidenceBundle } from "./evidence.js";
 import { Feature } from "./feature.js";
 import { LedgerEvent } from "./ledger.js";
-import { Baseline, RulePackage } from "./rule.js";
+import { Baseline, RulePackage, TrellisCheckConfig } from "./rule.js";
 import { Spec } from "./spec.js";
 import { TaskSpec } from "./task.js";
 
@@ -20,6 +20,7 @@ export const contractSchemas: ReadonlyArray<{
   { stem: "feature", schema: Feature },
   { stem: "rule-package", schema: RulePackage },
   { stem: "baseline", schema: Baseline },
+  { stem: "trellis-check-config", schema: TrellisCheckConfig },
   { stem: "task-spec", schema: TaskSpec },
   { stem: "ledger-event", schema: LedgerEvent },
   { stem: "evidence-bundle", schema: EvidenceBundle },
