@@ -1,4 +1,5 @@
 export { parseMessage, renderMessage } from "./message.js";
+export { lockedRuleIds, lockedScopeInclude } from "./locks.js";
 export { loadRulePackage, type LoadedRules, loadRules } from "./load.js";
 export {
   type Engine,

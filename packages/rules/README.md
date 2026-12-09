@@ -15,6 +15,8 @@ A rule lives in `<root>/<id>/` and holds:
 collects all errors instead of stopping at the first. Load errors name the rule, the path
 and the fix.
 
+`loadRules` rejects a rule id defined twice across dirs (`duplicate-id`, naming both paths). `no-suppressions` and `no-focused-tests` are locked (`lockedRuleIds`): an `allow` in the config, a `scope.exclude`, a `scope.include` other than `["**/*.{ts,tsx,mts,cts}"]`, a `baseline`, or a second package with the same id is a `locked-rule` load error (RULES-05).
+
 ## Testing a rule
 
 `testRule(loaded)` runs the rule's engine over its fixtures. Every bad file must produce at
