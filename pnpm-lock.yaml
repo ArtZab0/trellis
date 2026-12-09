@@ -54,6 +54,9 @@ importers:
       '@trellis/schema':
         specifier: workspace:*
         version: link:../schema
+      '@trellis/stack-ts':
+        specifier: workspace:*
+        version: link:../stack-ts
       effect:
         specifier: 4.1.4
         version: 4.1.4
@@ -165,6 +168,9 @@ importers:
 
   packages/stack-ts:
     dependencies:
+      '@oxlint/plugins':
+        specifier: 1.78.0
+        version: 1.78.0
       '@trellis/rules':
         specifier: workspace:*
         version: link:../rules

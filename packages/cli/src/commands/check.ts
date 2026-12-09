@@ -1,15 +1,16 @@
 import { configContract, loadContract } from "@trellis/core";
 import {
   applyBaselines,
-  engines,
   loadRules,
   locate,
   lockedRuleIds,
+  makeEngines,
   type RuleReport,
   runRules,
   serializeReport,
   type Violation,
 } from "@trellis/rules";
+import { stackTsOxlintPlugins } from "@trellis/stack-ts";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { minimatch } from "minimatch";
 import { cmp, listFiles } from "../files.js";
@@ -122,7 +123,7 @@ const check = (root: string) =>
       exclude,
       warnings,
     });
-  }).pipe(Effect.provide(engines));
+  }).pipe(Effect.provide(makeEngines({ plugins: stackTsOxlintPlugins })));
 
 /** Each configured rules dir must exist and be a directory; the first that is not is named. */
 const requireDirs = (

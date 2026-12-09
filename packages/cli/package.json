@@ -22,6 +22,7 @@
     "@trellis/github": "workspace:*",
     "@trellis/rules": "workspace:*",
     "@trellis/schema": "workspace:*",
+    "@trellis/stack-ts": "workspace:*",
     "effect": "4.1.4",
     "minimatch": "11.0.9"
   },

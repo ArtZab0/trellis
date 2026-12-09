@@ -1,0 +1,5 @@
+{
+  "rules": {
+    "anti-slop-effect/no-manual-tag-comparison": ["error"]
+  }
+}

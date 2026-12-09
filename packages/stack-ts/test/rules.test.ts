@@ -11,15 +11,17 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
-import { engines, loadRules, lockedRuleIds, runRules, testRule } from "@trellis/rules";
+import { loadRules, makeEngines, lockedRuleIds, runRules, testRule } from "@trellis/rules";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { stackTsOxlintPlugins } from "../src/index.js";
 import { diskFs } from "./disk-fs.js";
 
 const rulesDir = fileURLToPath(new URL("../rules", import.meta.url));
 const ids = readdirSync(rulesDir).sort();
 
 const fsLayer = Layer.succeed(FileSystem.FileSystem, diskFs);
+const engines = makeEngines({ plugins: stackTsOxlintPlugins });
 const layer = Layer.mergeAll(engines.pipe(Layer.provide(fsLayer)), fsLayer, Path.layer);
 
 const loadAll = Effect.gen(function* () {

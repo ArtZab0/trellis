@@ -1,6 +1,14 @@
-import { engines, type LoadedRule, loadRules, locate, rebaseline, runRules } from "@trellis/rules";
+import {
+  type LoadedRule,
+  loadRules,
+  locate,
+  makeEngines,
+  rebaseline,
+  runRules,
+} from "@trellis/rules";
 import type { Violation } from "@trellis/rules";
 import type { Baseline } from "@trellis/schema";
+import { stackTsOxlintPlugins } from "@trellis/stack-ts";
 import { Effect, FileSystem, Option, Path, Result, Schema } from "effect";
 import { cmp, listFiles } from "../files.js";
 import { ConfigError, defineCommand, type Report } from "../registry.js";
@@ -108,7 +116,7 @@ const rebaselineAll = (
     if (Result.isFailure(result)) return growth(result.failure.violations);
     const changes = yield* writeChanged(loaded.rules, result.success);
     return summary(changes, result.success.length);
-  }).pipe(Effect.provide(engines));
+  }).pipe(Effect.provide(makeEngines({ plugins: stackTsOxlintPlugins })));
 
 /**
  * `trellis rules rebaseline`: shrinks each rule's baseline.json after violations are fixed. It

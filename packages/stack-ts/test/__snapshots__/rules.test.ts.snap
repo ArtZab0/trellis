@@ -7,6 +7,36 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for co
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for effect-no-manual-effect-error-tag 1`] = `
+[
+  "Do not branch on \`_tag\` (or \`reason._tag\`) by hand inside \`Effect.catch\`, \`catchAll\` or \`catchIf\`. Fix: use \`Effect.catchTag\` / \`Effect.catchTags\`, or \`Effect.catchReason\` / \`Effect.catchReasons\` for a tagged reason.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for effect-no-manual-tag-comparison 1`] = `
+[
+  "Do not compare or switch on \`_tag\` by hand outside an Effect catch handler. Fix: use \`Match.tag\` / \`Match.tags\` / \`Match.tagsExhaustive\`, \`Predicate.isTagged\`, or the tagged enum \`$match\`.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for effect-no-manual-tagged-construction 1`] = `
+[
+  "Do not write an object literal with a string \`_tag\` property by hand. Fix: use the Schema tagged \`.make\`, the tagged class or error constructor, or the \`Data.taggedEnum\` variant constructor. Match patterns such as \`Match.when({ _tag: ... })\` are allowed.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for effect-no-service-constructor-imports 1`] = `
+[
+  "Do not import a project-local \`make<Name>\` service constructor into runtime code. Fix: import the owning Layer, \`yield*\` the service, and let its requirements flow to the composition root. Test files may import constructors.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for effect-prefer-effect-match 1`] = `
+[
+  "Do not chain literal comparisons of one value in nested ternaries. Fix: use \`Match\` from Effect (for example \`Match.value(x).pipe(Match.when(...), Match.orElse(...))\`).",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for machine-for-lifecycle 1`] = `
 [
   "Do not declare a lifecycle as a union of three or more string literals. This applies to a type alias or a property (interface, type literal or class field) named \`status\`, \`state\`, \`phase\`, \`stage\`, \`step\` or \`lifecycle\`, in any case and also as a word at the end of the name (\`orderStatus\`, \`OrderState\`, \`order_status\`, \`ORDER_STATUS\`; not \`estate\` or \`misstep\`). Unions of two literals are allowed, and so is any union inside a \`*.machine.ts\` file. Fix: declare the states in an XState-compatible definition object in a \`*.machine.ts\` module and derive the type from it instead of writing the literals again.",
@@ -29,6 +59,18 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-any 1`] = `
 [
   "Do not use \`any\`. Fix: use a precise type, or \`unknown\` plus an Effect Schema decode.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-array-filter-map 1`] = `
+[
+  "Do not chain an array \`filter\` and \`map\` (in either order) on a known array. Fix: use \`.values().filter(...).map(...).toArray()\`, a single \`flatMap\`, or one loop.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-conditional-empty-object-spread 1`] = `
+[
+  "Do not spread \`cond ? { ... } : {}\` into an object to omit a field. Fix: build the object in separate statements and add the property only when it is present.",
 ]
 `;
 
@@ -62,6 +104,12 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-known-value-widening 1`] = `
+[
+  "Do not annotate a value of known shape with \`unknown\`, \`object\` or an open dictionary type. Fix: keep the inferred type, check it with \`satisfies\`, or use a named owner type.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-let-outside-stores 1`] = `
 [
   "Do not declare variables with \`let\` or \`var\` outside \`*.store.ts\` and \`*.store.tsx\` files. Fix: use \`const\` and \`for...of\`, \`map\`/\`reduce\`, or recursion; if you need state, put it in a \`*.store.ts\` module.",
@@ -71,6 +119,12 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-live-barrel 1`] = `
 [
   "Do not re-export from a \`live/\` path (\`./live/x\`, \`./live.js\`, \`#live/x\`) outside \`src/live/\`. Fix: remove the \`export ... from "./live/..."\` line and import the live layer in the module that provides it.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-module-mocking 1`] = `
+[
+  "Do not mock modules in tests (\`vi.mock\`, \`vi.doMock\`, \`jest.mock\`, \`jest.unstable_mockModule\`). Fix: pass the dependency through a real interface (an Effect service or Layer) and give the test a faithful implementation.",
 ]
 `;
 
@@ -96,9 +150,39 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-object-parameters 1`] = `
+[
+  "Do not type a function parameter as the broad \`object\` (directly, in a union, or through a local alias). Fix: accept a named owner type, and parse external input at its boundary before calling.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-placeholder-body 1`] = `
 [
   "Do not leave a placeholder body or a "not implemented" failure. Fix: implement the behaviour, or remove the function. Do not stub it with \`return;\`, \`return {} as T\` or \`Effect.fail("not implemented")\`.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-reduce-accumulator-copy 1`] = `
+[
+  "Do not copy the accumulator inside \`reduce\` (\`Object.assign({}, acc, ...)\`, \`Array.from(acc)\`, \`acc.concat(...)\`, \`acc.slice()\` ...). Fix: mutate a fresh accumulator you own and return it, or use an iterator pipeline or \`flatMap\`.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-reflect-apply 1`] = `
+[
+  "Do not call \`Reflect.apply\`. Fix: call the function directly, or model dynamic dispatch behind a named interface.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-reflect-get 1`] = `
+[
+  "Do not call \`Reflect.get\`. Fix: read the property directly, or parse dynamic input into a named type first.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-runtime-typeof 1`] = `
+[
+  "Do not use \`typeof\` checks to narrow values; allowed only inside a type guard (a function returning \`x is T\`) and for \`typeof x === "undefined"\` existence probes. Fix: decode with an Effect Schema at the I/O boundary, then branch on the domain value.",
 ]
 `;
 
@@ -120,6 +204,24 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-unknown-parameters 1`] = `
+[
+  "Do not declare a function parameter as \`unknown\` (alone or in a union). \`cause\` and the subject of a type predicate are allowed. Fix: accept a named domain type and decode the raw input at the I/O boundary before the call.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-unknown-returns 1`] = `
+[
+  "Do not declare a function that returns \`unknown\` or \`Promise<unknown>\` (also through a local alias). Fix: parse the value at its boundary and return a named domain type.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-unknown-type-aliases 1`] = `
+[
+  "Do not declare a type alias that resolves to \`unknown\` (including unions with it). Fix: keep \`unknown\` visible where it is parsed, or use the parsed domain type.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-unresolvable-import 1`] = `
 [
   "Do not import a module that cannot be resolved. (src/f0/a.ts imports ./does-not-exist.js) Fix: import a module that exists (check the relative path and extension), or add the package to the owning package.json and install it.",
@@ -127,9 +229,21 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-unsafe-dictionary-type 1`] = `
+[
+  "Do not declare a dictionary whose value type is \`unknown\`, \`any\`, \`object\`, \`{}\` or a union containing one of them. Fix: use a value type owned by the domain or derived from a schema, and parse external payloads before inserting them.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-use-effect-in-product 1`] = `
 [
   "Do not use \`useEffect\`, \`useLayoutEffect\` or \`useInsertionEffect\`, however they are reached: a named import from \`react\`, an aliased import, \`React.useEffect\`-style member access, destructuring from \`React\`, a re-export, or \`export * from "react"\`. Fix: derive the value during render, read it from a store (\`*.store.ts\`) or a machine, or move the side effect into an Effect service. Subscriptions belong in a store or in the UI kit, not in product code.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for require-readable-spacing 1`] = `
+[
+  "Separate imports, declarations and control-flow statements with blank lines. Fix: add the blank line. The upstream rule has an autofix that only inserts whitespace (\`oxlint --fix\`); Trellis does not apply fixes, so edit by hand.",
 ]
 `;
 

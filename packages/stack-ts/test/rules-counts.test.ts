@@ -3,12 +3,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect, FileSystem, Layer, Path } from "effect";
-import { engines, loadRules, runRules } from "@trellis/rules";
+import { loadRules, makeEngines, runRules } from "@trellis/rules";
 import { describe, expect, it } from "vitest";
+import { stackTsOxlintPlugins } from "../src/index.js";
 import { diskFs } from "./disk-fs.js";
 
 const rulesDir = fileURLToPath(new URL("../rules", import.meta.url));
 const fsLayer = Layer.succeed(FileSystem.FileSystem, diskFs);
+const engines = makeEngines({ plugins: stackTsOxlintPlugins });
 const layer = Layer.mergeAll(engines.pipe(Layer.provide(fsLayer)), fsLayer, Path.layer);
 
 const loadOne = (ruleId: string) =>
