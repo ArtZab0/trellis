@@ -1,7 +1,7 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, type Stats, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Effect, FileSystem, Option, Path, PlatformError } from "effect";
+import { Brand, Effect, FileSystem, Option, Path, PlatformError } from "effect";
 import { describe, expect, it } from "vitest";
 import { eslintEngine } from "../../src/engines/eslint.js";
 import {
@@ -24,6 +24,25 @@ const notFound = (method: string, path: string) =>
     pathOrDescriptor: path,
   });
 
+const size = Brand.nominal<FileSystem.File.Info["size"]>();
+
+const info = (st: Stats): FileSystem.File.Info => ({
+  type: st.isDirectory() ? "Directory" : "File",
+  mtime: Option.some(st.mtime),
+  atime: Option.some(st.atime),
+  birthtime: Option.some(st.birthtime),
+  dev: BigInt(st.dev),
+  ino: Option.some(BigInt(st.ino)),
+  mode: st.mode,
+  nlink: Option.some(BigInt(st.nlink)),
+  uid: Option.some(st.uid),
+  gid: Option.some(st.gid),
+  rdev: Option.some(BigInt(st.rdev)),
+  size: size(BigInt(st.size)),
+  blksize: Option.some(size(BigInt(st.blksize))),
+  blocks: Option.some(BigInt(st.blocks)),
+});
+
 /** The real disk, read-only, behind the FileSystem service. */
 const diskFs = FileSystem.makeNoop({
   exists: (path) => Effect.succeed(existsSync(path)),
@@ -32,11 +51,7 @@ const diskFs = FileSystem.makeNoop({
       ? Effect.succeed(readFileSync(path, "utf8"))
       : Effect.fail(notFound("readFileString", path)),
   stat: (path) =>
-    existsSync(path)
-      ? Effect.succeed(
-          statSync(path).isDirectory() ? { type: "Directory" as const } : { type: "File" as const },
-        ).pipe(Effect.map((info) => ({ ...FileSystem.makeNoop({}), ...info }) as never))
-      : Effect.fail(notFound("stat", path)),
+    existsSync(path) ? Effect.succeed(info(statSync(path))) : Effect.fail(notFound("stat", path)),
   readDirectory: (path) =>
     existsSync(path)
       ? Effect.succeed(readdirSync(path, { encoding: "utf8" }))
@@ -84,6 +99,29 @@ describe("eslint engine", () => {
     ]);
   });
 
+  it("skips unsupported and ignored files, and names the file on a syntax error", async () => {
+    const rule = await sample();
+    const bad = join(rule.dir, "fixtures/bad/a.ts");
+    const skipped = ["x.json", "y.vue", "/repo/node_modules/pkg/index.ts"];
+    const anyText = "export const x: any = 1;\n";
+    const anyFs = { ...diskFs, readFileString: () => Effect.succeed(anyText) };
+    const anyEngine = await Effect.runPromise(
+      eslintEngine.pipe(Effect.provideService(FileSystem.FileSystem, anyFs)),
+    );
+    const r = await run(Effect.suspend(() => anyEngine.run([rule], [...skipped, bad])));
+    if (r._tag !== "Success") throw new Error("expected success");
+    expect(new Set(r.success.map((v) => v.file))).toEqual(new Set([bad]));
+    const broken = "/virtual/broken.ts";
+    const virtualFs = { ...diskFs, readFileString: () => Effect.succeed("export const = ;\n") };
+    const virtual = await Effect.runPromise(
+      eslintEngine.pipe(Effect.provideService(FileSystem.FileSystem, virtualFs)),
+    );
+    const e = await run(Effect.suspend(() => virtual.run([rule], [broken])));
+    if (e._tag !== "Failure") throw new Error("expected failure");
+    expect(e.failure).toMatchObject({ _tag: "EngineError", engine: "eslint" });
+    expect(e.failure.message).toContain(broken);
+  });
+
   it("rejects a rule id that is not built in, at load time", async () => {
     const r = await load("engines-broken", "bad-eslint-config");
     if (r._tag !== "Failure") throw new Error("expected failure");
@@ -100,6 +138,8 @@ describe("eslint engine", () => {
     ["bad severity", '{"rules":{"eqeqeq":["loud"]}}'],
     ["unknown typescript-eslint rule", '{"rules":{"@typescript-eslint/nope":["error"]}}'],
     ["invalid options", '{"rules":{"eqeqeq":["error","bogus"]}}'],
+    ["severity off", '{"rules":{"eqeqeq":["off"]}}'],
+    ["severity 0", '{"rules":{"eqeqeq":[0]}}'],
     ["plugin rule", '{"rules":{"import/no-cycle":["error"]}}'],
   ])("decodeConfig rejects %s", async (_name, text) => {
     const r = await Effect.runPromise(engine.decodeConfig(text).pipe(Effect.result));

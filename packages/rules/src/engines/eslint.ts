@@ -11,6 +11,9 @@ import {
 
 const ID = "eslint";
 
+/** The files this engine lints; the same set as the ast-grep adapter. Others are skipped. */
+const SUPPORTED = /\.(?:ts|tsx|mts|cts)$/;
+
 type Rules = Linter.RulesRecord;
 
 const isSeverity = (x: unknown): x is Linter.Severity | Linter.StringSeverity =>
@@ -23,7 +26,7 @@ const EslintConfig = Schema.Struct({
 
 /** What every ESLint instance and the config check share: the TS parser and plugin, nothing else. */
 const baseConfig = (rules: Rules): Linter.Config => ({
-  files: ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+  files: ["**/*.{ts,tsx,mts,cts}"],
   linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "off" },
   languageOptions: { parser: tseslint.parser },
   plugins: { "@typescript-eslint": tseslint.plugin },
@@ -53,6 +56,11 @@ const checkRules = (
     const rules: Rules = {};
     for (const id of ids) {
       const [severity, ...options] = input[id] ?? [];
+      if (severity === "off" || severity === 0) {
+        return yield* configError(
+          `rule ${id} is switched off; remove it, an off rule checks nothing`,
+        );
+      }
       if (!isSeverity(severity)) {
         return yield* configError(
           `rule ${id} must start with a severity: "off", "warn", "error", 0, 1 or 2`,
@@ -110,18 +118,23 @@ const lintFile = (
         results.flatMap((r) => r.messages),
         (m) => {
           const rule = m.ruleId === null ? undefined : owner.get(m.ruleId);
+          // A null ruleId with severity 1 and no `fatal` is "file ignored" (e.g. node_modules).
+          if (m.ruleId === null && m.fatal !== true && m.severity === 1) return Effect.succeed([]);
           return rule === undefined
             ? Effect.fail(failure(`ESLint could not lint ${file}: ${m.message}`))
-            : Effect.succeed<Violation>({
-                rule,
-                file,
-                line: m.line,
-                col: m.column,
-                message: m.message,
-              });
+            : Effect.succeed([
+                {
+                  rule,
+                  file,
+                  line: m.line,
+                  col: m.column,
+                  message: m.message,
+                },
+              ]);
         },
       ),
     ),
+    Effect.map((found) => found.flat()),
   );
 
 /** Splits rules into batches whose ESLint rule ids are disjoint, so each batch is one ESLint run. */
@@ -169,11 +182,13 @@ export const eslintEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> =
       decodeConfig,
       run: (rules, files) =>
         Effect.gen(function* () {
-          const texts = yield* Effect.forEach(files, (file) =>
-            fs.readFileString(file).pipe(
-              Effect.map((text) => ({ file, text })),
-              Effect.mapError((e) => failure(`cannot read ${file}: ${e.message}`)),
-            ),
+          const texts = yield* Effect.forEach(
+            files.filter((f) => SUPPORTED.test(f)),
+            (file) =>
+              fs.readFileString(file).pipe(
+                Effect.map((text) => ({ file, text })),
+                Effect.mapError((e) => failure(`cannot read ${file}: ${e.message}`)),
+              ),
           );
           const configured = yield* Effect.forEach(rules, configure);
           const found = yield* Effect.forEach(batches(configured), (b) => runBatch(b, texts));
