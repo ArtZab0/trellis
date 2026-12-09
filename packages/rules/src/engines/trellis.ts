@@ -9,11 +9,14 @@ import {
 import { analyze, type FileFacts } from "./trellis-analyze.js";
 import { commentFindings } from "./trellis-comments.js";
 import { type Check, parseConfig } from "./trellis-config.js";
+import { markdownFindings } from "./trellis-markdown.js";
 
 const ID = "trellis";
 
 /** The files this engine measures; the same set as the other adapters. Others are skipped. */
 const SUPPORTED = /\.(?:ts|tsx|mts|cts)$/;
+
+const MARKDOWN = /\.md$/;
 
 const decodeConfig = (text: string): Effect.Effect<void, EngineConfigError> =>
   parseConfig(text).pipe(Effect.asVoid);
@@ -41,6 +44,7 @@ const findings = (
       message: f.suffix.replace(/^:\s*/, ""),
     }));
   }
+  if (c.check === "markdown") return [];
   if (c.check === "file-lines") {
     return facts.fileLines > c.max ? [found(id, file, 1, 1)] : [];
   }
@@ -88,6 +92,9 @@ const configure = (
  *   `suppressions` check owns them) and comments starting with a prefix in `allow`.
  * - `complexity`: cyclomatic complexity as ESLint's classic `complexity` rule counts it.
  * - `params`: parameters per function-like node; a `this` parameter does not count.
+ * - `markdown`: reads only `.md` files (never parsed as TypeScript), by UTF-8 byte length. A file
+ *   matching no `allow` glob is a stray; one matching a `capped` glob and over `max` bytes is too
+ *   big. Globs match the path relative to the run root. Both are reported at 1:1.
  */
 export const trellisEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> = Effect.gen(
   function* () {
@@ -95,8 +102,15 @@ export const trellisEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> 
     return {
       id: ID,
       decodeConfig,
-      run: (rules, files) =>
+      run: (rules, files, ctx) =>
         Effect.gen(function* () {
+          const markdownSizes = (wanted: boolean) =>
+            Effect.forEach(wanted ? files.filter((f) => MARKDOWN.test(f)) : [], (file) =>
+              fs.readFileString(file).pipe(
+                Effect.mapError((e) => failure(`cannot read ${file}: ${e.message}`)),
+                Effect.map((text) => ({ file, bytes: new TextEncoder().encode(text).length })),
+              ),
+            );
           const configured = yield* Effect.forEach(rules, configure);
           const facts = yield* Effect.forEach(
             files.filter((f) => SUPPORTED.test(f)),
@@ -111,9 +125,15 @@ export const trellisEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> 
                 ),
               ),
           );
-          return configured.flatMap((r) =>
-            facts.flatMap((f) => findings(r.id, r.check, f.file, f.facts)),
-          );
+          const sizes = yield* markdownSizes(configured.some((r) => r.check.check === "markdown"));
+          return [
+            ...configured.flatMap((r) =>
+              facts.flatMap((f) => findings(r.id, r.check, f.file, f.facts)),
+            ),
+            ...configured.flatMap((r) =>
+              sizes.flatMap((s) => markdownFindings(r.id, r.check, ctx.root, s.file, s.bytes)),
+            ),
+          ];
         }),
     };
   },

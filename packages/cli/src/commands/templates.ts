@@ -54,7 +54,7 @@ trends:
   buildSecondsMax: 300
 prototypes: { globs: ["prototypes/**"], defaultExpiryDays: 30, flagRequired: true }
 markdown:
-  agentWritableGlobs: ["docs/plans/**", "docs/questions/**"]
+  agentWritableGlobs: ["docs/plans/**", "docs/questions/**", "packages/*/README.md"]
   maxBytesPerFile: 12000
 `;
 
