@@ -73,7 +73,11 @@ const addRule = (root: string, id: string, include: string, baseline?: string): 
       "",
     ].join("\n"),
   );
-  put(root, `${rule}/message.md`, "Do not call `new Date()`.\n");
+  put(
+    root,
+    `${rule}/message.md`,
+    "Do not call `new Date()`.\n\nFix: read the time from the `Clock` service.\n",
+  );
   put(root, `${rule}/config.yaml`, "language: TypeScript\nrule:\n  pattern: new Date($$$ARGS)\n");
   put(root, `${rule}/fixtures/bad/a.ts`, "export const now = new Date();\n");
   put(root, `${rule}/fixtures/good/a.ts`, "export const n = 1;\n");
