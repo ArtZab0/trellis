@@ -1,5 +1,5 @@
 import type { RulePackage } from "@trellis/schema";
-import { Context, Data, type Effect } from "effect";
+import { Context, Data, type Effect, type Option } from "effect";
 import type { LoadError } from "@trellis/core";
 
 /** One place a rule fired. Lines and columns are 1-based. */
@@ -17,6 +17,8 @@ export interface LoadedRule {
   /** The rule's directory (`<root>/<id>`). */
   readonly dir: string;
   readonly pkg: RulePackage;
+  /** The raw `config` file text, already validated at load; `none` when `config` is unset. */
+  readonly configText: Option.Option<string>;
   /** Fixture file paths relative to `dir`, sorted. */
   readonly fixtures: {
     readonly bad: ReadonlyArray<string>;
@@ -30,11 +32,18 @@ export class EngineError extends Data.TaggedError("EngineError")<{
   readonly message: string;
 }> {}
 
+/** An engine rejected a rule's config file; `message` says what is wrong with it. */
+export class EngineConfigError extends Data.TaggedError("EngineConfigError")<{
+  readonly message: string;
+}> {}
+
 /** Runs rules of one engine over files. `id` is the manifest's `engine` value. */
 export interface Engine {
   readonly id: string;
+  /** Validates the text of a rule's `config` file at load time (ADR-0018). */
+  readonly decodeConfig: (text: string) => Effect.Effect<void, EngineConfigError>;
   readonly run: (
-    rules: ReadonlyArray<RulePackage>,
+    rules: ReadonlyArray<LoadedRule>,
     files: ReadonlyArray<string>,
   ) => Effect.Effect<ReadonlyArray<Violation>, EngineError>;
 }
@@ -50,7 +59,8 @@ export type RuleLoadReason =
   | "empty-fixtures"
   | "unreadable-fixtures"
   | "missing-message"
-  | "id-mismatch";
+  | "id-mismatch"
+  | "invalid-config";
 
 /** A rule package is structurally wrong. Names the rule, the path and the fix. */
 export class RuleLoadError extends Data.TaggedError("RuleLoadError")<{

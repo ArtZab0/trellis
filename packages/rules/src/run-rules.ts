@@ -1,0 +1,136 @@
+import { Data, Effect, Path } from "effect";
+import { minimatch } from "minimatch";
+import { EngineNotRegistered } from "./test-rule.js";
+import { EngineError, Engines, type LoadedRule, type Violation } from "./types.js";
+
+/** The result of running rules over files: sorted violations and the sorted ids that ran. */
+export interface RuleReport {
+  readonly violations: ReadonlyArray<Violation>;
+  readonly rules: ReadonlyArray<string>;
+}
+
+const cmp = (a: string | number, b: string | number): number => (a < b ? -1 : a > b ? 1 : 0);
+
+const compareViolations = (a: Violation, b: Violation): number =>
+  cmp(a.file, b.file) ||
+  cmp(a.line, b.line) ||
+  cmp(a.col, b.col) ||
+  cmp(a.rule, b.rule) ||
+  cmp(a.message, b.message) ||
+  cmp(a.fix ?? "", b.fix ?? "");
+
+/** A violation with its keys in a fixed order, so serialization never depends on engine output. */
+const canonicalViolation = (v: Violation) => ({
+  rule: v.rule,
+  file: v.file,
+  line: v.line,
+  col: v.col,
+  message: v.message,
+  ...(v.fix === undefined ? {} : { fix: v.fix }),
+});
+
+/** Canonical JSON for a report: fixed key order, sorted contents, two-space indent, trailing newline. */
+export const serializeReport = (report: RuleReport): string =>
+  `${JSON.stringify(
+    {
+      rules: [...report.rules].sort(cmp),
+      violations: [...report.violations].sort(compareViolations).map(canonicalViolation),
+    },
+    null,
+    2,
+  )}\n`;
+
+/** Where a run happens: scope globs match paths relative to `root`. */
+export interface RunOptions {
+  readonly root: string;
+}
+
+/** An input file is not under the run root, so its scope cannot be decided. */
+export class FileOutsideRoot extends Data.TaggedError("FileOutsideRoot")<{
+  readonly file: string;
+  readonly root: string;
+  readonly message: string;
+  readonly fix: string;
+}> {}
+
+const stripDotSlash = (glob: string): string => glob.replace(/^(?:\.\/)+/, "");
+
+const matches = (rule: LoadedRule, rel: string): boolean => {
+  const { include, exclude } = rule.pkg.scope;
+  const hit = (glob: string) => minimatch(rel, stripDotSlash(glob), { dot: true });
+  return include.some(hit) && !(exclude ?? []).some(hit);
+};
+
+const unknownRule = (engine: string, v: Violation) =>
+  new EngineError({
+    engine,
+    message: `engine ${engine} reported a violation of rule ${v.rule}, which it was not asked to run`,
+  });
+
+/**
+ * Groups `rules` by engine and calls each registered engine once. An engine gets only the
+ * files (absolute, sorted, de-duplicated) that match some rule it runs; a violation is kept only
+ * if its file is in scope for its own rule (`scope.include` and not `scope.exclude`, minimatch
+ * against the posix path relative to `options.root`). Report paths are relative to the root.
+ * A violation of a rule outside the engine's group is an `EngineError`; an input file outside
+ * the root is `FileOutsideRoot`, raised before any engine runs.
+ */
+export const runRules = (
+  rules: ReadonlyArray<LoadedRule>,
+  files: ReadonlyArray<string>,
+  options: RunOptions,
+): Effect.Effect<
+  RuleReport,
+  EngineError | EngineNotRegistered | FileOutsideRoot,
+  Engines | Path.Path
+> =>
+  Effect.gen(function* () {
+    const engines = yield* Engines;
+    const path = yield* Path.Path;
+    const abs = (file: string) => path.resolve(options.root, file);
+    const rel = (file: string) => path.relative(options.root, abs(file)).split(path.sep).join("/");
+    const outside = (file: string) => {
+      const r = path.relative(options.root, abs(file));
+      return r === ".." || r.startsWith(`..${path.sep}`) || path.isAbsolute(r);
+    };
+    const bad = files.find(outside);
+    if (bad !== undefined) {
+      return yield* new FileOutsideRoot({
+        file: bad,
+        root: options.root,
+        message: `input file ${bad} is outside the run root ${options.root}`,
+        fix: `Pass only files under ${options.root}, or change the root.`,
+      });
+    }
+    const sortedFiles = [...new Set(files.map(abs))].sort(cmp);
+    const groups = new Map<string, LoadedRule[]>();
+    for (const rule of [...rules].sort((a, b) => cmp(a.pkg.id, b.pkg.id))) {
+      groups.set(rule.pkg.engine, [...(groups.get(rule.pkg.engine) ?? []), rule]);
+    }
+    const found: Violation[] = [];
+    for (const id of [...groups.keys()].sort(cmp)) {
+      const group = groups.get(id) ?? [];
+      const engine = engines.get(id);
+      if (engine === undefined) {
+        const first = group[0]?.pkg.id ?? id;
+        return yield* new EngineNotRegistered({
+          rule: first,
+          engine: id,
+          message: `rule ${first}: no engine named ${id} is registered`,
+          fix: `Register an engine with id ${id}, or change engine in the rule.yaml of ${first}.`,
+        });
+      }
+      const inScope = sortedFiles.filter((f) => group.some((r) => matches(r, rel(f))));
+      if (inScope.length === 0) continue;
+      const seen = yield* engine.run(group, inScope);
+      for (const v of seen) {
+        const owner = group.find((r) => r.pkg.id === v.rule);
+        if (owner === undefined) return yield* unknownRule(id, v);
+        if (matches(owner, rel(v.file))) found.push({ ...v, file: rel(v.file) });
+      }
+    }
+    return {
+      violations: found.sort(compareViolations),
+      rules: [...new Set(rules.map((r) => r.pkg.id))].sort(cmp),
+    };
+  });

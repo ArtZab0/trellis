@@ -179,13 +179,25 @@ type RulePackage = {
   tier: 0 | 1 | 2 | 3                       // tier raised for PRs that touch matches
   message: string                           // path to message.md
   fixtures: { bad: string; good: string }   // dirs; both required
+  config?: string                           // path to an engine-native config file (ADR-0018)
   codemod?: string
   baseline?: string                         // baseline.json path
   origin?: string[]                         // ledger event ids
 }
 // baseline.json
 type Baseline = { version: 1; rule: string; count: number; locations: Array<{ file: string; hash: string }> }
+// `config` for engine "trellis" (other engines use their own native format, see ADR-0018)
+type TrellisCheckConfig = {
+  check: "file-lines" | "function-lines" | "complexity" | "params" | "comments" | "suppressions"
+  max?: number                              // positive integer limit
+  allow?: string[]
+}
 ```
+
+`config` is a path relative to the rule directory, like `message`. Per engine it holds: `eslint` JSON
+`{ rules: { "<id>": [severity, ...options] } }`; `ast-grep` one rule in YAML; `dependency-cruiser` one
+`forbidden` entry in JSON; `semgrep` one rule in YAML; `trellis` a `TrellisCheckConfig`. Every violation
+is reported under the package `id`. A missing or invalid file is a load error (`invalid-config`).
 
 ## 6. Task spec — `tasks/*.yaml` and orchestrator API
 

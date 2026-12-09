@@ -18,7 +18,7 @@ export { CheckOrigin, Digest, Sha, StageName } from "./digest.js";
 export { EvidenceBundle } from "./evidence.js";
 export { Feature } from "./feature.js";
 export { LedgerEvent } from "./ledger.js";
-export { Baseline, RulePackage } from "./rule.js";
+export { Baseline, RulePackage, TrellisCheckConfig } from "./rule.js";
 export { TaskSpec } from "./task.js";
 export { Spec } from "./spec.js";
 export { Duration, Expr, FieldType, Ident, Step } from "./spec-parts.js";

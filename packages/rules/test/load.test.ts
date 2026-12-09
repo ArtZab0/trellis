@@ -14,9 +14,16 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Effect, FileSystem, PlatformError } from "effect";
+import { Effect, FileSystem, Option, PlatformError } from "effect";
 import { describe, expect, it } from "vitest";
-import { loadRulePackage, loadRules, RuleLoadError } from "../src/index.js";
+import {
+  type Engine,
+  EngineConfigError,
+  Engines,
+  loadRulePackage,
+  loadRules,
+  RuleLoadError,
+} from "../src/index.js";
 
 const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "fixtures");
 
@@ -66,9 +73,26 @@ const diskFs = FileSystem.makeNoop({
     }),
 });
 
-const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem>) =>
+/** An engine whose config must be a JSON object. */
+const jsonEngine: Engine = {
+  id: "eslint",
+  decodeConfig: (text) =>
+    Effect.try({
+      try: () => {
+        if (typeof JSON.parse(text) !== "object") throw new Error("not an object");
+      },
+      catch: (e) => new EngineConfigError({ message: String(e) }),
+    }),
+  run: () => Effect.succeed([]),
+};
+
+const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Engines>) =>
   Effect.runPromise(
-    Effect.provideService(effect, FileSystem.FileSystem, diskFs).pipe(Effect.result),
+    effect.pipe(
+      Effect.provideService(FileSystem.FileSystem, diskFs),
+      Effect.provideService(Engines, new Map([[jsonEngine.id, jsonEngine]])),
+      Effect.result,
+    ),
   );
 
 const load = (...path: string[]) => run(loadRulePackage(join(fixtures, ...path)));
@@ -102,6 +126,7 @@ describe("loadRulePackage", () => {
     expect(r._tag).toBe("Success");
     if (r._tag !== "Success") return;
     expect(r.success.pkg.id).toBe("no-throw");
+    expect(r.success.configText).toEqual(Option.none());
     expect(r.success.fixtures.bad).toEqual(["fixtures/bad/a.ts", "fixtures/bad/nested/b.ts"]);
     expect(r.success.fixtures.good).toEqual(["fixtures/good/a.ts"]);
   });
@@ -175,6 +200,59 @@ describe("loadRulePackage", () => {
   it("a directory name different from the id is a load error", async () => {
     const e = await failure(load("broken/wrong-dir"));
     expect(e).toMatchObject({ reason: "id-mismatch", rule: "other-id" });
+  });
+});
+
+/** Copy of `no-throw` whose manifest points `config` at `config.json` holding `text` (if given). */
+const withConfig = (text: string | undefined, engine = "eslint"): string => {
+  const dir = join(mkdtempSync(join(tmpdir(), "trellis-rules-")), "no-throw");
+  cpSync(join(fixtures, "valid/no-throw"), dir, { recursive: true });
+  const yaml = readFileSync(join(dir, "rule.yaml"), "utf8").replace(
+    "engine: eslint",
+    `engine: ${engine}`,
+  );
+  writeFileSync(join(dir, "rule.yaml"), `${yaml}config: config.json\n`);
+  if (text !== undefined) writeFileSync(join(dir, "config.json"), text);
+  return dir;
+};
+
+describe("loadRulePackage config", () => {
+  it("accepts a config the engine decodes", async () => {
+    const r = await run(loadRulePackage(withConfig('{"rules":{}}')));
+    expect(r._tag).toBe("Success");
+    if (r._tag === "Success") {
+      expect(r.success.pkg.config).toBe("config.json");
+      expect(r.success.configText).toEqual(Option.some('{"rules":{}}'));
+    }
+  });
+
+  it("a missing config file is invalid-config with a fix", async () => {
+    const e = await failure(run(loadRulePackage(withConfig(undefined))));
+    expect(e).toMatchObject({ reason: "invalid-config", rule: "no-throw" });
+    expect(e.path).toMatch(/config\.json$/);
+    expect(e.message).toContain("does not exist");
+    expect(e.fix).not.toBe("");
+  });
+
+  it("a config the engine rejects is invalid-config carrying the engine's message", async () => {
+    const e = await failure(run(loadRulePackage(withConfig("{nope"))));
+    expect(e).toMatchObject({ reason: "invalid-config", rule: "no-throw" });
+    expect(e.message).toContain("is invalid for engine eslint");
+    expect(e.fix).toContain("config.json");
+  });
+
+  it("does not decode when the engine is not registered", async () => {
+    const r = await run(loadRulePackage(withConfig("{nope", "trellis")));
+    expect(r._tag).toBe("Success");
+  });
+
+  it("loadRules collects an invalid-config error like any other", async () => {
+    const dir = withConfig("{nope");
+    const parent = dir.replace(/\/no-throw$/, "");
+    const r = await run(loadRules([parent]));
+    if (r._tag !== "Success") throw new Error("expected success");
+    expect(r.success.rules).toEqual([]);
+    expect(r.success.errors).toHaveLength(1);
   });
 });
 

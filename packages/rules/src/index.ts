@@ -1,6 +1,7 @@
 export { loadRulePackage, type LoadedRules, loadRules } from "./load.js";
 export {
   type Engine,
+  EngineConfigError,
   EngineError,
   Engines,
   type LoadedRule,
@@ -15,3 +16,10 @@ export {
   type RuleTestResult,
   testRule,
 } from "./test-rule.js";
+export {
+  FileOutsideRoot,
+  type RuleReport,
+  type RunOptions,
+  runRules,
+  serializeReport,
+} from "./run-rules.js";
