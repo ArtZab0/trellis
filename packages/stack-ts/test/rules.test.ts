@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { engines, loadRules, runRules, testRule } from "@trellis/rules";
@@ -42,19 +42,36 @@ describe("stack-ts rule packages", () => {
     expect(flagged).toEqual(["src/a.mts", "src/b.cts"]);
   });
 
-  it("scope: no-null skips src/live but flags other src files", async () => {
-    const root = mkdtempSync(join(tmpdir(), "stack-ts-null-"));
-    mkdirSync(join(root, "src", "live"), { recursive: true });
-    const files = ["src/live/x.ts", "src/x.ts"];
-    for (const f of files) writeFileSync(join(root, f), "export const n = null;\n");
+  const flaggedBy = async (ruleId: string, files: Record<string, string>) => {
+    const root = mkdtempSync(join(tmpdir(), "stack-ts-scope-"));
+    for (const [f, body] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, f)), { recursive: true });
+      writeFileSync(join(root, f), body);
+    }
     const report = await Effect.runPromise(
       Effect.gen(function* () {
         const loaded = yield* loadRules([rulesDir]);
-        const rules = loaded.rules.filter((r) => r.pkg.id === "no-null");
-        return yield* runRules(rules, files, { root });
+        const rules = loaded.rules.filter((r) => r.pkg.id === ruleId);
+        return yield* runRules(rules, Object.keys(files), { root });
       }).pipe(Effect.provide(layer)),
     );
-    expect([...new Set(report.violations.map((v) => v.file))]).toEqual(["src/x.ts"]);
+    return [...new Set(report.violations.map((v) => v.file))].sort();
+  };
+
+  it("scope: no-null exempts only src/live/, and covers .tsx", async () => {
+    const body = "export const n = null;\n";
+    const flagged = await flaggedBy("no-null", {
+      "src/live/x.ts": body,
+      "src/x.ts": body,
+      "src/feature/live/x.ts": body,
+      "src/c.tsx": body,
+    });
+    expect(flagged).toEqual(["src/c.tsx", "src/feature/live/x.ts", "src/x.ts"]);
+  });
+
+  it("scope: no-enum flags declare enum in a .d.ts under src", async () => {
+    const flagged = await flaggedBy("no-enum", { "src/x.d.ts": "declare enum E { A }\n" });
+    expect(flagged).toEqual(["src/x.d.ts"]);
   });
 
   for (const id of ids) {
