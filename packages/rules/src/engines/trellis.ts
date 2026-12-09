@@ -13,7 +13,6 @@ import { markdownFindings } from "./trellis-markdown.js";
 
 const ID = "trellis";
 
-/** The files this engine measures; the same set as the other adapters. Others are skipped. */
 const SUPPORTED = /\.(?:ts|tsx|mts|cts)$/;
 
 const MARKDOWN = /\.(?:md|markdown)$/i;
@@ -31,7 +30,6 @@ const found = (rule: string, file: string, line: number, col: number): Violation
   message: "",
 });
 
-/** Findings of one rule in one file. */
 const findings = (
   id: string,
   c: Exclude<Check, { readonly check: "markdown" }>,
@@ -131,9 +129,11 @@ export const trellisEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> 
           const sizes = yield* markdownSizes(mdRules.length > 0);
           const markdown = yield* Effect.forEach(mdRules, (r) =>
             Effect.forEach(sizes, (s) =>
-              markdownFindings(r.id, r.check, ctx.root, s.file, s.bytes).pipe(
-                Effect.mapError(failure),
-              ),
+              markdownFindings(r.id, r.check, {
+                root: ctx.root,
+                file: s.file,
+                bytes: s.bytes,
+              }).pipe(Effect.mapError(failure)),
             ),
           );
           return [

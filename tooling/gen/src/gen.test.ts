@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
-import { derivedFiles, schemasDir } from "./files.ts";
+import { derivedFiles, schemasDir } from "./live/files.ts";
 
 describe("generated files are committed and current (run pnpm gen if these fail)", () => {
   const derived = derivedFiles();

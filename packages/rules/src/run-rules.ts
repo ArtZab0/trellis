@@ -2,7 +2,7 @@ import { Data, Effect, Path } from "effect";
 import { minimatch } from "minimatch";
 import { renderMessage } from "./message.js";
 import { EngineNotRegistered } from "./test-rule.js";
-import { EngineError, Engines, type LoadedRule, type Violation } from "./types.js";
+import { type Engine, EngineError, Engines, type LoadedRule, type Violation } from "./types.js";
 
 /** The files a run covered for one rule: root-relative posix paths, sorted. */
 export interface RuleCoverage {
@@ -31,7 +31,6 @@ const compareViolations = (a: Violation, b: Violation): number =>
   cmp(a.message, b.message) ||
   cmp(a.fix ?? "", b.fix ?? "");
 
-/** A violation with its keys in a fixed order, so serialization never depends on engine output. */
 const canonicalViolation = (v: Violation) => ({
   rule: v.rule,
   file: v.file,
@@ -51,7 +50,7 @@ export const serializeReport = (report: RuleReport): string =>
         .map((c) => ({ rule: c.rule, files: [...c.files].sort(cmp) })),
       violations: [...report.violations].sort(compareViolations).map(canonicalViolation),
     },
-    null,
+    undefined,
     2,
   )}\n`;
 
@@ -82,6 +81,67 @@ const unknownRule = (engine: string, v: Violation) =>
     message: `engine ${engine} reported a violation of rule ${v.rule}, which it was not asked to run`,
   });
 
+interface Paths {
+  readonly abs: (file: string) => string;
+  readonly rel: (file: string) => string;
+  readonly outside: (file: string) => boolean;
+}
+
+const pathsFor = (path: Path.Path, root: string): Paths => {
+  const abs = (file: string) => path.resolve(root, file);
+  return {
+    abs,
+    rel: (file) => path.relative(root, abs(file)).split(path.sep).join("/"),
+    outside: (file) => {
+      const r = path.relative(root, abs(file));
+      return r === ".." || r.startsWith(`..${path.sep}`) || path.isAbsolute(r);
+    },
+  };
+};
+
+const groupByEngine = (rules: ReadonlyArray<LoadedRule>): ReadonlyMap<string, LoadedRule[]> => {
+  const groups = new Map<string, LoadedRule[]>();
+  for (const rule of [...rules].sort((a, b) => cmp(a.pkg.id, b.pkg.id))) {
+    groups.set(rule.pkg.engine, [...(groups.get(rule.pkg.engine) ?? []), rule]);
+  }
+  return groups;
+};
+
+interface GroupRun {
+  readonly violations: ReadonlyArray<Violation>;
+  readonly covered: ReadonlyArray<RuleCoverage>;
+}
+
+const runGroup = (
+  engine: Engine,
+  group: ReadonlyArray<LoadedRule>,
+  sortedFiles: ReadonlyArray<string>,
+  options: RunOptions & { readonly paths: Paths },
+): Effect.Effect<GroupRun, EngineError> =>
+  Effect.gen(function* () {
+    const { rel } = options.paths;
+    const inScope = sortedFiles.filter((f) => group.some((r) => matches(r, rel(f))));
+    const covered = group.map((r) => ({
+      rule: r.pkg.id,
+      files: [...new Set(inScope.map(rel).filter((f) => matches(r, f)))].sort(cmp),
+    }));
+    if (inScope.length === 0) return { violations: [], covered };
+    const seen = yield* engine.run(group, inScope, { root: options.root });
+    const violations: Violation[] = [];
+    for (const v of seen) {
+      const owner = group.find((r) => r.pkg.id === v.rule);
+      if (owner === undefined) return yield* unknownRule(group[0]?.pkg.engine ?? engine.id, v);
+      if (matches(owner, rel(v.file))) {
+        violations.push({
+          ...v,
+          file: rel(v.file),
+          message: renderMessage(owner.message, v.message),
+        });
+      }
+    }
+    return { violations, covered };
+  });
+
 /**
  * Groups `rules` by engine and calls each registered engine once. An engine gets only the
  * files (absolute, sorted, de-duplicated) that match some rule it runs; a violation is kept only
@@ -101,14 +161,8 @@ export const runRules = (
 > =>
   Effect.gen(function* () {
     const engines = yield* Engines;
-    const path = yield* Path.Path;
-    const abs = (file: string) => path.resolve(options.root, file);
-    const rel = (file: string) => path.relative(options.root, abs(file)).split(path.sep).join("/");
-    const outside = (file: string) => {
-      const r = path.relative(options.root, abs(file));
-      return r === ".." || r.startsWith(`..${path.sep}`) || path.isAbsolute(r);
-    };
-    const bad = files.find(outside);
+    const paths = pathsFor(yield* Path.Path, options.root);
+    const bad = files.find(paths.outside);
     if (bad !== undefined) {
       return yield* new FileOutsideRoot({
         file: bad,
@@ -117,11 +171,8 @@ export const runRules = (
         fix: `Pass only files under ${options.root}, or change the root.`,
       });
     }
-    const sortedFiles = [...new Set(files.map(abs))].sort(cmp);
-    const groups = new Map<string, LoadedRule[]>();
-    for (const rule of [...rules].sort((a, b) => cmp(a.pkg.id, b.pkg.id))) {
-      groups.set(rule.pkg.engine, [...(groups.get(rule.pkg.engine) ?? []), rule]);
-    }
+    const sortedFiles = [...new Set(files.map(paths.abs))].sort(cmp);
+    const groups = groupByEngine(rules);
     const found: Violation[] = [];
     const covered: RuleCoverage[] = [];
     for (const id of [...groups.keys()].sort(cmp)) {
@@ -136,20 +187,9 @@ export const runRules = (
           fix: `Register an engine with id ${id}, or change engine in the rule.yaml of ${first}.`,
         });
       }
-      const inScope = sortedFiles.filter((f) => group.some((r) => matches(r, rel(f))));
-      for (const r of group) {
-        const files = inScope.map(rel).filter((f) => matches(r, f));
-        covered.push({ rule: r.pkg.id, files: [...new Set(files)].sort(cmp) });
-      }
-      if (inScope.length === 0) continue;
-      const seen = yield* engine.run(group, inScope, { root: options.root });
-      for (const v of seen) {
-        const owner = group.find((r) => r.pkg.id === v.rule);
-        if (owner === undefined) return yield* unknownRule(id, v);
-        if (matches(owner, rel(v.file))) {
-          found.push({ ...v, file: rel(v.file), message: renderMessage(owner.message, v.message) });
-        }
-      }
+      const run = yield* runGroup(engine, group, sortedFiles, { root: options.root, paths });
+      found.push(...run.violations);
+      covered.push(...run.covered);
     }
     return {
       violations: found.sort(compareViolations),

@@ -21,7 +21,6 @@ const firstDuplicate = (hashes: ReadonlyArray<string>): string | undefined => {
   return undefined;
 };
 
-/** The first structural problem of a decoded baseline, if any: what is wrong and how to fix it. */
 const problem = (id: string, baseline: Baseline): Option.Option<readonly [string, string]> => {
   if (baseline.rule !== id) {
     return Option.some([

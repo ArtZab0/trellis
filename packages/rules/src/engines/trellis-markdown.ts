@@ -7,7 +7,6 @@ type MarkdownCheck = Extract<Check, { readonly check: "markdown" }>;
 
 const slashes = (p: string): string => p.replace(/\\/g, "/");
 
-/** `file` relative to `root`, both with `/` separators; none when `file` is not under `root`. */
 const relativeTo = (root: string, file: string): Option.Option<string> => {
   const r = slashes(root);
   const base = r.endsWith("/") ? r : `${r}/`;
@@ -25,10 +24,9 @@ const hit = (globs: ReadonlyArray<string>, rel: string): boolean =>
 export const markdownFindings = (
   id: string,
   c: MarkdownCheck,
-  root: string,
-  file: string,
-  bytes: number,
+  target: { readonly root: string; readonly file: string; readonly bytes: number },
 ): Effect.Effect<ReadonlyArray<Violation>, string> => {
+  const { root, file, bytes } = target;
   const rel = relativeTo(root, file);
   if (Option.isNone(rel)) return Effect.fail(`${file} is not under the run root ${root}`);
   const at = (detail: string): ReadonlyArray<Violation> => [

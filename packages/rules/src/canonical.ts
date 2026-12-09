@@ -1,12 +1,9 @@
 import { sha256 } from "@trellis/schema";
 import { Option, Result, Schema } from "effect";
+import { isRecord } from "./is-record.js";
 
 const parse = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-
-/** JSON with object keys sorted recursively and no whitespace. */
 const stable = (v: unknown): string => {
   if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
   if (isRecord(v)) {

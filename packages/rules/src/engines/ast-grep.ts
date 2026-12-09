@@ -1,6 +1,7 @@
 import { Lang, type NapiConfig, parse } from "@ast-grep/napi";
 import { Effect, FileSystem, Option, Result, Schema } from "effect";
 import { parse as parseYaml } from "yaml";
+import { isRecord } from "../is-record.js";
 import {
   type Engine,
   EngineConfigError,
@@ -12,23 +13,12 @@ import {
 type AstRule = NonNullable<NapiConfig["rule"]>;
 type AstRules = NonNullable<NapiConfig["constraints"]>;
 
-const isObject = (u: unknown): u is Record<string, unknown> =>
-  typeof u === "object" && u !== null && !Array.isArray(u);
-
-// WHY: the rule's inner shape is ast-grep's own language. `trial` runs the rule through ast-grep
-// at load time, and that probe is the real validator; these guards only check "is a plain object".
-const RuleObject = Schema.declare((u: unknown): u is AstRule => isObject(u));
+const RuleObject = Schema.declare((u: unknown): u is AstRule => isRecord(u));
 const RuleMap = Schema.declare(
-  (u: unknown): u is AstRules => isObject(u) && Object.values(u).every(isObject),
+  (u: unknown): u is AstRules => isRecord(u) && Object.values(u).every(isRecord),
 );
 
-/**
- * One ast-grep rule (ADR-0018): `id`, `message` and `severity` come from `rule.yaml`.
- * Unknown top-level keys (`fix`, `transform`, `id`, `severity`, ...) are rejected.
- * `language` is optional. When set (`TypeScript`: .ts/.mts/.cts, `Tsx`: .tsx) the rule runs only
- * on files of that language, parsed with that parser. When absent the rule runs on both, with
- * the parser chosen by file extension. Files of any other extension are not scanned.
- */
+// WHY: the rule's inner shape is ast-grep's own language; only `language`, `rule`, `constraints` and `utils` are allowed (ADR-0018).
 const AstGrepConfig = Schema.Struct({
   language: Schema.optionalKey(Schema.Literals(["TypeScript", "Tsx"])),
   rule: RuleObject,
@@ -66,22 +56,20 @@ const toNapi = (c: AstGrepConfig): NapiConfig => ({
 type Language = NonNullable<AstGrepConfig["language"]>;
 const langs: Readonly<Record<Language, Lang>> = { TypeScript: Lang.TypeScript, Tsx: Lang.Tsx };
 
-/** Every `pattern` string under `value`, at any depth (any/all/not/inside/has, utils, ...). */
 const patternsIn = (value: unknown): ReadonlyArray<string> => {
   if (Array.isArray(value)) return value.flatMap(patternsIn);
-  if (!isObject(value)) return [];
+  if (!isRecord(value)) return [];
   return Object.entries(value).flatMap(([key, v]) => {
     if (key !== "pattern") return patternsIn(v);
     if (typeof v === "string") return [v];
-    return isObject(v) && typeof v["context"] === "string" ? [v["context"]] : [];
+    return isRecord(v) && typeof v["context"] === "string" ? [v["context"]] : [];
   });
 };
 
 const errorNode: NapiConfig = { rule: { kind: "ERROR" } };
 const parsesCleanly = (lang: Lang, pattern: string): boolean =>
-  parse(lang, pattern).root().find(errorNode) === null;
+  Option.isNone(Option.fromNullishOr(parse(lang, pattern).root().find(errorNode)));
 
-/** A pattern is fine when it parses without an ERROR node in some language the rule runs on. */
 const checkPattern = (c: AstGrepConfig, pattern: string): Result.Result<void, EngineConfigError> =>
   Result.try({
     try: () => {
@@ -98,7 +86,7 @@ const checkPattern = (c: AstGrepConfig, pattern: string): Result.Result<void, En
     ),
   );
 
-/** Runs the rule over an empty file so ast-grep rejects a malformed rule at load time. */
+// WHY: `trial` runs the rule through ast-grep, which is the real validator; the schema only checks plain objects (ADR-0018).
 const trial = (c: AstGrepConfig): Result.Result<void, EngineConfigError> =>
   Result.try({
     try: () => {
@@ -150,7 +138,6 @@ const prepare = (rule: LoadedRule): Result.Result<Prepared, EngineError> =>
 const appliesTo = (p: Prepared, language: Language): boolean =>
   Option.match(p.language, { onNone: () => true, onSome: (l) => l === language });
 
-/** Parses `text` once and runs every applicable rule on that one tree. */
 const scan = (
   prepared: ReadonlyArray<Prepared>,
   file: string,

@@ -14,16 +14,11 @@ interface Comment {
   readonly text: string;
 }
 
-/**
- * The comment without its opener and the whitespace after it. A line comment loses `//` or
- * `///` only. A block comment loses `/*`, `/**` or a `/*!` banner mark, then whitespace and `*`s.
- */
 const body = (c: Comment): string =>
   c.text.startsWith("//")
     ? c.text.replace(/^\/\/\/?\s*/, "")
     : c.text.replace(/^\/\*+!?[\s*]*/, "");
 
-/** The last non-empty line of a block comment without leading whitespace, `*`, `/` and the closing `*\/`. */
 const lastLine = (c: Comment): string =>
   c.text
     .split("\n")
@@ -33,10 +28,6 @@ const lastLine = (c: Comment): string =>
 
 const TS_LAST_LINE: ReadonlyArray<Marker> = ["@ts-ignore", "@ts-expect-error"];
 
-/**
- * How each marker is recognized: as a directive, i.e. at the start of the comment body, the way
- * ESLint, TypeScript, biome and the others read them. Prose that mentions a marker is no directive.
- */
 const DIRECTIVE: Readonly<Record<Marker, RegExp>> = {
   "eslint-disable": /^eslint-disable(?!\w)/,
   "eslint-config": /^eslint\s+[^\s:]+\s*:\s*["']?(?:(?:off|warn|error|[012])(?!\w)|\[)/,
@@ -57,7 +48,6 @@ const DIRECTIVE: Readonly<Record<Marker, RegExp>> = {
   "deno-lint-ignore": /^deno-lint-ignore(?!\w)/,
 };
 
-/** The suppression markers a comment is a directive for. `eslint-enable` and `eslint-env` are not. */
 const markersIn = (c: Comment): ReadonlyArray<Marker> => {
   const text = body(c);
   const block = c.text.startsWith("/*");
@@ -69,10 +59,8 @@ const markersIn = (c: Comment): ReadonlyArray<Marker> => {
   );
 };
 
-/** Comments in the trivia that starts at `pos`: the rest of the line, then the following lines. */
 const commentsAt = (text: string, pos: number): ReadonlyArray<Comment> => {
   const out = new Map<number, Comment>();
-  // The callback must return nothing: a truthy result stops the iteration.
   const add = (p: number, end: number): void => {
     out.set(p, { pos: p, end, text: text.slice(p, end) });
   };
@@ -84,10 +72,6 @@ const commentsAt = (text: string, pos: number): ReadonlyArray<Comment> => {
 const isJsDoc = (n: ts.Node): boolean =>
   n.kind >= ts.SyntaxKind.FirstJSDocNode && n.kind <= ts.SyntaxKind.LastJSDocNode;
 
-/**
- * Every comment of the file once. A comment is in the trivia in front of exactly one token, so
- * the leaves of the tree (tokens included, JSX text and JSDoc nodes excluded) cover them all.
- */
 const collect = (sf: ts.SourceFile): ReadonlyArray<Comment> => {
   const out = new Map<number, Comment>();
   const walk = (n: ts.Node): void => {
@@ -108,7 +92,6 @@ const isExported = (n: ts.Node): boolean =>
   (ts.canHaveModifiers(n) &&
     (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
 
-/** A JSDoc block with nothing but whitespace and `*`s in it. */
 const isEmptyDoc = (text: string): boolean =>
   text.length < 5 ||
   text
@@ -117,7 +100,6 @@ const isEmptyDoc = (text: string): boolean =>
     .split("\n")
     .every((l) => l.replace(/^\s*\*+/, "").trim() === "");
 
-/** Adds the JSDoc block directly before `node` (the last comment in front of it) to `docs`. */
 const attach = (sf: ts.SourceFile, node: ts.Node, docs: Set<number>): void => {
   const start = node.getStart(sf);
   const last = commentsAt(sf.text, node.getFullStart())
@@ -126,7 +108,6 @@ const attach = (sf: ts.SourceFile, node: ts.Node, docs: Set<number>): void => {
   if (last?.text.startsWith("/**") === true && !isEmptyDoc(last.text)) docs.add(last.pos);
 };
 
-/** Members of a type: each may carry a doc comment; nested object types are walked too. */
 const typeMembers = (sf: ts.SourceFile, type: ts.TypeNode | undefined, docs: Set<number>): void => {
   if (type === undefined) return;
   if (ts.isTypeLiteralNode(type)) members(sf, type.members, docs);
@@ -152,11 +133,22 @@ const isAmbientModule = (n: ts.Node): boolean =>
   ts.isModuleDeclaration(n) &&
   (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.DeclareKeyword);
 
-/**
- * Documents `node`, its members and, for a namespace, its statements. In an ambient module
- * (`declare module`, `declare namespace`, `declare global`) everything is public API (`open`);
- * in a plain `export namespace` only the statements that are themselves exported are.
- */
+const documentModule = (
+  sf: ts.SourceFile,
+  node: ts.ModuleDeclaration,
+  docs: Set<number>,
+  open: boolean,
+): void => {
+  const inner = open || isAmbientModule(node);
+  if (node.body === undefined) return;
+  if (ts.isModuleDeclaration(node.body)) documentExported(sf, node.body, docs, inner);
+  else if (ts.isModuleBlock(node.body)) {
+    for (const s of node.body.statements) {
+      if (inner || isExported(s)) documentExported(sf, s, docs, inner);
+    }
+  }
+};
+
 const documentExported = (
   sf: ts.SourceFile,
   node: ts.Node,
@@ -164,24 +156,19 @@ const documentExported = (
   open: boolean,
 ): void => {
   attach(sf, node, docs);
-  if (ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node)) {
-    members(sf, node.members, docs);
-  } else if (ts.isEnumDeclaration(node)) {
+  if (
+    ts.isClassDeclaration(node) ||
+    ts.isInterfaceDeclaration(node) ||
+    ts.isEnumDeclaration(node)
+  ) {
     members(sf, node.members, docs);
   } else if (ts.isTypeAliasDeclaration(node)) {
     typeMembers(sf, node.type, docs);
-  } else if (ts.isModuleDeclaration(node) && node.body !== undefined) {
-    const inner = open || isAmbientModule(node);
-    if (ts.isModuleDeclaration(node.body)) documentExported(sf, node.body, docs, inner);
-    else if (ts.isModuleBlock(node.body)) {
-      for (const s of node.body.statements) {
-        if (inner || isExported(s)) documentExported(sf, s, docs, inner);
-      }
-    }
+  } else if (ts.isModuleDeclaration(node)) {
+    documentModule(sf, node, docs, open);
   }
 };
 
-/** Starts of the JSDoc blocks that document an exported declaration or one of its members. */
 const publicDocs = (sf: ts.SourceFile): ReadonlySet<number> => {
   const docs = new Set<number>();
   for (const s of sf.statements) {
@@ -197,7 +184,6 @@ const ADR_REF = /ADR-\d{4}|docs\/adr\//;
 const WHY_SUFFIX =
   ': a "WHY:" comment must reference an ADR (ADR-NNNN or docs/adr/...); other allowed comments are public-API JSDoc, license headers and triple-slash directives';
 
-/** Classifies one comment under the `comments` check: the finding suffix, or `undefined` if allowed. */
 const commentVerdict = (
   c: Comment,
   allow: ReadonlyArray<string>,

@@ -3,7 +3,6 @@ export { type FakeState, type RecordedFake, recordedFake } from "./codehost/fake
 export { type Access, type Call, CodeHostError, Label, Ruleset } from "./codehost/types.js";
 export { codeownersFor, generatedHeader } from "./codeowners.js";
 export { fromGitHub, toGitHub } from "./codehost/github-model.js";
-export { type GitHubOptions, githubCodeHost } from "./live/github.js";
 export {
   type DesiredSettings,
   desiredSettings,

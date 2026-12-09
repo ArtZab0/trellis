@@ -17,23 +17,19 @@ type Fs = FileSystem.FileSystem;
 
 const base = (dir: string): string => dir.replace(/\/+$/, "").split("/").pop() ?? dir;
 
-const fail = (reason: RuleLoadReason, rule: string, path: string, fix: string, message: string) =>
-  new RuleLoadError({ reason, rule, path, fix, message });
+const fail = (
+  reason: RuleLoadReason,
+  rule: string,
+  path: string,
+  detail: { readonly fix: string; readonly message: string },
+) => new RuleLoadError({ reason, rule, path, ...detail });
 
 const unreadable = (id: string, path: string, cause: string) =>
-  fail(
-    "unreadable-fixtures",
-    id,
-    path,
-    `Make ${path} readable (permissions, broken symlink, disk error), then run again.`,
-    `rule ${id}: cannot read fixtures at ${path}: ${cause}`,
-  );
+  fail("unreadable-fixtures", id, path, {
+    fix: `Make ${path} readable (permissions, broken symlink, disk error), then run again.`,
+    message: `rule ${id}: cannot read fixtures at ${path}: ${cause}`,
+  });
 
-/**
- * Files under `dir` (recursive), relative to `dir`, sorted. Each entry is classified with `stat`:
- * files are kept, directories are walked, anything else is ignored. A read or stat failure is an
- * `unreadable-fixtures` error, never a silent skip.
- */
 const listFiles = (
   dir: string,
   id: string,
@@ -72,35 +68,24 @@ const fixtureFiles = (
       .exists(path)
       .pipe(Effect.catch((e) => unreadable(id, path, e.message)));
     if (!present) {
-      return yield* fail(
-        "missing-fixtures",
-        id,
-        path,
-        `Create ${path} and add at least one fixture file under it.`,
-        `rule ${id}: the ${label} fixtures directory ${path} does not exist`,
-      );
+      return yield* fail("missing-fixtures", id, path, {
+        fix: `Create ${path} and add at least one fixture file under it.`,
+        message: `rule ${id}: the ${label} fixtures directory ${path} does not exist`,
+      });
     }
     const files = yield* listFiles(path, id);
     if (files.length === 0) {
-      return yield* fail(
-        "empty-fixtures",
-        id,
-        path,
-        `Add at least one fixture file under ${path}.`,
-        `rule ${id}: the ${label} fixtures directory ${path} has no files`,
-      );
+      return yield* fail("empty-fixtures", id, path, {
+        fix: `Add at least one fixture file under ${path}.`,
+        message: `rule ${id}: the ${label} fixtures directory ${path} has no files`,
+      });
     }
     return files.map((file) => `${rel.replace(/\/+$/, "")}/${file}`);
   });
 
 const invalidConfig = (id: string, path: string, problem: string, fix: string) =>
-  fail("invalid-config", id, path, fix, `rule ${id}: config ${path} ${problem}`);
+  fail("invalid-config", id, path, { fix, message: `rule ${id}: config ${path} ${problem}` });
 
-/**
- * When the manifest sets `config`, the file must exist, be readable and pass its engine's
- * `decodeConfig`. A rule whose engine is not registered is not decoded here; `testRule` and
- * `runRules` report that as `EngineNotRegistered`.
- */
 const checkConfig = (
   dir: string,
   pkg: RulePackage,
@@ -151,47 +136,33 @@ export const loadRulePackage = (
     const pkg = yield* loadContract(ruleContract, `${dir}/rule.yaml`);
     const name = base(dir);
     if (pkg.id !== name) {
-      return yield* fail(
-        "id-mismatch",
-        pkg.id,
-        dir,
-        `Rename the directory to ${pkg.id} or change id in ${dir}/rule.yaml to ${name}.`,
-        `rule ${pkg.id}: directory name ${name} does not match the id`,
-      );
+      return yield* fail("id-mismatch", pkg.id, dir, {
+        fix: `Rename the directory to ${pkg.id} or change id in ${dir}/rule.yaml to ${name}.`,
+        message: `rule ${pkg.id}: directory name ${name} does not match the id`,
+      });
     }
     const messagePath = `${dir}/${pkg.message}`;
     const hasMessage = yield* fs.exists(messagePath).pipe(Effect.orElseSucceed(() => false));
     if (!hasMessage) {
-      return yield* fail(
-        "missing-message",
-        pkg.id,
-        messagePath,
-        `Create ${messagePath}, or point message at an existing file.`,
-        `rule ${pkg.id}: message file ${messagePath} does not exist`,
-      );
+      return yield* fail("missing-message", pkg.id, messagePath, {
+        fix: `Create ${messagePath}, or point message at an existing file.`,
+        message: `rule ${pkg.id}: message file ${messagePath} does not exist`,
+      });
     }
-    const text = yield* fs
-      .readFileString(messagePath)
-      .pipe(
-        Effect.catch((e) =>
-          fail(
-            "missing-message",
-            pkg.id,
-            messagePath,
-            `Make ${messagePath} readable.`,
-            `rule ${pkg.id}: cannot read message file ${messagePath}: ${e.message}`,
-          ),
-        ),
-      );
+    const text = yield* fs.readFileString(messagePath).pipe(
+      Effect.catch((e) =>
+        fail("missing-message", pkg.id, messagePath, {
+          fix: `Make ${messagePath} readable.`,
+          message: `rule ${pkg.id}: cannot read message file ${messagePath}: ${e.message}`,
+        }),
+      ),
+    );
     const parsed = parseMessage(text);
     if (Result.isFailure(parsed)) {
-      return yield* fail(
-        "missing-fix",
-        pkg.id,
-        messagePath,
-        `Start ${messagePath} with a one-paragraph headline, then one paragraph that starts with "Fix:" and gives the root-cause fix.`,
-        `rule ${pkg.id}: message file ${messagePath} is unusable: ${parsed.failure.problem}`,
-      );
+      return yield* fail("missing-fix", pkg.id, messagePath, {
+        fix: `Start ${messagePath} with a one-paragraph headline, then one paragraph that starts with "Fix:" and gives the root-cause fix.`,
+        message: `rule ${pkg.id}: message file ${messagePath} is unusable: ${parsed.failure.problem}`,
+      });
     }
     const configText = yield* checkConfig(dir, pkg);
     const weakened = lockViolation(pkg, dir, configText);
@@ -202,7 +173,6 @@ export const loadRulePackage = (
     return { dir, pkg, message: parsed.success, configText, baseline, fixtures: { bad, good } };
   });
 
-/** Subdirectories of `root` that hold a `rule.yaml`, sorted. A missing `root` counts as empty. */
 const ruleDirs = (root: string): Effect.Effect<ReadonlyArray<string>, never, Fs> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

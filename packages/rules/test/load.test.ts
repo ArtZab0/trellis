@@ -7,7 +7,6 @@ import {
   rmSync,
   statSync,
   symlinkSync,
-  chmodSync,
   mkdirSync,
   writeFileSync,
 } from "node:fs";
@@ -86,10 +85,30 @@ const jsonEngine: Engine = {
   run: () => Effect.succeed([]),
 };
 
-const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Engines>) =>
+/** The disk, except that listing a directory named `locked` is refused (what mode 000 does to a non-root user). */
+const lockedFs: FileSystem.FileSystem = {
+  ...diskFs,
+  readDirectory: (path, options) =>
+    path.endsWith("/locked")
+      ? Effect.fail(
+          PlatformError.systemError({
+            _tag: "PermissionDenied",
+            module: "FileSystem",
+            method: "readDirectory",
+            description: "Permission denied",
+            pathOrDescriptor: path,
+          }),
+        )
+      : diskFs.readDirectory(path, options),
+};
+
+const run = <A, E>(
+  effect: Effect.Effect<A, E, FileSystem.FileSystem | Engines>,
+  fs: FileSystem.FileSystem = diskFs,
+) =>
   Effect.runPromise(
     effect.pipe(
-      Effect.provideService(FileSystem.FileSystem, diskFs),
+      Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(Engines, new Map([[jsonEngine.id, jsonEngine]])),
       Effect.result,
     ),
@@ -167,22 +186,13 @@ describe("loadRulePackage", () => {
     expect(e.fix).not.toBe("");
   });
 
-  it.skipIf(process.getuid?.() === 0)(
-    "an unreadable subdirectory is unreadable-fixtures",
-    async () => {
-      const dir = unreadableCase();
-      const sub = join(dir, "fixtures/bad/locked");
-      mkdirSync(sub);
-      chmodSync(sub, 0o000);
-      try {
-        const e = await failure(run(loadRulePackage(dir)));
-        expect(e).toMatchObject({ reason: "unreadable-fixtures", rule: "no-throw" });
-        expect(e.path).toMatch(/fixtures\/bad\/locked$/);
-      } finally {
-        chmodSync(sub, 0o700);
-      }
-    },
-  );
+  it("an unreadable subdirectory is unreadable-fixtures", async () => {
+    const dir = unreadableCase();
+    mkdirSync(join(dir, "fixtures/bad/locked"));
+    const e = await failure(run(loadRulePackage(dir), lockedFs));
+    expect(e).toMatchObject({ reason: "unreadable-fixtures", rule: "no-throw" });
+    expect(e.path).toMatch(/fixtures\/bad\/locked$/);
+  });
 
   it("a rule.yaml schema error is core's LoadError with file and fix", async () => {
     const e = await failure(load("broken/bad-schema"));

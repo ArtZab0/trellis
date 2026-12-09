@@ -68,7 +68,6 @@ const labelDrift = (host: CodeHostShape, want: DesiredSettings) =>
     ),
   );
 
-/** An active ruleset already guards the default branch, so a direct commit would be rejected. */
 const branchProtected = (host: CodeHostShape, want: DesiredSettings) =>
   host
     .listRulesets()
@@ -140,25 +139,34 @@ export const findDrift = (
     permissionDrift(host, want),
   ]).pipe(Effect.map((groups) => groups.flat()));
 
+const writeCodeownersUnlessProtected = (host: CodeHostShape, want: DesiredSettings) =>
+  Effect.gen(function* () {
+    if (yield* branchProtected(host, want)) return [];
+    const message = "Update CODEOWNERS from .trellis/constitution.yaml (trellis github sync)";
+    const change = yield* host.writeFile("CODEOWNERS", want.codeowners, message);
+    return [["CODEOWNERS", change] as const];
+  });
+
 /** What `apply` changed: one line per create or update. */
 export interface Applied {
   readonly subject: string;
   readonly change: "created" | "updated";
 }
 
-/** Applies the fixable settings. Running it twice changes nothing the second time (CLI-03). */
+/**
+ * Applies the fixable settings. Running it twice changes nothing the second time (CLI-03).
+ *
+ * Commits CODEOWNERS first, because an active ruleset that requires pull requests would reject a
+ * direct commit to the default branch. If such a ruleset is already active, CODEOWNERS is left as
+ * drift.
+ */
 export const applySettings = (
   host: CodeHostShape,
   want: DesiredSettings,
 ): Effect.Effect<ReadonlyArray<Applied>, CodeHostError> =>
   Effect.gen(function* () {
     const results: Array<readonly [string, "created" | "updated" | "unchanged"]> = [];
-    // CODEOWNERS goes first: once the ruleset requires pull requests on the default branch, a
-    // direct commit to it is rejected. If that ruleset is already active, leave it as drift.
-    if (!(yield* branchProtected(host, want))) {
-      const message = "Update CODEOWNERS from .trellis/constitution.yaml (trellis github sync)";
-      results.push(["CODEOWNERS", yield* host.writeFile("CODEOWNERS", want.codeowners, message)]);
-    }
+    results.push(...(yield* writeCodeownersUnlessProtected(host, want)));
     for (const label of want.labels) {
       results.push([`label ${label.name}`, yield* host.upsertLabel(label)]);
     }

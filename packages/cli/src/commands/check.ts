@@ -65,10 +65,6 @@ const text = (o: Outcome): string => {
   ].join("\n");
 };
 
-/**
- * The JSON answer: `{ ok, report, missingLockedRules, baselined, files, exclude, warnings }`. `report` is
- * `serializeReport` of the run, its `violations` being the ones not covered by a baseline.
- */
 const render = (o: Outcome): Effect.Effect<Report, ConfigError> =>
   Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(serializeReport(o.report)).pipe(
     mapped,
@@ -125,7 +121,6 @@ const check = (root: string) =>
     });
   }).pipe(Effect.provide(makeEngines({ plugins: stackTsOxlintPlugins })));
 
-/** Each configured rules dir must exist and be a directory; the first that is not is named. */
 const requireDirs = (
   given: ReadonlyArray<string>,
   resolved: ReadonlyArray<string>,
@@ -142,7 +137,6 @@ const requireDirs = (
     }
   });
 
-/** A defect inside an engine (an uncaught exception) becomes a config-class failure, exit 2. */
 const defectMessage = (defect: unknown): string => {
   const text = defect instanceof Error ? defect.message : String(defect);
   return `trellis check: a rule engine crashed: ${text.split("\n")[0] ?? ""}`.slice(0, 300);
@@ -152,6 +146,10 @@ const defectMessage = (defect: unknown): string => {
  * `trellis check`: runs the project's rules (`rules.dirs` of `.trellis/trellis.yaml`, default
  * `rules`) over every file under `--root` except `rules.exclude`. Fails on a violation not in a
  * baseline, or when a locked rule is not loaded.
+ *
+ * With `--json` the answer is `{ ok, report, missingLockedRules, baselined, files, exclude,
+ * warnings }`. `report` is `serializeReport` of the run, its `violations` being the ones not
+ * covered by a baseline.
  */
 export const checkCommand = defineCommand({
   name: "check",

@@ -16,12 +16,10 @@ const Reference = Schema.Struct({
   minInputs: PositiveCount,
 });
 
-/** A project-wide exclude glob: non-empty, posix separators only (no backslash). */
 const ExcludeGlob = Schema.String.check(
   Schema.isPattern(/^[^\\]+$/, { expected: "a non-empty glob without backslashes" }),
 );
 
-/** A directory relative to the project root: not absolute, no `..` segment. */
 const RootRelativeDir = Schema.String.check(
   Schema.isPattern(/^(?![/\\]|[A-Za-z]:)(?!(?:.*[/\\])?\.\.(?:[/\\]|$)).+$/, {
     expected: "a directory relative to the project root, without .. segments",
