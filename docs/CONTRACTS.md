@@ -276,7 +276,9 @@ type Certificate = {
   subject: { repo: string; commit: Sha; artifact?: Digest }
   inputs: { image: Digest; lockfile: Digest; configDigest: Digest; specDigest: Digest; constitutionDigest: Digest }
   bounds: { propertySeeds: number[]; propertyRuns: number; dstSeeds: number[]; dstSteps: number; machineDepth: number }
-  results: Record<StageName, { verdict: "pass"; summary: Record<string, number | string> }>
+  results: Record<StageName,                // total: every stage present (ADR-0020)
+    | { verdict: "pass"; summary: Record<string, number | string> }
+    | { verdict: "skipped"; skipped: "not-in-pipeline"; summary: Record<string, number | string> }>
   traceability: { clauses: number; clausesChecked: number; codeUnits: number; codeUnitsTraced: number }
   checks: {                                 // ADR-0011: only independent origins count toward the guarantee
     byOrigin: Record<CheckOrigin, { count: number; passed: number }>
@@ -305,8 +307,12 @@ output of the spec compiler (content hash matches), comes from a pinned external
 differential run, or was last changed in a commit approved through a `constitution` PR.
 Implementer tests still run and their failures block the PR.
 
-A certificate exists only if every stage is `pass`. Failing builds get a `GateReport` with the same
-shape, where verdicts may be `fail`, plus `failures`, and no signature.
+A certificate exists only if every stage is `pass` or `skipped` with reason `not-in-pipeline`, and at
+least one is `pass` (ADR-0020; a run where every stage is skipped is not a pass). Failing builds, and
+`--stage` reruns, get a `GateReport` with the same shape, where verdicts may also be `fail` and
+skipped reasons may also be `not-selected`, plus `failures`, and no signature. `skipped` is required
+exactly when the verdict is `skipped`. A stage is `not-in-pipeline` only per the default branch's gate
+code (ADR-0008).
 
 ```ts
 // GateReport only (ADR-0017). [] when the verdict is pass. Covered by reproHash.
