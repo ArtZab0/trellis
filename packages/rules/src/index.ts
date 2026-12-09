@@ -32,7 +32,8 @@ export {
 } from "./run-rules.js";
 export { eslintEngine } from "./engines/eslint.js";
 export { trellisEngine } from "./engines/trellis.js";
-export { engines } from "./engines.js";
+export { engines, makeEngines } from "./engines.js";
+export type { OxlintPlugin } from "./engines/oxlint-config.js";
 export {
   applyBaselines,
   BaselineWouldGrow,

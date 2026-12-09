@@ -19,7 +19,14 @@ export const RulePackage = Schema.Struct({
     "comment",
     "suppression",
   ]),
-  engine: Schema.Literals(["eslint", "ast-grep", "semgrep", "dependency-cruiser", "trellis"]),
+  engine: Schema.Literals([
+    "eslint",
+    "ast-grep",
+    "semgrep",
+    "dependency-cruiser",
+    "trellis",
+    "oxlint",
+  ]),
   scope: Schema.Struct({
     include: Schema.Array(Glob).check(Schema.isMinLength(1)),
     exclude: Schema.optionalKey(Schema.Array(Glob)),

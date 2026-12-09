@@ -36,6 +36,13 @@ type TrellisConfig = {
     allowlist: string                                    // path to reviewed difference allowlist (constitution-protected)
     minInputs: number                                    // inputs per gate run
   }>
+  rules?: {                                              // ADR-0018 M2-08; read by `trellis check`
+    dirs?: string[]                                      // non-empty; rule package dirs, relative to root, no ".." segment, must exist; default ["rules"]
+    exclude?: string[]                                   // non-empty; globs removed from every rule's run, locked rules included; tier 3.
+                                                         // Root-relative posix paths, minimatch with dot:true, no backslash. A bare dir
+                                                         // ("src/gen") matches only that path: use "src/gen/**". A leading "./" is stripped.
+                                                         // A pattern matching no file is a warning, not a failure.
+  }
   gate: {
     image: string                                        // container image pinned by digest: "ghcr.io/...@sha256:..."
     seeds: { properties: number[]; dst: number[]; mutation: number }
@@ -174,7 +181,7 @@ type RulePackage = {
   version: 1
   id: string                                // kebab-case, unique per pack/project
   kind: "api-ban" | "boundary" | "structure" | "semantic" | "ratchet" | "type" | "comment" | "suppression"
-  engine: "eslint" | "ast-grep" | "semgrep" | "dependency-cruiser" | "trellis"
+  engine: "eslint" | "ast-grep" | "semgrep" | "dependency-cruiser" | "trellis" | "oxlint"
   scope: { include: Glob[]; exclude?: Glob[] }  // include: at least one glob (ADR-0018 amendment)
   tier: 0 | 1 | 2 | 3                       // tier raised for PRs that touch matches
   message: string                           // path to message.md
@@ -197,7 +204,7 @@ type TrellisCheckConfig = {
 
 `config` is a path relative to the rule directory, like `message`. Per engine it holds: `eslint` JSON
 `{ rules: { "<id>": [severity, ...options] } }`; `ast-grep` one rule in YAML; `dependency-cruiser` one
-`forbidden` entry in JSON; `semgrep` one rule in YAML; `trellis` a `TrellisCheckConfig` (`markdown` needs `max`, `allow` and `capped`; it reads only `.md` files). Every violation
+`forbidden` entry in JSON; `oxlint` JSON `{ rules: { "<id>": [severity, ...options] } }` (plugins are registered by the engine, never by the config; ADR-0019); `semgrep` one rule in YAML; `trellis` a `TrellisCheckConfig` (`markdown` needs `max`, `allow` and `capped`; it reads only `.md` files). Every violation
 is reported under the package `id`. A missing or invalid file is a load error (`invalid-config`).
 
 ## 6. Task spec — `tasks/*.yaml` and orchestrator API

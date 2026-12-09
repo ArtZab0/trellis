@@ -137,11 +137,10 @@ const toViolations = (
     ];
   });
 
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 const byPosition = (a: Violation, b: Violation): number =>
-  a.file.localeCompare(b.file) ||
-  a.line - b.line ||
-  a.col - b.col ||
-  a.message.localeCompare(b.message);
+  cmp(a.file, b.file) || a.line - b.line || a.col - b.col || cmp(a.message, b.message);
 
 const resolveOptions = {
   extensions: [".ts", ".tsx", ".mts", ".cts", ".d.ts", ".js", ".mjs", ".cjs", ".json"],

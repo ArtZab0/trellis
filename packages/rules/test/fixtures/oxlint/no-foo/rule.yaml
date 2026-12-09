@@ -1,0 +1,9 @@
+version: 1
+id: no-foo
+kind: api-ban
+engine: oxlint
+scope: { include: ["**/*.ts"] }
+tier: 1
+message: message.md
+config: oxlint.config.json
+fixtures: { bad: fixtures/bad, good: fixtures/good }
