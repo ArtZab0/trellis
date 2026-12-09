@@ -85,7 +85,6 @@ const failed = (error: UsageError | ConfigError, json: boolean): Output => ({
   stderr: json ? "" : `${error.message}\n`,
 });
 
-/** Matches a command by its leading words, so `github sync` is one command named "github sync". */
 const findCommand = (
   commands: ReadonlyArray<Command>,
   words: ReadonlyArray<string>,
@@ -95,7 +94,6 @@ const findCommand = (
     return name.every((w, i) => words[i] === w);
   });
 
-/** The usage error for a command line no command matches; names what was typed and near misses. */
 const unknownMessage = (
   commands: ReadonlyArray<Command>,
   command: string | undefined,

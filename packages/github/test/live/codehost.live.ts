@@ -1,4 +1,4 @@
-import { githubCodeHost } from "../../src/index.js";
+import { githubCodeHost } from "../../src/live/github.js";
 import { codeHostContract } from "../contract.js";
 
 const repo = process.env["TRELLIS_SCRATCH_REPO"] ?? "";

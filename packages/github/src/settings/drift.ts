@@ -68,7 +68,6 @@ const labelDrift = (host: CodeHostShape, want: DesiredSettings) =>
     ),
   );
 
-/** An active ruleset already guards the default branch, so a direct commit would be rejected. */
 const branchProtected = (host: CodeHostShape, want: DesiredSettings) =>
   host
     .listRulesets()
@@ -153,8 +152,6 @@ export const applySettings = (
 ): Effect.Effect<ReadonlyArray<Applied>, CodeHostError> =>
   Effect.gen(function* () {
     const results: Array<readonly [string, "created" | "updated" | "unchanged"]> = [];
-    // CODEOWNERS goes first: once the ruleset requires pull requests on the default branch, a
-    // direct commit to it is rejected. If that ruleset is already active, leave it as drift.
     if (!(yield* branchProtected(host, want))) {
       const message = "Update CODEOWNERS from .trellis/constitution.yaml (trellis github sync)";
       results.push(["CODEOWNERS", yield* host.writeFile("CODEOWNERS", want.codeowners, message)]);

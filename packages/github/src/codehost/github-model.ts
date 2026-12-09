@@ -97,22 +97,23 @@ export const toGitHub = (ruleset: Ruleset) => ({
   ],
 });
 
+type AnyRule = GitHubRuleset["rules"][number];
+
+const isPullRequest = (rule: AnyRule): rule is typeof PullRequestRule.Type =>
+  "parameters" in rule && rule.type === "pull_request";
+
+const isStatusChecks = (rule: AnyRule): rule is typeof StatusChecksRule.Type =>
+  "parameters" in rule && rule.type !== "pull_request";
+
 /** Reads a GitHub ruleset back into Trellis's model. Rules Trellis doesn't manage are ignored. */
 export const fromGitHub = (github: GitHubRuleset): Ruleset => {
-  let requiredApprovals = 0;
-  let requireCodeOwnerReview = false;
-  let requiredChecks: ReadonlyArray<string> = [];
-  let mergeQueue = false;
-  for (const rule of github.rules) {
-    if ("parameters" in rule && rule.type === "pull_request") {
-      requiredApprovals = rule.parameters.required_approving_review_count;
-      requireCodeOwnerReview = rule.parameters.require_code_owner_review;
-    } else if ("parameters" in rule) {
-      requiredChecks = rule.parameters.required_status_checks.map((c) => c.context);
-    } else if (rule.type === "merge_queue") {
-      mergeQueue = true;
-    }
-  }
+  const pullRequest = github.rules.findLast(isPullRequest);
+  const statusChecks = github.rules.findLast(isStatusChecks);
+  const requiredChecks: ReadonlyArray<string> =
+    statusChecks?.parameters.required_status_checks.map((c) => c.context) ?? [];
+  const mergeQueue = github.rules.some((rule) => rule.type === "merge_queue");
+  const requiredApprovals = pullRequest?.parameters.required_approving_review_count ?? 0;
+  const requireCodeOwnerReview = pullRequest?.parameters.require_code_owner_review ?? false;
   return {
     name: github.name,
     enforcement: github.enforcement,

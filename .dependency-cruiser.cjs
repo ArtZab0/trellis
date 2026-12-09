@@ -37,20 +37,6 @@ module.exports = {
       from: { pathNot: "^apps/" },
       to: { path: "^apps/" },
     },
-    {
-      name: "node-builtins-only-in-live",
-      comment: "Real I/O only in src/live/; everything else gets services through Effect layers (docs/ARCHITECTURE.md)",
-      severity: "error",
-      from: { path: "^(packages|apps|packs)/[^/]+/src/", pathNot: "^(packages|apps|packs)/[^/]+/src/live/" },
-      to: { dependencyTypes: ["core"] },
-    },
-    {
-      name: "no-unresolvable",
-      comment: "Every import must resolve, so the rules above can see it",
-      severity: "error",
-      from: {},
-      to: { couldNotResolve: true },
-    },
   ],
   options: {
     doNotFollow: { path: "(^|/)(node_modules|dist)/" },

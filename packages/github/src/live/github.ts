@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option } from "effect";
 import type { CodeHostShape } from "../codehost/codehost.js";
 import {
   fromGitHub,
@@ -10,79 +10,30 @@ import {
   toGitHub,
 } from "../codehost/github-model.js";
 import { CodeHostError, type Label, type Ruleset } from "../codehost/types.js";
+import { type ApiRequest, decode, type GitHubOptions, send } from "./api.js";
 
-/** How to reach GitHub for one repo. `appJwt` is needed only for `appPermissions`. */
-export interface GitHubOptions {
-  readonly repo: string;
-  readonly token: string;
-  readonly appJwt?: string;
-  readonly apiUrl?: string;
-}
+export type { GitHubOptions } from "./api.js";
 
 type Change = "created" | "updated" | "unchanged";
 
-type Method = "GET" | "POST" | "PUT" | "PATCH";
+type Call = (req: Omit<ApiRequest, "auth"> & { readonly auth?: string }) => ReturnType<typeof send>;
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-/** The live GitHub adapter: REST calls with `fetch`, responses parsed with Schema. */
-export const githubCodeHost = (options: GitHubOptions): CodeHostShape => {
-  const api = options.apiUrl ?? "https://api.github.com";
-  const base = `${api}/repos/${options.repo}`;
-
-  const call = (
-    operation: string,
-    method: Method,
-    url: string,
-    body?: unknown,
-    auth = options.token,
-  ): Effect.Effect<{ readonly status: number; readonly json: unknown }, CodeHostError> =>
-    Effect.tryPromise({
-      try: async () => {
-        const init: RequestInit = {
-          method,
-          headers: {
-            accept: "application/vnd.github+json",
-            authorization: `Bearer ${auth}`,
-            "x-github-api-version": "2022-11-28",
-            "user-agent": "trellis-cli",
-          },
-        };
-        if (body !== undefined) init.body = JSON.stringify(body);
-        const response = await fetch(url, init);
-        const text = await response.text();
-        const json: unknown = text === "" ? undefined : JSON.parse(text);
-        return { status: response.status, json };
-      },
-      catch: (cause) => new CodeHostError({ operation, message: String(cause) }),
-    }).pipe(
-      Effect.flatMap((res) =>
-        res.status < 400 || (res.status === 404 && method === "GET")
-          ? Effect.succeed(res)
-          : Effect.fail(
-              new CodeHostError({
-                operation,
-                status: res.status,
-                message: `${method} ${url} returned ${String(res.status)}: ${JSON.stringify(res.json)}`,
-              }),
-            ),
-      ),
-    );
-
-  const decode =
-    <A>(operation: string, schema: Schema.Codec<A, unknown>) =>
-    (json: unknown): Effect.Effect<A, CodeHostError> =>
-      Schema.decodeUnknownEffect(schema)(json).pipe(
-        Effect.mapError((issue) => new CodeHostError({ operation, message: String(issue) })),
-      );
-
+const rulesetOps = (call: Call, base: string) => {
   const rulesets = Effect.gen(function* () {
-    const list = yield* call("listRulesets", "GET", `${base}/rulesets?per_page=100`);
+    const list = yield* call({
+      operation: "listRulesets",
+      method: "GET",
+      url: `${base}/rulesets?per_page=100`,
+    });
     const summaries = yield* decode("listRulesets", GitHubRulesetSummaries)(list.json);
     return yield* Effect.forEach(summaries, (s) =>
-      call("listRulesets", "GET", `${base}/rulesets/${String(s.id)}`).pipe(
-        Effect.flatMap((res) => decode("listRulesets", GitHubRuleset)(res.json)),
-      ),
+      call({
+        operation: "listRulesets",
+        method: "GET",
+        url: `${base}/rulesets/${String(s.id)}`,
+      }).pipe(Effect.flatMap((res) => decode("listRulesets", GitHubRuleset)(res.json))),
     );
   });
 
@@ -90,17 +41,33 @@ export const githubCodeHost = (options: GitHubOptions): CodeHostShape => {
     Effect.gen(function* () {
       const existing = (yield* rulesets).find((r) => r.name === ruleset.name);
       if (existing === undefined) {
-        yield* call("upsertRuleset", "POST", `${base}/rulesets`, toGitHub(ruleset));
+        yield* call({
+          operation: "upsertRuleset",
+          method: "POST",
+          url: `${base}/rulesets`,
+          body: toGitHub(ruleset),
+        });
         return "created" satisfies Change;
       }
       if (same(fromGitHub(existing), ruleset)) return "unchanged" satisfies Change;
-      const url = `${base}/rulesets/${String(existing.id)}`;
-      yield* call("upsertRuleset", "PUT", url, toGitHub(ruleset));
+      yield* call({
+        operation: "upsertRuleset",
+        method: "PUT",
+        url: `${base}/rulesets/${String(existing.id)}`,
+        body: toGitHub(ruleset),
+      });
       return "updated" satisfies Change;
     });
 
+  return {
+    listRulesets: () => rulesets.pipe(Effect.map((list) => list.map(fromGitHub))),
+    upsertRuleset,
+  };
+};
+
+const labelOps = (call: Call, base: string) => {
   const listLabels = () =>
-    call("listLabels", "GET", `${base}/labels?per_page=100`).pipe(
+    call({ operation: "listLabels", method: "GET", url: `${base}/labels?per_page=100` }).pipe(
       Effect.flatMap((res) => decode("listLabels", GitHubLabels)(res.json)),
       Effect.map((labels) =>
         labels.map(
@@ -113,20 +80,30 @@ export const githubCodeHost = (options: GitHubOptions): CodeHostShape => {
     Effect.gen(function* () {
       const existing = (yield* listLabels()).find((l) => l.name === label.name);
       if (existing === undefined) {
-        yield* call("upsertLabel", "POST", `${base}/labels`, label);
+        yield* call({
+          operation: "upsertLabel",
+          method: "POST",
+          url: `${base}/labels`,
+          body: label,
+        });
         return "created" satisfies Change;
       }
       if (same(existing, label)) return "unchanged" satisfies Change;
-      const url = `${base}/labels/${encodeURIComponent(label.name)}`;
-      yield* call("upsertLabel", "PATCH", url, {
-        color: label.color,
-        description: label.description,
+      yield* call({
+        operation: "upsertLabel",
+        method: "PATCH",
+        url: `${base}/labels/${encodeURIComponent(label.name)}`,
+        body: { color: label.color, description: label.description },
       });
       return "updated" satisfies Change;
     });
 
+  return { listLabels, upsertLabel };
+};
+
+const fileOps = (call: Call, base: string) => {
   const getFile = (path: string) =>
-    call("readFile", "GET", `${base}/contents/${path}`).pipe(
+    call({ operation: "readFile", method: "GET", url: `${base}/contents/${path}` }).pipe(
       Effect.flatMap((res) =>
         res.status === 404
           ? Effect.succeed(Option.none())
@@ -144,34 +121,56 @@ export const githubCodeHost = (options: GitHubOptions): CodeHostShape => {
       ),
     );
 
+  const writeFile = (path: string, text: string, message: string) =>
+    Effect.gen(function* () {
+      const current = yield* getFile(path);
+      if (Option.isSome(current) && current.value.text === text)
+        return "unchanged" satisfies Change;
+      const content = Buffer.from(text, "utf8").toString("base64");
+      const sha = Option.isSome(current) ? { sha: current.value.sha } : {};
+      yield* call({
+        operation: "writeFile",
+        method: "PUT",
+        url: `${base}/contents/${path}`,
+        body: { message, content, ...sha },
+      });
+      return Option.isSome(current) ? ("updated" satisfies Change) : ("created" satisfies Change);
+    });
+
+  return {
+    readFile: (path: string) => getFile(path).pipe(Effect.map(Option.map((file) => file.text))),
+    writeFile,
+  };
+};
+
+const appPermissions = (call: Call, base: string, appJwt: string | undefined) =>
+  appJwt === undefined
+    ? Effect.fail(
+        new CodeHostError({
+          operation: "appPermissions",
+          message: "Reading app permissions needs the Trellis GitHub App's JWT (appJwt).",
+        }),
+      )
+    : call({
+        operation: "appPermissions",
+        method: "GET",
+        url: `${base}/installation`,
+        auth: appJwt,
+      }).pipe(
+        Effect.flatMap((res) => decode("appPermissions", GitHubInstallation)(res.json)),
+        Effect.map((installation) => installation.permissions),
+      );
+
+/** The live GitHub adapter: REST calls with `fetch`, responses parsed with Schema. */
+export const githubCodeHost = (options: GitHubOptions): CodeHostShape => {
+  const api = options.apiUrl ?? "https://api.github.com";
+  const base = `${api}/repos/${options.repo}`;
+  const call: Call = (req) => send({ ...req, auth: req.auth ?? options.token });
   return {
     repo: options.repo,
-    listRulesets: () => rulesets.pipe(Effect.map((list) => list.map(fromGitHub))),
-    upsertRuleset,
-    listLabels,
-    upsertLabel,
-    readFile: (path) => getFile(path).pipe(Effect.map(Option.map((file) => file.text))),
-    writeFile: (path, text, message) =>
-      Effect.gen(function* () {
-        const current = yield* getFile(path);
-        if (Option.isSome(current) && current.value.text === text)
-          return "unchanged" satisfies Change;
-        const content = Buffer.from(text, "utf8").toString("base64");
-        const sha = Option.isSome(current) ? { sha: current.value.sha } : {};
-        yield* call("writeFile", "PUT", `${base}/contents/${path}`, { message, content, ...sha });
-        return Option.isSome(current) ? ("updated" satisfies Change) : ("created" satisfies Change);
-      }),
-    appPermissions: () =>
-      options.appJwt === undefined
-        ? Effect.fail(
-            new CodeHostError({
-              operation: "appPermissions",
-              message: "Reading app permissions needs the Trellis GitHub App's JWT (appJwt).",
-            }),
-          )
-        : call("appPermissions", "GET", `${base}/installation`, undefined, options.appJwt).pipe(
-            Effect.flatMap((res) => decode("appPermissions", GitHubInstallation)(res.json)),
-            Effect.map((installation) => installation.permissions),
-          ),
+    ...rulesetOps(call, base),
+    ...labelOps(call, base),
+    ...fileOps(call, base),
+    appPermissions: () => appPermissions(call, base, options.appJwt),
   };
 };
