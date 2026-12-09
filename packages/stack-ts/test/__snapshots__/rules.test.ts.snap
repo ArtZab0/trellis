@@ -27,7 +27,7 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-focused-tests 1`] = `
 [
-  "Do not focus or skip tests. Fix: remove \`.only\`/\`.skip\`/\`.todo\` and make the test pass, or delete the test.",
+  "Do not focus, skip or conditionally skip tests. Fix: remove the modifier and make the test pass, or delete the test.",
 ]
 `;
 

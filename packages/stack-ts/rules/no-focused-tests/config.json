@@ -3,15 +3,19 @@
     "no-restricted-syntax": [
       "error",
       {
-        "selector": "MemberExpression:matches([object.name=/^(describe|it|test|suite)$/], [object.object.name=/^(describe|it|test|suite)$/], [object.object.object.name=/^(describe|it|test|suite)$/], [object.callee.object.name=/^(describe|it|test|suite)$/], [object.callee.object.object.name=/^(describe|it|test|suite)$/], [object.callee.object.object.object.name=/^(describe|it|test|suite)$/], [object.tag.object.name=/^(describe|it|test|suite)$/], [object.tag.object.object.name=/^(describe|it|test|suite)$/])[computed=false][property.name=/^(only|skip|todo)$/]",
+        "selector": "MemberExpression[property.name=/^(only|skip|todo|skipIf|runIf|fixme)$/]:has(Identifier[name=/^(describe|it|test|suite|bench)$/])",
         "message": "a test is focused, skipped or todo"
       },
       {
-        "selector": "MemberExpression:matches([object.name=/^(describe|it|test|suite)$/], [object.object.name=/^(describe|it|test|suite)$/], [object.object.object.name=/^(describe|it|test|suite)$/], [object.callee.object.name=/^(describe|it|test|suite)$/], [object.callee.object.object.name=/^(describe|it|test|suite)$/], [object.callee.object.object.object.name=/^(describe|it|test|suite)$/], [object.tag.object.name=/^(describe|it|test|suite)$/], [object.tag.object.object.name=/^(describe|it|test|suite)$/])[property.value=/^(only|skip|todo)$/]",
+        "selector": "MemberExpression[property.value=/^(only|skip|todo|skipIf|runIf|fixme)$/]:has(Identifier[name=/^(describe|it|test|suite|bench)$/])",
         "message": "a test is focused, skipped or todo"
       },
       {
-        "selector": "CallExpression[callee.name=/^(xit|xdescribe|xtest|fit|fdescribe)$/]",
+        "selector": "MemberExpression[property.type=\"TemplateLiteral\"][property.quasis.0.value.cooked=/^(only|skip|todo|skipIf|runIf|fixme)$/]:has(Identifier[name=/^(describe|it|test|suite|bench)$/])",
+        "message": "a test is focused, skipped or todo"
+      },
+      {
+        "selector": "Identifier[name=/^(xit|xdescribe|xtest|fit|fdescribe)$/]",
         "message": "a test is focused or skipped"
       }
     ]
