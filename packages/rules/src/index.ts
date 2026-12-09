@@ -1,6 +1,7 @@
 export { loadRulePackage, type LoadedRules, loadRules } from "./load.js";
 export {
   type Engine,
+  type RunContext,
   EngineConfigError,
   EngineError,
   Engines,
@@ -26,3 +27,4 @@ export {
 } from "./run-rules.js";
 export { eslintEngine } from "./engines/eslint.js";
 export { trellisEngine } from "./engines/trellis.js";
+export { dependencyCruiserEngine } from "./live/dependency-cruiser.js";

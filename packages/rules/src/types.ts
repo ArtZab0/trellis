@@ -37,6 +37,11 @@ export class EngineConfigError extends Data.TaggedError("EngineConfigError")<{
   readonly message: string;
 }> {}
 
+/** Where a run happens. Engines that match paths read `root` (an absolute directory). */
+export interface RunContext {
+  readonly root: string;
+}
+
 /** Runs rules of one engine over files. `id` is the manifest's `engine` value. */
 export interface Engine {
   readonly id: string;
@@ -45,6 +50,7 @@ export interface Engine {
   readonly run: (
     rules: ReadonlyArray<LoadedRule>,
     files: ReadonlyArray<string>,
+    ctx: RunContext,
   ) => Effect.Effect<ReadonlyArray<Violation>, EngineError>;
 }
 

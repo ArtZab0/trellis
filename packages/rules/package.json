@@ -20,6 +20,7 @@
     "@ast-grep/napi": "0.51.3",
     "@trellis/core": "workspace:*",
     "@trellis/schema": "workspace:*",
+    "dependency-cruiser": "18.7.2",
     "effect": "4.1.4",
     "eslint": "10.14.0",
     "minimatch": "11.0.9",

@@ -1,0 +1,6 @@
+{
+  "comment": "src/ must not import test/",
+  "severity": "error",
+  "from": { "path": "^(fixtures/(bad|good)/)?src/" },
+  "to": { "path": "^(fixtures/(bad|good)/)?test/" }
+}

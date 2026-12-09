@@ -76,7 +76,9 @@ const inMemory = async (
 ) => {
   const fs = { ...diskFs, readFileString: (p: string) => Effect.succeed(files[p] ?? "") };
   const eng = await make(eff, fs);
-  return ok(await Effect.runPromise(Effect.result(eng.run([rule], Object.keys(files)))));
+  return ok(
+    await Effect.runPromise(Effect.result(eng.run([rule], Object.keys(files), { root: "/" }))),
+  );
 };
 
 const places = (vs: ReadonlyArray<{ line: number; col: number }>) => vs.map((v) => [v.line, v.col]);
@@ -221,7 +223,7 @@ describe("complexity agrees with ESLint's complexity rule", () => {
     const es = memRule("es", "eslint", JSON.stringify({ rules: { complexity: ["error", max] } }));
     const tr = memRule("tr", "trellis", cfg("complexity", max));
     const lines = async (eng: Engine, rule: LoadedRule) =>
-      ok(await Effect.runPromise(Effect.result(eng.run([rule], [shared]))))
+      ok(await Effect.runPromise(Effect.result(eng.run([rule], [shared], { root: "/" }))))
         .map((v) => v.line)
         .sort((a, b) => a - b);
     const expected = await lines(eslint, es);
