@@ -130,7 +130,7 @@ tasks:
     dependsOn: [M2-02]
     status: todo
   - id: M2-11
-    goal: Residue rules — flag leftover agent scaffolding (stub/placeholder returns, `TODO: implement`, skipped or `.only` tests, unused new exports); review aislop's rule list (license check first, as in M2-09) for further candidates such as hallucinated imports and hardcoded values
+    goal: Residue rules — flag leftover agent scaffolding (stub/placeholder returns, `TODO implement` markers, skipped or `.only` tests, unused new exports); review aislop's rule list (license check first, as in M2-09) for further candidates such as hallucinated imports and hardcoded values
     accept: [each residue rule has bad/good fixtures; candidates taken or rejected are listed with a reason in the rule package README]
     dependsOn: [M2-02]
     status: todo
@@ -203,7 +203,7 @@ tasks:
     status: todo
   - id: M3-14
     goal: Claims-vs-diff in classify — compare what the PR description and linked task claim (fixes, adds tests, no behaviour change) with the diff; a mismatch raises the tier (idea from agent-pr-gate)
-    accept: [fixtures — "adds tests" with no test files, "no behaviour change" touching src logic, honest PR; deterministic, no LLM]
+    accept: [fixtures for a PR claiming tests but adding none; a PR claiming no behaviour change that edits src logic; an honest PR. Deterministic with no LLM]
     dependsOn: [M3-03]
     status: todo
 
