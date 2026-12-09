@@ -1,0 +1,3 @@
+version: 1
+id: bad-schema
+kind: nope

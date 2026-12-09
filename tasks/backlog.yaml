@@ -121,7 +121,7 @@ tasks:
     status: todo
   - id: M2-09
     goal: oxlint engine adapter + vendor anti-slop rules (pinned commit) wrapped as rule packages with fixtures; port TypeScript-applicable SlopCodeBench rules
-    accept: [RULES-08; vendor/LICENSES.md filled and approved by a human before vendoring]
+    accept: [RULES-08; packages/stack-ts/vendor/LICENSES.md filled from docs/questions/M2-09.md (licenses approved 2026-12-09)]
     dependsOn: [M2-02]
     status: todo
   - id: M2-10
