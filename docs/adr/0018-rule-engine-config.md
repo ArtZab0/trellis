@@ -20,3 +20,7 @@ Status: Accepted (2026-12-09)
 Before this, `rule.yaml` named an engine but gave it nothing to run, so no adapter could exist. Engine-native files let rule authors reuse what they already know and copy existing rules. They also save Trellis from building its own pattern language on top of four. A single optional path field keeps the contract change small. The one real new format (`trellis` checks) is schema-defined like every other contract.
 
 ADR-0009 is amended at the same time: the engines become runtime dependencies of `@trellis/rules`.
+
+## Amendments
+
+- 2026-12-09: `scope.include` must hold at least one glob. A rule with an empty `include` matches no file and never fires, yet its fixtures still pass `testRule` (which skips scope), so it would look green while protecting nothing. Pre-release, so `RulePackage` stays `version: 1` (ADR-0017 version rule). `exclude` stays optional and may be empty.

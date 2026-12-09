@@ -175,7 +175,7 @@ type RulePackage = {
   id: string                                // kebab-case, unique per pack/project
   kind: "api-ban" | "boundary" | "structure" | "semantic" | "ratchet" | "type" | "comment" | "suppression"
   engine: "eslint" | "ast-grep" | "semgrep" | "dependency-cruiser" | "trellis"
-  scope: { include: Glob[]; exclude?: Glob[] }
+  scope: { include: Glob[]; exclude?: Glob[] }  // include: at least one glob (ADR-0018 amendment)
   tier: 0 | 1 | 2 | 3                       // tier raised for PRs that touch matches
   message: string                           // path to message.md
   fixtures: { bad: string; good: string }   // dirs; both required
