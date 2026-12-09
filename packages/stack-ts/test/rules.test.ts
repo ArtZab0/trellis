@@ -1,8 +1,15 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Effect, FileSystem, Layer, Path } from "effect";
+import { Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
 import { engines, loadRules, runRules, testRule } from "@trellis/rules";
 import { describe, expect, it } from "vitest";
 import { diskFs } from "./disk-fs.js";
@@ -74,6 +81,72 @@ describe("stack-ts rule packages", () => {
     expect(flagged).toEqual(["src/x.d.ts"]);
   });
 
+  describe("markdown-cap", () => {
+    const Config = Schema.Record(Schema.String, Schema.Unknown);
+    const Limits = Schema.Struct({ max: Schema.Number, capped: Schema.Array(Schema.String) });
+    const configOf = (text: Option.Option<string>) =>
+      Schema.decodeUnknownSync(Config)(JSON.parse(Option.getOrElse(text, () => "{}")));
+
+    const load = async () => {
+      const loaded = await Effect.runPromise(loadAll);
+      const rule = loaded.rules.find((r) => r.pkg.id === "markdown-cap");
+      if (rule === undefined) throw new Error("markdown-cap is not loaded");
+      return rule;
+    };
+
+    const constitution = (): { globs: unknown; max: number } => {
+      const text = readFileSync(
+        fileURLToPath(new URL("../../../.trellis/constitution.yaml", import.meta.url)),
+        "utf8",
+      );
+      const globs = /^\s+agentWritableGlobs:\s*(\[.*\])\s*$/m.exec(text)?.[1];
+      const max = /^\s+maxBytesPerFile:\s*(\d+)\s*$/m.exec(text)?.[1];
+      if (globs === undefined || max === undefined) throw new Error("no markdown block");
+      return { globs: JSON.parse(globs), max: Number(max) };
+    };
+
+    it("its config equals the constitution's markdown block", async () => {
+      const rule = await load();
+      const config = Schema.decodeUnknownSync(Limits)(configOf(rule.configText));
+      expect(config.max).toBe(constitution().max);
+      expect(config.capped).toEqual(constitution().globs);
+    });
+
+    const flagged = async (max: number, files: Record<string, string>) => {
+      const rule = await load();
+      const config = configOf(rule.configText);
+      const root = mkdtempSync(join(tmpdir(), "stack-ts-markdown-"));
+      for (const [f, body] of Object.entries(files)) {
+        mkdirSync(dirname(join(root, f)), { recursive: true });
+        writeFileSync(join(root, f), body);
+      }
+      const changed = { ...rule, configText: Option.some(JSON.stringify({ ...config, max })) };
+      const report = await Effect.runPromise(
+        runRules([changed], Object.keys(files), { root }).pipe(Effect.provide(layer)),
+      );
+      return report.violations.map((v) => v.file).sort();
+    };
+
+    it("changing the cap changes the result", async () => {
+      const files = { "docs/plans/p.md": "x".repeat(5000) };
+      expect(await flagged(12000, files)).toEqual([]);
+      expect(await flagged(4000, files)).toEqual(["docs/plans/p.md"]);
+    });
+
+    it("scope: .markdown is checked; node_modules, dist and fixtures are not", async () => {
+      const body = "x";
+      expect(
+        await flagged(12000, {
+          "a/stray.markdown": body,
+          "node_modules/p/a.md": body,
+          "dist/a.md": body,
+          "pkg/fixtures/a.md": body,
+          "README.md": body,
+        }),
+      ).toEqual(["a/stray.markdown"]);
+    });
+  });
+
   for (const id of ids) {
     it(`RULES-06 renders the violation messages for ${id}`, async () => {
       const loaded = await Effect.runPromise(loadAll);
@@ -83,8 +156,12 @@ describe("stack-ts rule packages", () => {
       // The bad fixtures are copied under <root>/src so the rule's own scope applies, as in a project.
       const root = mkdtempSync(join(tmpdir(), "stack-ts-messages-"));
       const files = rule.fixtures.bad.map((f, i) => {
-        const dest = join("src", `f${String(i)}`, basename(f));
-        mkdirSync(join(root, "src", `f${String(i)}`), { recursive: true });
+        // markdown-cap judges the path inside the project, so its fixtures keep their layout.
+        const dest =
+          id === "markdown-cap"
+            ? f.slice("fixtures/bad/".length)
+            : join("src", `f${String(i)}`, basename(f));
+        mkdirSync(dirname(join(root, dest)), { recursive: true });
         copyFileSync(join(rule.dir, f), join(root, dest));
         return dest;
       });

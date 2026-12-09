@@ -16,7 +16,7 @@ const ID = "trellis";
 /** The files this engine measures; the same set as the other adapters. Others are skipped. */
 const SUPPORTED = /\.(?:ts|tsx|mts|cts)$/;
 
-const MARKDOWN = /\.md$/;
+const MARKDOWN = /\.(?:md|markdown)$/i;
 
 const decodeConfig = (text: string): Effect.Effect<void, EngineConfigError> =>
   parseConfig(text).pipe(Effect.asVoid);
@@ -34,7 +34,7 @@ const found = (rule: string, file: string, line: number, col: number): Violation
 /** Findings of one rule in one file. */
 const findings = (
   id: string,
-  c: Check,
+  c: Exclude<Check, { readonly check: "markdown" }>,
   file: string,
   facts: FileFacts,
 ): ReadonlyArray<Violation> => {
@@ -44,7 +44,6 @@ const findings = (
       message: f.suffix.replace(/^:\s*/, ""),
     }));
   }
-  if (c.check === "markdown") return [];
   if (c.check === "file-lines") {
     return facts.fileLines > c.max ? [found(id, file, 1, 1)] : [];
   }
@@ -101,6 +100,7 @@ export const trellisEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> 
     const fs = yield* FileSystem.FileSystem;
     return {
       id: ID,
+      fixtureRoot: "fixtures",
       decodeConfig,
       run: (rules, files, ctx) =>
         Effect.gen(function* () {
@@ -125,14 +125,25 @@ export const trellisEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> 
                 ),
               ),
           );
-          const sizes = yield* markdownSizes(configured.some((r) => r.check.check === "markdown"));
+          const mdRules = configured.flatMap((r) =>
+            r.check.check === "markdown" ? [{ id: r.id, check: r.check }] : [],
+          );
+          const sizes = yield* markdownSizes(mdRules.length > 0);
+          const markdown = yield* Effect.forEach(mdRules, (r) =>
+            Effect.forEach(sizes, (s) =>
+              markdownFindings(r.id, r.check, ctx.root, s.file, s.bytes).pipe(
+                Effect.mapError(failure),
+              ),
+            ),
+          );
           return [
-            ...configured.flatMap((r) =>
-              facts.flatMap((f) => findings(r.id, r.check, f.file, f.facts)),
-            ),
-            ...configured.flatMap((r) =>
-              sizes.flatMap((s) => markdownFindings(r.id, r.check, ctx.root, s.file, s.bytes)),
-            ),
+            ...configured.flatMap((r) => {
+              const { check } = r;
+              return check.check === "markdown"
+                ? []
+                : facts.flatMap((f) => findings(r.id, check, f.file, f.facts));
+            }),
+            ...markdown.flat(2),
           ];
         }),
     };

@@ -1,0 +1,16 @@
+{
+  "check": "markdown",
+  "max": 12000,
+  "allow": [
+    "docs/plans/**",
+    "docs/questions/**",
+    "packages/*/README.md",
+    "*.md",
+    "docs/*.md",
+    "docs/adr/**",
+    "docs/components/**",
+    ".github/**",
+    "**/rules/*/message.md"
+  ],
+  "capped": ["docs/plans/**", "docs/questions/**", "packages/*/README.md"]
+}

@@ -1,7 +1,4 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { Effect, FileSystem, Option, Schema } from "effect";
-import { parse } from "yaml";
+import { Effect, FileSystem, Option } from "effect";
 import { describe, expect, it } from "vitest";
 import { trellisEngine } from "../../src/engines/trellis.js";
 import { parseConfig } from "../../src/engines/trellis-config.js";
@@ -30,18 +27,19 @@ const rule = (text: string): LoadedRule => ({
     fixtures: { bad: "fixtures/bad", good: "fixtures/good" },
     config: "config.json",
   },
+  message: { headline: "Headline.", fix: "do the fix.", body: "" },
   configText: Option.some(text),
   baseline: Option.none(),
   fixtures: { bad: [], good: [] },
 });
 
-const runOn = async (files: Readonly<Record<string, string>>, text = config()) => {
+const runOn = async (files: Readonly<Record<string, string>>, text = config(), root = "/proj") => {
   const fs = { ...diskFs, readFileString: (p: string) => Effect.succeed(files[p] ?? "") };
   const engine = await Effect.runPromise(
     trellisEngine.pipe(Effect.provideService(FileSystem.FileSystem, fs)),
   );
   const r = await Effect.runPromise(
-    Effect.result(engine.run([rule(text)], Object.keys(files), { root: "/proj" })),
+    Effect.result(engine.run([rule(text)], Object.keys(files), { root })),
   );
   if (r._tag === "Failure") throw new Error(String(r.failure));
   return r.success;
@@ -62,6 +60,10 @@ describe("markdown config", () => {
     ["an unknown key", { extra: 1 }],
   ])("rejects %s", async (_n, over) => {
     expect((await decode(config(over)))._tag).toBe("Failure");
+  });
+
+  it("rejects an empty allow", async () => {
+    expect((await decode(config({ allow: [] })))._tag).toBe("Failure");
   });
 
   it("rejects capped on another check", async () => {
@@ -113,24 +115,35 @@ describe("markdown check", () => {
   it("ignores files that are not .md", async () => {
     expect(await runOn({ "/proj/src/a.ts": "x", "/proj/notes.txt": "x".repeat(500) })).toEqual([]);
   });
-});
 
-describe("constitution markdown block", () => {
-  it("the CLI template lists the same globs and the cap is 12000", () => {
-    const url = new URL("../../../../.trellis/constitution.yaml", import.meta.url);
-    const doc = Schema.decodeUnknownSync(
-      Schema.Struct({
-        markdown: Schema.Struct({
-          agentWritableGlobs: Schema.Array(Schema.String),
-          maxBytesPerFile: Schema.Number,
-        }),
-      }),
-    )(parse(readFileSync(fileURLToPath(url), "utf8")));
-    const cli = readFileSync(
-      fileURLToPath(new URL("../../../cli/src/commands/templates.ts", import.meta.url)),
-      "utf8",
+  it("matches .MD and .markdown too", async () => {
+    const vs = await runOn({
+      "/proj/src/A.MD": "x",
+      "/proj/src/b.markdown": "x",
+      "/proj/docs/plans/c.markdown": "x".repeat(101),
+    });
+    expect(vs.map((v) => v.file).sort()).toEqual([
+      "/proj/docs/plans/c.markdown",
+      "/proj/src/A.MD",
+      "/proj/src/b.markdown",
+    ]);
+  });
+
+  it("normalises backslashes in paths and root", async () => {
+    const vs = await runOn({ "C:\\proj\\src\\a.md": "x" }, config(), "C:\\proj");
+    expect(vs).toHaveLength(1);
+    expect(vs[0]?.message).toContain("src/a.md");
+  });
+
+  it("fails with an EngineError for a file outside the root, not a stray", async () => {
+    const fs = { ...diskFs, readFileString: () => Effect.succeed("x") };
+    const engine = await Effect.runPromise(
+      trellisEngine.pipe(Effect.provideService(FileSystem.FileSystem, fs)),
     );
-    for (const g of doc.markdown.agentWritableGlobs) expect(cli).toContain(`"${g}"`);
-    expect(doc.markdown.maxBytesPerFile).toBe(12000);
+    const r = await Effect.runPromise(
+      Effect.result(engine.run([rule(config())], ["/elsewhere/a.md"], { root: "/proj" })),
+    );
+    expect(r._tag).toBe("Failure");
+    if (r._tag === "Failure") expect(r.failure).toMatchObject({ _tag: "EngineError" });
   });
 });
