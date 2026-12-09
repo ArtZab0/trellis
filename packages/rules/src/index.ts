@@ -29,3 +29,13 @@ export { eslintEngine } from "./engines/eslint.js";
 export { trellisEngine } from "./engines/trellis.js";
 export { engines } from "./engines.js";
 export { dependencyCruiserEngine } from "./live/dependency-cruiser.js";
+export {
+  applyBaselines,
+  BaselineWouldGrow,
+  hashLocation,
+  type LocatedViolation,
+  locate,
+  type RatchetResult,
+  rebaseline,
+  SourceUnreadable,
+} from "./ratchet.js";

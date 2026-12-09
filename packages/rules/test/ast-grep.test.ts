@@ -119,6 +119,7 @@ describe("ast-grep engine", () => {
     const rule: LoadedRule = {
       ...base,
       configText: Option.some("language: Tsx\nrule: { pattern: new Date($$$A) }\n"),
+      baseline: Option.none(),
     };
     const found = await Effect.runPromise(astGrep.run([rule], [file], { root: "/" }));
     expect(found.map((v) => [v.line, v.col])).toEqual([[1, 22]]);
@@ -176,6 +177,7 @@ describe("ast-grep engine", () => {
     const withLang = (language: string): LoadedRule => ({
       ...base,
       configText: Option.some(`${language}rule: { pattern: new Date() }\n`),
+      baseline: Option.none(),
     });
     const files = async (rule: LoadedRule) =>
       (await Effect.runPromise(astGrep.run([rule], [ts, tsx], { root: "/" }))).map((v) => v.file);

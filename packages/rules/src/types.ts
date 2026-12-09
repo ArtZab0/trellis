@@ -1,4 +1,4 @@
-import type { RulePackage } from "@trellis/schema";
+import type { Baseline, RulePackage } from "@trellis/schema";
 import { Context, Data, type Effect, type Option } from "effect";
 import type { LoadError } from "@trellis/core";
 
@@ -19,6 +19,8 @@ export interface LoadedRule {
   readonly pkg: RulePackage;
   /** The raw `config` file text, already validated at load; `none` when `config` is unset. */
   readonly configText: Option.Option<string>;
+  /** The decoded `baseline.json`, already checked at load; `none` when `baseline` is unset. */
+  readonly baseline: Option.Option<Baseline>;
   /** Fixture file paths relative to `dir`, sorted. */
   readonly fixtures: {
     readonly bad: ReadonlyArray<string>;
@@ -66,7 +68,8 @@ export type RuleLoadReason =
   | "unreadable-fixtures"
   | "missing-message"
   | "id-mismatch"
-  | "invalid-config";
+  | "invalid-config"
+  | "invalid-baseline";
 
 /** A rule package is structurally wrong. Names the rule, the path and the fix. */
 export class RuleLoadError extends Data.TaggedError("RuleLoadError")<{

@@ -44,3 +44,22 @@ Each engine reads the rule's `config` file in its own format (ADR-0018). Files a
 - `trellis`: JSON `{ "check", "max"?, "allow"? }`. Reads `.ts .tsx .mts .cts` with one TypeScript parse per file; a syntax error is an `EngineError`. `file-lines`, `function-lines`, `complexity` and `params` need `max` and report when a measure is above it (file at 1:1, functions where ESLint's `complexity` reports). `suppressions` flags directive comments (the body starts with the marker): `eslint-disable*`, `/* eslint <rule>: ... */`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `biome-ignore`, `oxlint-disable`, `trellis-ignore`, `istanbul|c8|v8 ignore`, `node:coverage`, `Stryker disable`, `jscpd:ignore-start|end`, `tslint:disable`, `deno-lint-ignore`; `allow` lists marker names (`eslint-config`, `istanbul-ignore`, ...). `comments` flags every other comment except a `WHY:` note citing an ADR, non-empty JSDoc on exported API (or inside `declare` modules), a leading license header (starts with `Copyright`, `(c)` or `SPDX-License-Identifier:`), triple-slash directives and shebangs; `allow` lists extra comment prefixes. Both report at the comment start and take no `max`.
 
 `engines` is a `Layer<Engines, never, FileSystem>` that registers all four by id, so `runRules` and `testRule` need only `Layer.provide(engines, fileSystemLayer)`.
+
+## Ratchets
+
+A rule can name a `baseline.json` (CONTRACTS section 5) that lists its existing violations. At load it
+must have `rule` equal to the id, `count` equal to the number of locations and unique hashes,
+or the rule fails with `invalid-baseline`. It is exposed as `LoadedRule.baseline`.
+
+- `locate(report, root)` reads each violating file once through `FileSystem` and hashes every
+  violation: `hashLocation` is `sha256:<hex>` over the rule id, the root-relative file, the
+  violating line (whitespace runs collapsed, ends trimmed) and the occurrence index of that line
+  among identical violating lines of the rule in the file. Moving lines or editing other lines
+  keeps hashes; changing the violating line changes its hash.
+- `applyBaselines(located, rules)` gives one `RatchetResult` per rule: `baselineCount`, `count`,
+  `newViolations`, `fixed` (baseline hashes no longer present) and `verdict`. A rule fails if any
+  hash is not in its baseline; a rule without a baseline has an empty one.
+- `rebaseline(located, rules)` returns the shrunk baselines (fixed hashes removed, `count`
+  lowered). It never adds a hash: new violations fail with `BaselineWouldGrow`. Raising a count
+  is a hand edit of `baseline.json` (tier 3). `located` must cover every file the baseline
+  names, or those locations count as fixed.

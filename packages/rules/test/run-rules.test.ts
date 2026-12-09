@@ -29,6 +29,7 @@ const loaded = (
   dir: `/rules/${id}`,
   pkg: { ...pkg(id, engine), scope },
   configText: Option.none(),
+  baseline: Option.none(),
   fixtures: { bad: [], good: [] },
 });
 
