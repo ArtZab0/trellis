@@ -6,7 +6,7 @@ export interface Job {
 export interface Shipment {
   stage?: "packed" | "sent" | "arrived";
   readonly shipmentStep: "a" | "b" | "c";
-  readonly "order-status": "open" | "closed" | "void";
+  readonly "orderStatus": "open" | "closed" | "void";
 }
 
 export type Inline = { lifecycle: "new" | "live" | "retired" };

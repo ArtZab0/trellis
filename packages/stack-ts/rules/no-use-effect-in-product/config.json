@@ -17,6 +17,10 @@
       {
         "selector": "ExportNamedDeclaration[source.value='react'] > ExportSpecifier[local.value=/^use(Layout|Insertion)?Effect$/]",
         "message": "useEffect, useLayoutEffect and useInsertionEffect are banned"
+      },
+      {
+        "selector": "ExportAllDeclaration[source.value='react']",
+        "message": "re-exporting all of react is banned; it would export the effect hooks"
       }
     ],
     "no-restricted-properties": [

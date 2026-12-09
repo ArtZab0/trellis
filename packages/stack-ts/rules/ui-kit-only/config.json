@@ -9,6 +9,26 @@
       {
         "selector": "JSXOpeningElement[name.type='JSXNamespacedName']",
         "message": "JSX intrinsic elements are banned; use a UI kit component"
+      },
+      {
+        "selector": "CallExpression[callee.type='Identifier'][callee.name=/^(createElement|jsx|jsxs|jsxDEV|h)$/]:matches([arguments.0.type='Literal'][arguments.0.value=type(string)], [arguments.0.type='TemplateLiteral'])",
+        "message": "intrinsic elements built by a call are banned; use a UI kit component"
+      },
+      {
+        "selector": "CallExpression[callee.type='MemberExpression'][callee.property.name=/^(createElement|jsx|jsxs|jsxDEV|h)$/]:matches([arguments.0.type='Literal'][arguments.0.value=type(string)], [arguments.0.type='TemplateLiteral'])",
+        "message": "intrinsic elements built by a call are banned; use a UI kit component"
+      },
+      {
+        "selector": "CallExpression[callee.type='MemberExpression'][callee.property.value=/^(createElement|jsx|jsxs|jsxDEV|h)$/]:matches([arguments.0.type='Literal'][arguments.0.value=type(string)], [arguments.0.type='TemplateLiteral'])",
+        "message": "intrinsic elements built by a call are banned; use a UI kit component"
+      },
+      {
+        "selector": "ImportDeclaration[source.value=/^react(\\/jsx-runtime|\\/jsx-dev-runtime)?$/] > ImportSpecifier[imported.name=/^(createElement|jsx|jsxs|jsxDEV)$/]",
+        "message": "createElement and the jsx runtime functions are banned; use a UI kit component"
+      },
+      {
+        "selector": "ImportDeclaration[source.value=/^react(\\/jsx-runtime|\\/jsx-dev-runtime)?$/] > ImportSpecifier[imported.value=/^(createElement|jsx|jsxs|jsxDEV)$/]",
+        "message": "createElement and the jsx runtime functions are banned; use a UI kit component"
       }
     ]
   }
