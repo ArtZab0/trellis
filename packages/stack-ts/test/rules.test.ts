@@ -1,7 +1,9 @@
-import { readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect, FileSystem, Layer, Path } from "effect";
-import { engines, loadRules, testRule } from "@trellis/rules";
+import { engines, loadRules, runRules, testRule } from "@trellis/rules";
 import { describe, expect, it } from "vitest";
 import { diskFs } from "./disk-fs.js";
 
@@ -20,6 +22,24 @@ describe("stack-ts rule packages", () => {
     const loaded = await Effect.runPromise(loadAll);
     expect(loaded.errors).toEqual([]);
     expect(loaded.rules.map((r) => r.pkg.id).sort()).toEqual(ids);
+  });
+
+  it("scope: only non-test files under src are checked", async () => {
+    const root = mkdtempSync(join(tmpdir(), "stack-ts-scope-"));
+    mkdirSync(join(root, "src"));
+    mkdirSync(join(root, "test"));
+    const body =
+      'export const f = (x: unknown): void => { void (x as any); throw new Error("x"); };\n';
+    const files = ["src/a.mts", "src/b.cts", "src/c.test.ts", "test/d.ts"];
+    for (const f of files) writeFileSync(join(root, f), body);
+    const report = await Effect.runPromise(
+      Effect.gen(function* () {
+        const loaded = yield* loadRules([rulesDir]);
+        return yield* runRules(loaded.rules, files, { root });
+      }).pipe(Effect.provide(layer)),
+    );
+    const flagged = [...new Set(report.violations.map((v) => v.file))].sort();
+    expect(flagged).toEqual(["src/a.mts", "src/b.cts"]);
   });
 
   for (const id of ids) {
