@@ -25,6 +25,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run build --filter=@trellis/github
+      - name: Remove the trellis ruleset (it blocks direct commits the contract suite makes)
+        run: |
+          for id in $(gh api "repos/$TRELLIS_SCRATCH_REPO/rulesets" --jq '.[] | select(.name == "trellis") | .id'); do
+            gh api -X DELETE "repos/$TRELLIS_SCRATCH_REPO/rulesets/$id"
+          done
+        env:
+          TRELLIS_SCRATCH_REPO: ArtZab0/trellis-scratch
+          GH_TOKEN: ${{ secrets.TRELLIS_SCRATCH_TOKEN }}
       - run: pnpm --filter @trellis/github test:live
         env:
           TRELLIS_SCRATCH_REPO: ArtZab0/trellis-scratch
@@ -34,3 +42,12 @@ jobs:
           TRELLIS_SCRATCH_REPO: ArtZab0/trellis-scratch
           TRELLIS_SCRATCH_TOKEN: ${{ secrets.TRELLIS_SCRATCH_TOKEN }}
           TRELLIS_APP_JWT: ${{ secrets.TRELLIS_APP_JWT }}
+      - name: Remove the trellis ruleset left by the CLI suite
+        if: always()
+        run: |
+          for id in $(gh api "repos/$TRELLIS_SCRATCH_REPO/rulesets" --jq '.[] | select(.name == "trellis") | .id'); do
+            gh api -X DELETE "repos/$TRELLIS_SCRATCH_REPO/rulesets/$id"
+          done
+        env:
+          TRELLIS_SCRATCH_REPO: ArtZab0/trellis-scratch
+          GH_TOKEN: ${{ secrets.TRELLIS_SCRATCH_TOKEN }}
