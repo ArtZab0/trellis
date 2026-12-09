@@ -87,3 +87,23 @@ export class Widget {
     return a > 0 ? (a > 1 ? 2 : 1) : 0;
   }
 }
+
+export function patterns(arr: number[], o: { q: number }): number {
+  const a: number[] = [];
+  [a[0] = 1] = arr;
+  ({ q: a[1] = 3 } = o);
+  return a.length;
+}
+
+const key = "m";
+const deco = (_a: unknown, _b: unknown): void => undefined;
+
+export class Computed {
+  [key + (Math.random() > 0.5 ? "1" : "2")](): number {
+    return 1;
+  }
+  @deco
+  decorated(a: boolean): number {
+    return a ? 1 : 2;
+  }
+}

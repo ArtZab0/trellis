@@ -93,13 +93,18 @@ describe("trellis engine samples", () => {
 describe("trellis engine boundaries", () => {
   const body = (n: number) => `function f() {\n${"  g();\n".repeat(n - 2)}}\n`;
 
-  it("file-lines counts newline characters like wc -l", async () => {
+  it("file-lines counts physical lines, with or without a trailing newline", async () => {
     const rule = memRule("r", "trellis", cfg("file-lines", 3));
     const at = async (text: string) =>
       (await inMemory(trellisEngine, rule, { "/a.ts": text })).length;
     expect(await at("a\nb\nc\n")).toBe(0);
-    expect(await at("a\nb\nc\nd")).toBe(0);
+    expect(await at("a\nb\nc")).toBe(0);
+    expect(await at("a\nb\nc\nd")).toBe(1);
     expect(await at("a\nb\nc\nd\n")).toBe(1);
+    expect(await at("")).toBe(0);
+    const lines301 = `${"x;\n".repeat(300)}x;`;
+    const max300 = memRule("r", "trellis", cfg("file-lines", 300));
+    expect(await inMemory(trellisEngine, max300, { "/a.ts": lines301 })).toHaveLength(1);
   });
 
   it("function-lines passes at exactly max and fails at max + 1", async () => {
@@ -133,7 +138,7 @@ describe("trellis engine boundaries", () => {
       [2, 3],
       [5, 3],
       [8, 3],
-      [12, 11],
+      [12, 14],
     ]);
   });
 
@@ -158,7 +163,7 @@ describe("trellis engine boundaries", () => {
     const rule = memRule("r", "trellis", cfg("params", 0 + 1));
     const text = 'const s = "\u{1F600}"; const f = (a: 1, b: 2) => <div />;\n';
     const out = await inMemory(trellisEngine, rule, { "/a.tsx": text });
-    expect(places(out)).toEqual([[1, text.indexOf("(a") + 1]]);
+    expect(places(out)).toEqual([[1, text.indexOf("=>") + 1]]);
   });
 
   it("skips other files silently and reports under the rule id with a placeholder message", async () => {
@@ -171,6 +176,21 @@ describe("trellis engine boundaries", () => {
     expect(out.map((v) => [v.rule, v.file, v.message])).toEqual([
       ["max-p", "/c.mts", "see message.md of rule max-p"],
     ]);
+  });
+});
+
+describe("trellis engine syntax errors", () => {
+  it("fails with an EngineError naming the file and the first diagnostic", async () => {
+    const rule = memRule("r", "trellis", cfg("params", 2));
+    const fs = { ...diskFs, readFileString: () => Effect.succeed("export const = ;\n") };
+    const eng = await make(trellisEngine, fs);
+    const r = await Effect.runPromise(
+      Effect.result(eng.run([rule], ["/virtual/broken.ts"], { root: "/" })),
+    );
+    if (r._tag !== "Failure") throw new Error("expected failure");
+    expect(r.failure).toMatchObject({ _tag: "EngineError", engine: "trellis" });
+    expect(r.failure.message).toContain("/virtual/broken.ts");
+    expect(r.failure.message).toContain("1:14");
   });
 });
 
@@ -218,18 +238,21 @@ describe("trellis engine decodeConfig", () => {
 describe("complexity agrees with ESLint's complexity rule", () => {
   const shared = join(fixtures, "complexity", "shared.ts");
 
-  it.each([1, 2, 3, 4, 5, 6, 8])("flags the same functions at max %i", async (max) => {
-    const eslint = await make(eslintEngine);
-    const es = memRule("es", "eslint", JSON.stringify({ rules: { complexity: ["error", max] } }));
-    const tr = memRule("tr", "trellis", cfg("complexity", max));
-    const lines = async (eng: Engine, rule: LoadedRule) =>
-      ok(await Effect.runPromise(Effect.result(eng.run([rule], [shared], { root: "/" }))))
-        .map((v) => v.line)
-        .sort((a, b) => a - b);
-    const expected = await lines(eslint, es);
-    expect(await lines(engine, tr)).toEqual(expected);
-    if (max === 1) expect(expected.length).toBeGreaterThan(8);
-  });
+  it.each([1, 2, 3, 4, 5, 6, 8])(
+    "flags the same functions at the same line and column at max %i",
+    async (max) => {
+      const eslint = await make(eslintEngine);
+      const es = memRule("es", "eslint", JSON.stringify({ rules: { complexity: ["error", max] } }));
+      const tr = memRule("tr", "trellis", cfg("complexity", max));
+      const spots = async (eng: Engine, rule: LoadedRule) =>
+        ok(await Effect.runPromise(Effect.result(eng.run([rule], [shared], { root: "/" }))))
+          .map((v) => [v.line, v.col])
+          .sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0) || (a[1] ?? 0) - (b[1] ?? 0));
+      const expected = await spots(eslint, es);
+      expect(await spots(engine, tr)).toEqual(expected);
+      if (max === 1) expect(expected.length).toBeGreaterThan(8);
+    },
+  );
 });
 
 describe("trellis engine determinism", () => {
