@@ -114,4 +114,22 @@ describe("CLI-03 applySettings", () => {
     expect(f.calls.length).toBe(callsAfterFirst);
     expect(await kinds(f)).toEqual([]);
   });
+
+  it("commits CODEOWNERS before the ruleset, which would reject a direct push to the default branch", async () => {
+    const f = fake();
+    await run(applySettings(f.host, want));
+    const ops = f.calls.map((c) => c.op);
+    expect(ops.indexOf("writeFile")).toBeLessThan(ops.indexOf("upsertRuleset"));
+  });
+
+  it("leaves stale CODEOWNERS as unfixable drift once the ruleset is active", async () => {
+    const f = fake();
+    await run(applySettings(f.host, want));
+    await run(f.host.writeFile("CODEOWNERS", "* @someone\n", "hand edit"));
+    const before = f.calls.length;
+    await run(applySettings(f.host, want));
+    expect(f.calls.slice(before).map((c) => c.op)).not.toContain("writeFile");
+    const drift = await run(findDrift(f.host, want));
+    expect(drift.map((d) => [d.kind, d.fixable])).toEqual([["codeowners", false]]);
+  });
 });

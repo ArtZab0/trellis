@@ -1,3 +1,4 @@
+import type { CodeHostShape } from "@trellis/github";
 import { Data, Effect, type FileSystem, Result, Schema, SchemaIssue } from "effect";
 import { type Flags, parseArgv } from "./args.js";
 
@@ -17,7 +18,20 @@ export class ConfigError extends Data.TaggedError("ConfigError")<{ readonly mess
 /** Where a command runs. */
 export interface Context {
   readonly cwd: string;
+  /**
+   * Opens the code host for `--repo` (or the origin remote of `cwd`). Commands that talk to GitHub
+   * call it; the bin builds the live one in `live/`, tests pass a `recordedFake` host.
+   */
+  readonly connect?: (repo: string | undefined) => Effect.Effect<CodeHostShape, ConfigError>;
 }
+
+/** Opens the code host of a command's context, or a config error when none is wired. */
+export const connectHost = (
+  context: Context,
+  repo: string | undefined,
+): Effect.Effect<CodeHostShape, ConfigError> =>
+  context.connect?.(repo) ??
+  Effect.fail(new ConfigError({ message: "This command needs a GitHub connection." }));
 
 type Run = Effect.Effect<Report, UsageError | ConfigError, FileSystem.FileSystem>;
 
@@ -56,7 +70,7 @@ const help = (commands: ReadonlyArray<Command>): string =>
   [
     "Usage: trellis <command> [--json] [flags]",
     "",
-    ...commands.map((c) => `  ${c.name.padEnd(10)}${c.summary}`),
+    ...commands.map((c) => `  ${c.name.padEnd(14)}${c.summary}`),
   ].join("\n");
 
 const render = (report: Report, json: boolean): Output => ({
@@ -71,20 +85,44 @@ const failed = (error: UsageError | ConfigError, json: boolean): Output => ({
   stderr: json ? "" : `${error.message}\n`,
 });
 
+/** Matches a command by its leading words, so `github sync` is one command named "github sync". */
+const findCommand = (
+  commands: ReadonlyArray<Command>,
+  words: ReadonlyArray<string>,
+): Command | undefined =>
+  commands.find((c) => {
+    const name = c.name.split(" ");
+    return name.every((w, i) => words[i] === w);
+  });
+
+/** The usage error for a command line no command matches; names what was typed and near misses. */
+const unknownMessage = (
+  commands: ReadonlyArray<Command>,
+  command: string | undefined,
+  positionals: ReadonlyArray<string>,
+): string => {
+  if (command === undefined) return help(commands);
+  const near = commands.filter((c) => c.name.split(" ")[0] === command && c.name.includes(" "));
+  if (near.length === 0) return `Unknown command "${command}".\n\n${help(commands)}`;
+  const typed = [command, ...positionals.slice(0, 1)].join(" ");
+  const kind = positionals.length === 0 ? "Incomplete" : "Unknown";
+  return `${kind} command "${typed}". Did you mean:\n${near.map((c) => `  trellis ${c.name}`).join("\n")}\n\n${help(commands)}`;
+};
+
 /** Runs one command line. Exit codes: 0 ok, 1 a check failed, 2 usage or config error. */
 export const runCli = (
   commands: ReadonlyArray<Command>,
   argv: ReadonlyArray<string>,
   context: Context,
 ): Effect.Effect<Output, never, FileSystem.FileSystem> => {
-  const { command, flags } = parseArgv(argv);
+  const { command, positionals, flags } = parseArgv(argv);
   const { json = false, ...rest } = flags;
   const asJson = json === true;
-  const found = commands.find((c) => c.name === command);
+  const found = findCommand(commands, [command ?? "", ...positionals]);
   if (found === undefined) {
-    const message =
-      command === undefined ? help(commands) : `Unknown command "${command}".\n\n${help(commands)}`;
-    return Effect.succeed(failed(new UsageError({ message }), asJson));
+    return Effect.succeed(
+      failed(new UsageError({ message: unknownMessage(commands, command, positionals) }), asJson),
+    );
   }
   return found.run(rest, context).pipe(
     Effect.map((report) => render(report, asJson)),
