@@ -20,10 +20,8 @@ export type { OxlintPlugin } from "../engines/oxlint-config.js";
 
 const ID = "oxlint";
 
-/** The files this engine lints. Others are skipped, like the other adapters. */
 const SUPPORTED = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 
-/** Files per oxlint process, to stay below command-line length limits. */
 const CHUNK = 400;
 
 export interface OxlintOptions {
@@ -45,7 +43,6 @@ interface Configured {
   readonly rules: OxlintRules;
 }
 
-/** Rules whose ids do not overlap can share one oxlint run; the rest get a run each. */
 const batches = (
   configured: ReadonlyArray<Configured>,
 ): ReadonlyArray<ReadonlyArray<Configured>> => {
@@ -60,10 +57,6 @@ const batches = (
   return out;
 };
 
-/**
- * The generated config: default categories off (only the configured rules run), the plugins the
- * batch uses, and the rules. Nothing is discovered from the project.
- */
 const configText = (batch: ReadonlyArray<Configured>, options: OxlintOptions): string => {
   const rules = batch.reduce<Record<string, ReadonlyArray<unknown>>>(
     (all, c) => ({ ...all, ...c.rules }),
@@ -82,7 +75,6 @@ const configText = (batch: ReadonlyArray<Configured>, options: OxlintOptions): s
 
 const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/;
 
-/** oxlint counts columns in UTF-8 bytes; ESLint (and editors) count UTF-16 units. */
 const utf16Col = (text: string, line: number, byteCol: number): number => {
   const lineText = text.split(LINE_BREAK)[line - 1] ?? "";
   return (
@@ -92,12 +84,16 @@ const utf16Col = (text: string, line: number, byteCol: number): number => {
   );
 };
 
+interface Sources {
+  readonly inputs: ReadonlyMap<string, string>;
+  readonly texts: ReadonlyMap<string, string>;
+  readonly root: string;
+}
+
 const toViolations = (
   findings: ReadonlyArray<Finding>,
   owner: ReadonlyMap<string, string>,
-  inputs: ReadonlyMap<string, string>,
-  texts: ReadonlyMap<string, string>,
-  root: string,
+  { inputs, texts, root }: Sources,
 ): ReadonlyArray<Violation> =>
   findings.flatMap((f) => {
     const rule = owner.get(f.ruleKey);
@@ -124,11 +120,14 @@ interface Expect {
 const runChunk = (
   options: OxlintOptions,
   config: string,
-  files: ReadonlyArray<string>,
-  expected: Expect,
-  root: string,
+  chunk: {
+    readonly files: ReadonlyArray<string>;
+    readonly expected: Expect;
+    readonly root: string;
+  },
 ): Effect.Effect<ReadonlyArray<Finding>, EngineError> =>
   Effect.gen(function* () {
+    const { files, expected, root } = chunk;
     const { stdout, stderr } = yield* exec(
       options.binary ?? defaultBinary(),
       [
@@ -153,7 +152,6 @@ const runChunk = (
     return yield* checkCounts(parsed, expected, stderr, root);
   });
 
-/** oxlint must have linted every file and enabled every configured rule, or a rule ran silently off. */
 const checkCounts = (
   parsed: Parsed,
   expected: Expect,
@@ -183,9 +181,7 @@ const checkCounts = (
 const runBatch = (
   options: OxlintOptions,
   batch: ReadonlyArray<Configured>,
-  inputs: ReadonlyMap<string, string>,
-  texts: ReadonlyMap<string, string>,
-  root: string,
+  sources: Sources,
 ): Effect.Effect<ReadonlyArray<Violation>, EngineError> =>
   Effect.acquireUseRelease(
     Effect.tryPromise({
@@ -202,14 +198,18 @@ const runBatch = (
         const owner = new Map(
           batch.flatMap((c) => Object.keys(c.rules).map((k) => [k, c.id] as const)),
         );
-        const abs = [...inputs.keys()];
-        const found: Finding[] = [];
-        for (let i = 0; i < abs.length; i += CHUNK) {
-          const chunk = abs.slice(i, i + CHUNK);
-          const expected = { files: chunk.length, rules: owner.size };
-          found.push(...(yield* runChunk(options, path, chunk, expected, root)));
-        }
-        return toViolations(found, owner, inputs, texts, root);
+        const abs = [...sources.inputs.keys()];
+        const chunks = Array.from({ length: Math.ceil(abs.length / CHUNK) }, (_, i) =>
+          abs.slice(i * CHUNK, (i + 1) * CHUNK),
+        );
+        const found = yield* Effect.forEach(chunks, (files) =>
+          runChunk(options, path, {
+            files,
+            expected: { files: files.length, rules: owner.size },
+            root: sources.root,
+          }),
+        );
+        return toViolations(found.flat(), owner, sources);
       }),
     ({ dir }) => Effect.promise(() => rm(dir, { recursive: true, force: true })),
   );
@@ -271,7 +271,7 @@ export const oxlintEngine = (
           }
           const configured = yield* Effect.forEach(rules, (r) => configure(r, options));
           const found = yield* Effect.forEach(batches(configured), (b) =>
-            runBatch(options, b, inputs, texts, root),
+            runBatch(options, b, { inputs, texts, root }),
           );
           return found.flat().sort(byPosition);
         }),
