@@ -139,12 +139,14 @@ export const applySettings = (
 ): Effect.Effect<ReadonlyArray<Applied>, CodeHostError> =>
   Effect.gen(function* () {
     const results: Array<readonly [string, "created" | "updated" | "unchanged"]> = [];
-    results.push([`ruleset ${want.ruleset.name}`, yield* host.upsertRuleset(want.ruleset)]);
+    // CODEOWNERS goes first: once the ruleset requires pull requests on the default branch, a
+    // direct commit to it is rejected.
+    const message = "Update CODEOWNERS from .trellis/constitution.yaml (trellis github sync)";
+    results.push(["CODEOWNERS", yield* host.writeFile("CODEOWNERS", want.codeowners, message)]);
     for (const label of want.labels) {
       results.push([`label ${label.name}`, yield* host.upsertLabel(label)]);
     }
-    const message = "Update CODEOWNERS from .trellis/constitution.yaml (trellis github sync)";
-    results.push(["CODEOWNERS", yield* host.writeFile("CODEOWNERS", want.codeowners, message)]);
+    results.push([`ruleset ${want.ruleset.name}`, yield* host.upsertRuleset(want.ruleset)]);
     return results.flatMap(([subject, change]) =>
       change === "unchanged" ? [] : [{ subject, change }],
     );

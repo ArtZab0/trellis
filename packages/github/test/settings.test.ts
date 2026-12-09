@@ -114,4 +114,11 @@ describe("CLI-03 applySettings", () => {
     expect(f.calls.length).toBe(callsAfterFirst);
     expect(await kinds(f)).toEqual([]);
   });
+
+  it("commits CODEOWNERS before the ruleset, which would reject a direct push to the default branch", async () => {
+    const f = fake();
+    await run(applySettings(f.host, want));
+    const ops = f.calls.map((c) => c.op);
+    expect(ops.indexOf("writeFile")).toBeLessThan(ops.indexOf("upsertRuleset"));
+  });
 });
