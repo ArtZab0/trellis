@@ -2,7 +2,15 @@
 
 exports[`stack-ts rule packages > RULES-06 renders the violation message for no-any 1`] = `"Do not use \`any\`. (Unexpected any. Specify a different type.) Fix: use a precise type, or \`unknown\` plus an Effect Schema decode."`;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation message for no-default-export 1`] = `"Do not use a default export. (default export is banned) Fix: use a named export, e.g. \`export const x = ...\` instead of \`export default x\`."`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation message for no-enum 1`] = `"Do not declare an \`enum\`. (enum is banned) Fix: replace \`enum E { A, B }\` with \`type E = "A" | "B"\`."`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation message for no-inheritance 1`] = `"Do not use class inheritance. (class inheritance is banned) Fix: compose instead of \`extends Base\`; for errors and tags extend a factory call such as \`Data.TaggedError("X")<{...}>\`."`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation message for no-non-null-assertion 1`] = `"Do not use the non-null assertion \`!\` or definite assignment \`x!: T\`. (Forbidden non-null assertion.) Fix: model absence with \`Option\` and handle both cases, or narrow with a check; initialise fields in the constructor."`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation message for no-null 1`] = `"Do not use \`null\`. (null is banned) Fix: use \`Option.none()\` / \`Option.some(x)\`, or \`undefined\` for an optional field."`;
 
 exports[`stack-ts rule packages > RULES-06 renders the violation message for no-throw 1`] = `"Do not \`throw\`. (throw is banned) Fix: return a typed error with \`Effect.fail(new XError(...))\`, where XError extends \`Data.TaggedError\`."`;
 
