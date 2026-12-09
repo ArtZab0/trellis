@@ -33,7 +33,6 @@ export {
 export { eslintEngine } from "./engines/eslint.js";
 export { trellisEngine } from "./engines/trellis.js";
 export { engines } from "./engines.js";
-export { dependencyCruiserEngine } from "./live/dependency-cruiser.js";
 export {
   applyBaselines,
   BaselineWouldGrow,

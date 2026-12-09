@@ -48,7 +48,6 @@ export const testRule = (
     const path = yield* Path.Path;
     const abs = (rel: string) => path.normalize(path.resolve(dir, rel));
     const inputs = new Set([...fixtures.bad, ...fixtures.good].map(abs));
-    // Scope is deliberately not applied: fixtures live outside any project scope.
     const seen =
       engine.fixtureRoot === "fixtures"
         ? [

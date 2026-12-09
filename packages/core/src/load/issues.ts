@@ -20,14 +20,7 @@ export const problems = (
       return issue.issues.flatMap((child) => problems(child, path));
     case "Encoding":
       return problems(issue.issue, path);
-    case "Filter":
-    case "MissingKey":
-    case "UnexpectedKey":
-    case "InvalidType":
-    case "InvalidValue":
-    case "Forbidden":
-    case "AnyOf":
-    case "OneOf":
+    default:
       return [{ path, issue }];
   }
 };
@@ -53,15 +46,7 @@ export const fixOf = (problem: Problem, contract: string): string => {
       return `Add the required key "${key}" ${where}.`;
     case "UnexpectedKey":
       return `Remove "${key}" ${where}, or fix its spelling; it is not part of the ${contract} format.`;
-    case "Pointer":
-    case "Composite":
-    case "Encoding":
-    case "Filter":
-    case "InvalidType":
-    case "InvalidValue":
-    case "Forbidden":
-    case "AnyOf":
-    case "OneOf":
+    default:
       return `Change ${renderPath(problem.path) || "the file"} so it matches: ${messageOf(problem)}. See docs/CONTRACTS.md (${contract}).`;
   }
 };

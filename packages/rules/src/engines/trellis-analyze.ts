@@ -48,7 +48,6 @@ const bit = (b: boolean): number => (b ? 1 : 0);
 const isAssign = (n: ts.Node): n is ts.BinaryExpression =>
   ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken;
 
-/** Is this array/object literal the target of a destructuring assignment (ESTree: a pattern)? */
 const isPattern = (n: ts.Node): boolean => {
   const p = n.parent;
   if (isAssign(p) && p.left === n) return true;
@@ -58,31 +57,33 @@ const isPattern = (n: ts.Node): boolean => {
   return false;
 };
 
-/** `[a[0] = 1] = xs` and `({ k: a.b = 1 } = o)`: ESLint sees an AssignmentPattern, TS a `=`. */
 const isPatternDefault = (n: ts.BinaryExpression): boolean => {
   const p = n.parent;
   if (ts.isArrayLiteralExpression(p)) return isPattern(p);
   return ts.isPropertyAssignment(p) && p.initializer === n && isPattern(p.parent);
 };
 
-/** How many decision points `node` itself adds (not its children). */
-const increment = (node: ts.Node): number => {
-  if (BRANCHING.has(node.kind)) return 1;
-  if (ts.isBinaryExpression(node)) {
-    return bit(LOGICAL.has(node.operatorToken.kind) || (isAssign(node) && isPatternDefault(node)));
-  }
+const binaryIncrement = (node: ts.BinaryExpression): number =>
+  bit(LOGICAL.has(node.operatorToken.kind) || (isAssign(node) && isPatternDefault(node)));
+
+const isOptionalChainable = (
+  node: ts.Node,
+): node is ts.PropertyAccessExpression | ts.ElementAccessExpression | ts.CallExpression =>
+  ts.isPropertyAccessExpression(node) ||
+  ts.isElementAccessExpression(node) ||
+  ts.isCallExpression(node);
+
+const defaultIncrement = (node: ts.Node): number => {
   if (ts.isParameter(node) || ts.isBindingElement(node)) return bit(node.initializer !== undefined);
   if (ts.isShorthandPropertyAssignment(node)) {
     return bit(node.objectAssignmentInitializer !== undefined);
   }
-  if (
-    ts.isPropertyAccessExpression(node) ||
-    ts.isElementAccessExpression(node) ||
-    ts.isCallExpression(node)
-  ) {
-    return bit(node.questionDotToken !== undefined);
-  }
-  return 0;
+  return isOptionalChainable(node) ? bit(node.questionDotToken !== undefined) : 0;
+};
+
+const increment = (node: ts.Node): number => {
+  if (BRANCHING.has(node.kind)) return 1;
+  return ts.isBinaryExpression(node) ? binaryIncrement(node) : defaultIncrement(node);
 };
 
 const isFunctionNode = (node: ts.Node): node is ts.FunctionLikeDeclaration =>
@@ -95,7 +96,6 @@ const isFunctionNode = (node: ts.Node): node is ts.FunctionLikeDeclaration =>
     ts.isConstructorDeclaration(node)) &&
   node.body !== undefined;
 
-/** A class field initializer or static block is its own complexity scope in ESLint. */
 const isInitializerScope = (node: ts.Node): boolean =>
   ts.isClassStaticBlockDeclaration(node) ||
   (ts.isPropertyDeclaration(node) && node.initializer !== undefined);
@@ -113,7 +113,6 @@ const EXPORT_MODIFIERS = new Set<ts.SyntaxKind>([
   ts.SyntaxKind.DeclareKeyword,
 ]);
 
-/** The start of a function declaration as ESTree has it: after `export`/`default`/`declare`. */
 const declarationStart = (sf: ts.SourceFile, node: ts.FunctionDeclaration): number => {
   const rest = (node.modifiers ?? []).filter((m) => !EXPORT_MODIFIERS.has(m.kind));
   const first = rest[0];
@@ -122,7 +121,6 @@ const declarationStart = (sf: ts.SourceFile, node: ts.FunctionDeclaration): numb
   return (keyword ?? node).getStart(sf);
 };
 
-/** Where a finding is reported, as ESLint does: the `=>` of an arrow, a field's initializer, else the node start. */
 const headStart = (sf: ts.SourceFile, node: ts.Node): number => {
   if (ts.isArrowFunction(node)) return node.equalsGreaterThanToken.getStart(sf);
   if (ts.isFunctionDeclaration(node)) return declarationStart(sf, node);
@@ -150,14 +148,11 @@ const measure = (
   };
 };
 
-/** Physical lines: newline characters, plus one for a last line without a trailing newline. */
 const countLines = (text: string): number => {
-  let n = 0;
-  for (const ch of text) if (ch === "\n") n += 1;
+  const n = text.split("\n").length - 1;
   return text.length > 0 && !text.endsWith("\n") ? n + 1 : n;
 };
 
-/** The first syntax error of a file, through the public transpile API; `undefined` if none. */
 const firstSyntaxError = (file: string, text: string): string | undefined => {
   const out = ts.transpileModule(text, {
     fileName: file,
@@ -185,7 +180,6 @@ export const analyze = (file: string, text: string): Result.Result<FileFacts, st
     const fn = isFunctionNode(node);
     if (fn || isInitializerScope(node)) {
       const inner: Scope = { complexity: 1 };
-      // Decorators and computed keys are evaluated outside the function, in the enclosing scope.
       ts.forEachChild(node, (c) => {
         visit(c, ts.isDecorator(c) || ts.isComputedPropertyName(c) ? scope : inner);
       });

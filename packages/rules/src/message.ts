@@ -3,9 +3,7 @@ import type { RuleMessage } from "./types.js";
 
 const oneLine = (text: string): string => text.trim().replace(/\s+/g, " ");
 
-/** `Fix:` at the start of a paragraph, optionally bold: `**Fix:**` or `**Fix**:`. */
 const FIX = /^(?:\*\*)?Fix(?::\*\*|\*\*:|:)/;
-/** Things that look like a Fix paragraph but do not parse as one: `- Fix:`, `> Fix:`, `Fix :`. */
 const NEAR_MISS = /^(?:[-*>]\s*)*(?:\*\*)?Fix\s*(?:\*\*)?\s*:/i;
 const HEADING = /^#{1,6}\s+/;
 

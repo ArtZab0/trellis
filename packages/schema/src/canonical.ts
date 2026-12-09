@@ -1,14 +1,17 @@
+import { Predicate, type Schema } from "effect";
 import { sha256 } from "./live/sha256.js";
 import type { Certificate, GateReport } from "./certificate.js";
 
 export { sha256 };
+
+type JsonNull = Exclude<Schema.Json, NonNullable<Schema.Json>>;
 
 /** JSON values as canonical JSON sees them. */
 export type Canonicalizable =
   | string
   | number
   | boolean
-  | null
+  | JsonNull
   | ReadonlyArray<Canonicalizable>
   | { readonly [key: string]: Canonicalizable | undefined };
 
@@ -21,7 +24,7 @@ const isList = (value: Canonicalizable): value is ReadonlyArray<Canonicalizable>
  */
 export const canonicalJson = (value: Canonicalizable): string => {
   if (typeof value === "number") return JSON.stringify(Object.is(value, -0) ? 0 : value);
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Predicate.isNull(value) || typeof value !== "object") return JSON.stringify(value);
   if (isList(value)) return `[${value.map(canonicalJson).join(",")}]`;
   const entries = Object.keys(value)
     .sort()
