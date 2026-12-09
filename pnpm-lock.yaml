@@ -106,7 +106,17 @@ importers:
 
   packages/orchestrator: {}
 
-  packages/rules: {}
+  packages/rules:
+    dependencies:
+      '@trellis/core':
+        specifier: workspace:*
+        version: link:../core
+      '@trellis/schema':
+        specifier: workspace:*
+        version: link:../schema
+      effect:
+        specifier: 4.1.4
+        version: 4.1.4
 
   packages/schema:
     dependencies:

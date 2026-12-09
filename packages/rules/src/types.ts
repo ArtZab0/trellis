@@ -1,0 +1,65 @@
+import type { RulePackage } from "@trellis/schema";
+import { Context, Data, type Effect } from "effect";
+import type { LoadError } from "@trellis/core";
+
+/** One place a rule fired. Lines and columns are 1-based. */
+export interface Violation {
+  readonly rule: string;
+  readonly file: string;
+  readonly line: number;
+  readonly col: number;
+  readonly message: string;
+  readonly fix?: string;
+}
+
+/** A rule package read from disk: its manifest and its fixture files. */
+export interface LoadedRule {
+  /** The rule's directory (`<root>/<id>`). */
+  readonly dir: string;
+  readonly pkg: RulePackage;
+  /** Fixture file paths relative to `dir`, sorted. */
+  readonly fixtures: {
+    readonly bad: ReadonlyArray<string>;
+    readonly good: ReadonlyArray<string>;
+  };
+}
+
+/** An engine failed to run (crashed, bad output, ...). */
+export class EngineError extends Data.TaggedError("EngineError")<{
+  readonly engine: string;
+  readonly message: string;
+}> {}
+
+/** Runs rules of one engine over files. `id` is the manifest's `engine` value. */
+export interface Engine {
+  readonly id: string;
+  readonly run: (
+    rules: ReadonlyArray<RulePackage>,
+    files: ReadonlyArray<string>,
+  ) => Effect.Effect<ReadonlyArray<Violation>, EngineError>;
+}
+
+/** The registered engines, keyed by engine id. */
+export class Engines extends Context.Service<Engines, ReadonlyMap<string, Engine>>()(
+  "trellis/Engines",
+) {}
+
+/** Why a rule package cannot be used. */
+export type RuleLoadReason =
+  | "missing-fixtures"
+  | "empty-fixtures"
+  | "unreadable-fixtures"
+  | "missing-message"
+  | "id-mismatch";
+
+/** A rule package is structurally wrong. Names the rule, the path and the fix. */
+export class RuleLoadError extends Data.TaggedError("RuleLoadError")<{
+  readonly reason: RuleLoadReason;
+  readonly rule: string;
+  readonly path: string;
+  readonly message: string;
+  readonly fix: string;
+}> {}
+
+/** Every way loading one rule package can fail. */
+export type RulePackageError = RuleLoadError | LoadError;
