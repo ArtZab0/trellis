@@ -1,6 +1,6 @@
 # ADR-0015: Vendor existing anti-slop rules; add an oxlint engine
 
-Status: Accepted (license check pending, see below)
+Status: Accepted (license check done 2026-12-09: docs/questions/M2-09.md; engine contract in ADR-0019)
 
 ## Decision
 - Add an `oxlint` engine adapter to `packages/rules` alongside ESLint.
