@@ -83,8 +83,8 @@ describe("stack-ts rule packages", () => {
       // The bad fixtures are copied under <root>/src so the rule's own scope applies, as in a project.
       const root = mkdtempSync(join(tmpdir(), "stack-ts-messages-"));
       const files = rule.fixtures.bad.map((f, i) => {
-        const dest = join("src", `f${i}`, basename(f));
-        mkdirSync(join(root, "src", `f${i}`), { recursive: true });
+        const dest = join("src", `f${String(i)}`, basename(f));
+        mkdirSync(join(root, "src", `f${String(i)}`), { recursive: true });
         copyFileSync(join(rule.dir, f), join(root, dest));
         return dest;
       });
