@@ -191,6 +191,18 @@ describe("loadRulePackage", () => {
     expect(e).toHaveProperty("fix");
   });
 
+  it("an empty scope.include is a schema error, so the rule can't silently never run", async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), "trellis-rules-")), "no-throw");
+    cpSync(join(fixtures, "valid/no-throw"), dir, { recursive: true });
+    const yaml = readFileSync(join(dir, "rule.yaml"), "utf8").replace(
+      'scope: { include: ["src/**/*.ts"] }',
+      "scope: { include: [] }",
+    );
+    writeFileSync(join(dir, "rule.yaml"), yaml);
+    const e = await failure(run(loadRulePackage(dir)));
+    expect(e).toMatchObject({ _tag: "InvalidContract" });
+  });
+
   it("a missing message file is a load error", async () => {
     const e = await failure(load("broken/no-message"));
     expect(e).toMatchObject({ reason: "missing-message", rule: "no-message" });
