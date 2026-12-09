@@ -1,5 +1,12 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for comment-policy 1`] = `
+[
+  "Comments are limited to \`WHY:\` notes that cite an ADR, JSDoc on exported API, license headers and triple-slash directives. (a "WHY:" comment must reference an ADR (ADR-NNNN or docs/adr/...); other allowed comments are public-API JSDoc, license headers and triple-slash directives) Fix: delete the comment, or rewrite it as a \`WHY:\` note that cites an ADR (\`// WHY: ... See ADR-0002.\`).",
+  "Comments are limited to \`WHY:\` notes that cite an ADR, JSDoc on exported API, license headers and triple-slash directives. Fix: delete the comment, or rewrite it as a \`WHY:\` note that cites an ADR (\`// WHY: ... See ADR-0002.\`).",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-any 1`] = `
 [
   "Do not use \`any\`. Fix: use a precise type, or \`unknown\` plus an Effect Schema decode.",
@@ -15,6 +22,12 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-enum 1`] = `
 [
   "Do not declare an \`enum\`. Fix: replace \`enum E { A, B }\` with \`type E = "A" | "B"\`.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-focused-tests 1`] = `
+[
+  "Do not focus or skip tests. Fix: remove \`.only\`/\`.skip\`/\`.todo\` and make the test pass, or delete the test.",
 ]
 `;
 
@@ -36,6 +49,12 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-suppressions 1`] = `
+[
+  "Do not silence the compiler, the linter or coverage. Fix: fix the code that triggers the diagnostic, or ask for a rule change.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-throw 1`] = `
 [
   "Do not \`throw\`. Fix: return a typed error with \`Effect.fail(new XError(...))\`, where XError extends \`Data.TaggedError\`.",
@@ -45,5 +64,29 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-type-assertion 1`] = `
 [
   "Do not use \`as T\` or \`<T>x\` type assertions (\`as const\` is allowed). Fix: parse the value with an Effect Schema, or narrow it with a type guard.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for size-limits-complexity 1`] = `
+[
+  "Functions are limited to a cyclomatic complexity of 10. Fix: split the function by branch, or replace the branching with a lookup table or a \`Match\` expression.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for size-limits-file 1`] = `
+[
+  "Files are limited to 300 lines. Fix: split the file into smaller modules, one concern each.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for size-limits-function 1`] = `
+[
+  "Functions are limited to 60 lines. Fix: extract helper functions from the long function.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for size-limits-params 1`] = `
+[
+  "Functions take at most 4 parameters. Fix: pass one options object instead of several positional parameters.",
 ]
 `;

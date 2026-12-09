@@ -1,0 +1,4 @@
+{
+  "check": "file-lines",
+  "max": 300
+}

@@ -1,0 +1,4 @@
+{
+  "check": "function-lines",
+  "max": 60
+}

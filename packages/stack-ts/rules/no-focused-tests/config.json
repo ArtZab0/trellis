@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "MemberExpression:matches([object.name=/^(describe|it|test|suite)$/], [object.object.name=/^(describe|it|test|suite)$/], [object.object.object.name=/^(describe|it|test|suite)$/], [object.callee.object.name=/^(describe|it|test|suite)$/], [object.callee.object.object.name=/^(describe|it|test|suite)$/], [object.callee.object.object.object.name=/^(describe|it|test|suite)$/], [object.tag.object.name=/^(describe|it|test|suite)$/], [object.tag.object.object.name=/^(describe|it|test|suite)$/])[computed=false][property.name=/^(only|skip|todo)$/]",
+        "message": "a test is focused, skipped or todo"
+      },
+      {
+        "selector": "MemberExpression:matches([object.name=/^(describe|it|test|suite)$/], [object.object.name=/^(describe|it|test|suite)$/], [object.object.object.name=/^(describe|it|test|suite)$/], [object.callee.object.name=/^(describe|it|test|suite)$/], [object.callee.object.object.name=/^(describe|it|test|suite)$/], [object.callee.object.object.object.name=/^(describe|it|test|suite)$/], [object.tag.object.name=/^(describe|it|test|suite)$/], [object.tag.object.object.name=/^(describe|it|test|suite)$/])[property.value=/^(only|skip|todo)$/]",
+        "message": "a test is focused, skipped or todo"
+      },
+      {
+        "selector": "CallExpression[callee.name=/^(xit|xdescribe|xtest|fit|fdescribe)$/]",
+        "message": "a test is focused or skipped"
+      }
+    ]
+  }
+}
