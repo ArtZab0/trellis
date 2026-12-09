@@ -25,3 +25,4 @@ export {
   serializeReport,
 } from "./run-rules.js";
 export { eslintEngine } from "./engines/eslint.js";
+export { trellisEngine } from "./engines/trellis.js";
