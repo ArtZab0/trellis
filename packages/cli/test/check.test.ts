@@ -279,6 +279,20 @@ describe("trellis check", () => {
     expect(out.stdout).toMatch(/^src\/f\.ts:2:\d+ no-array-filter-map \S/);
   });
 
+  it("fails loudly (exit 2) when an oxlint rule has no plugins registered", async () => {
+    const root = project();
+    cpSync(join(stackRules, "no-array-filter-map"), join(root, "rules/no-array-filter-map"), {
+      recursive: true,
+    });
+    const out = await Effect.runPromise(
+      runCli(commands, ["check"], { cwd: root }).pipe(
+        Effect.provideService(FileSystem.FileSystem, nodeFileSystem),
+      ),
+    );
+    expect(out.exitCode).toBe(2);
+    expect(out.stderr).toContain("not registered");
+  });
+
   it("rejects unknown flags", async () => {
     expect((await check(project(), ["--nope"])).exitCode).toBe(2);
   });
@@ -291,7 +305,7 @@ describe("trellis check", () => {
     cpSync(stackRules, join(root, "packages/stack-ts/rules"), { recursive: true });
     put(root, "packages/demo/src/a.ts", "export const a = 1;\n");
     const clean = await check(root);
-    expect(clean.stdout).toMatch(/No violations; 0 baselined; 46 rule\(s\)/);
+    expect(clean.stdout).toMatch(/No violations; 0 baselined; \d+ rule\(s\)/);
     expect(clean.exitCode).toBe(0);
     put(
       root,

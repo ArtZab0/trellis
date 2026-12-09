@@ -150,6 +150,16 @@ describe("ast-grep engine", () => {
     }
   });
 
+  it("reports non-JSON YAML values as a config-shape error, not a YAML error", async () => {
+    const text = "language: TypeScript\nrule: { pattern: foo }\nutils: .nan\n";
+    const result = await Effect.runPromise(astGrep.decodeConfig(text).pipe(Effect.result));
+    expect(result._tag).toBe("Failure");
+
+    if (result._tag !== "Failure") return;
+    expect(result.failure.message).toContain("rule.yaml is not plain JSON-compatible data");
+    expect(result.failure.message).not.toContain("not valid YAML");
+  });
+
   it("rejects unknown top-level keys", async () => {
     for (const key of ["fix: x", "transform: {}", "id: x", "severity: error"]) {
       const text = `language: TypeScript\nrule: { pattern: foo }\n${key}\n`;

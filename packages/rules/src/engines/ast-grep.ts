@@ -41,13 +41,22 @@ interface ReadConfig {
   readonly patterns: ReadonlyArray<string>;
 }
 
-const decodeJson = Schema.decodeUnknownSync(Schema.Json);
+const decodeJson = Schema.decodeUnknownResult(Schema.Json);
 
-const readConfig = (text: string): Result.Result<ReadConfig, EngineConfigError> =>
+const readJson = (text: string): Result.Result<Schema.Json, EngineConfigError> =>
   Result.try({
     try: () => decodeJson(parseYaml(text)),
     catch: (cause) => configError(`not valid YAML: ${describeCause(cause)}`),
   }).pipe(
+    Result.flatMap((decoded) =>
+      Result.mapError(decoded, (e) =>
+        configError(`rule.yaml is not plain JSON-compatible data: ${e.message}`),
+      ),
+    ),
+  );
+
+const readConfig = (text: string): Result.Result<ReadConfig, EngineConfigError> =>
+  readJson(text).pipe(
     Result.flatMap((raw) =>
       Result.mapError(
         Schema.decodeUnknownResult(AstGrepConfig)(raw, { onExcessProperty: "error" }),
