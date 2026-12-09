@@ -85,21 +85,31 @@ const rule = (baseline: Baseline): LoadedRule => {
   };
 };
 
-const locateRepo = (repo: Repo): ReadonlyArray<LocatedViolation> => {
+type Covered = ReadonlyArray<{ rule: string; files: ReadonlyArray<string> }>;
+
+/** Runs the rule over `cover` only: violations come from those files, which are the covered set. */
+const locateRepo = (
+  repo: Repo,
+  cover: ReadonlyArray<string> = FILES,
+): { located: ReadonlyArray<LocatedViolation>; covered: Covered } => {
   const report = {
     rules: [RULE],
-    violations: Object.entries(repo).flatMap(([f, lines]) =>
-      lines.flatMap((line, i) =>
-        line.includes("BAD") ? [{ rule: RULE, file: f, line: i + 1, col: 1, message: "m" }] : [],
+    covered: [{ rule: RULE, files: [...cover].sort() }],
+    violations: Object.entries(repo)
+      .filter(([f]) => cover.includes(f))
+      .flatMap(([f, lines]) =>
+        lines.flatMap((line, i) =>
+          line.includes("BAD") ? [{ rule: RULE, file: f, line: i + 1, col: 1, message: "m" }] : [],
+        ),
       ),
-    ),
   };
   const files = new Map(
     Object.entries(repo).map(([f, lines]) => [`${ROOT}/${f}`, lines.join("\n")]),
   );
-  return Effect.runSync(
+  const located = Effect.runSync(
     locate(report, ROOT).pipe(Effect.provideService(FileSystem.FileSystem, memFs(files))),
   );
+  return { located, covered: report.covered };
 };
 
 const toBaseline = (located: ReadonlyArray<LocatedViolation>): Baseline => ({
@@ -109,45 +119,63 @@ const toBaseline = (located: ReadonlyArray<LocatedViolation>): Baseline => ({
   locations: located.map((l) => ({ file: l.violation.file, hash: l.hash })),
 });
 
-const initial = fc
-  .array(fc.nat({ max: POOL.length - 1 }), { maxLength: 8 })
-  .map((ids): Repo => ({ "a.ts": ids.map((i) => POOL[i] ?? "ok"), "b.ts": [] }));
+const lines = fc.array(fc.nat({ max: POOL.length - 1 }), { maxLength: 8 });
+const initial = fc.tuple(lines, lines).map(
+  ([a, b]): Repo => ({
+    "a.ts": a.map((i) => POOL[i] ?? "ok"),
+    "b.ts": b.map((i) => POOL[i] ?? "ok"),
+  }),
+);
+
+/** One step: a commit, and the non-empty subset of files the run covers. */
+const step = fc.record({ commit, cover: fc.subarray([...FILES], { minLength: 1 }) });
 
 /**
- * RULES-04. Replays a commit sequence against a baseline. A commit that adds a violation fails
- * and is dropped (it would not merge); a passing commit never raises the count above the
- * baseline's, and a rebaseline (taken or not) never grows it.
+ * RULES-04. Replays a commit sequence against a baseline, each run covering a random subset of
+ * files. A commit that adds a violation in a covered file fails and is dropped (it would not
+ * merge); a passing run never counts above the baseline's count, and a rebaseline (taken or not)
+ * never grows it, never adds a hash and never touches entries in uncovered files.
  */
-const replay = (start: Repo, commits: ReadonlyArray<Commit>, rebase: ReadonlyArray<boolean>) => {
+const replay = (
+  start: Repo,
+  steps: ReadonlyArray<{ commit: Commit; cover: ReadonlyArray<string> }>,
+  rebase: ReadonlyArray<boolean>,
+) => {
   let repo = start;
-  let baseline = toBaseline(locateRepo(repo));
-  commits.forEach((c, step) => {
+  let baseline = toBaseline(locateRepo(repo).located);
+  steps.forEach(({ commit: c, cover }, n) => {
+    const state = `step ${String(n)} ${JSON.stringify(c)} cover=${cover.join(",")}\nrepo=${JSON.stringify(repo)}\nbaseline=${JSON.stringify(baseline)}`;
     const candidate = apply(repo, c);
-    const located = locateRepo(candidate);
-    const [result] = applyBaselines(located, [rule(baseline)]);
-    const shrunk = Effect.runSync(Effect.result(rebaseline(located, [rule(baseline)])));
+    const { located, covered } = locateRepo(candidate, cover);
+    const [result] = applyBaselines(located, [rule(baseline)], covered);
+    const shrunk = Effect.runSync(Effect.result(rebaseline(located, [rule(baseline)], covered)));
     if (result?.verdict !== "pass") {
-      if (shrunk._tag !== "Failure") throw new Error("rebaseline must refuse to grow");
+      if (shrunk._tag !== "Failure") throw new Error(`rebaseline must refuse to grow\n${state}`);
       return;
     }
-    if (result.count > baseline.count) throw new Error("passing run exceeds the baseline");
-    if (shrunk._tag !== "Success") throw new Error("rebaseline must succeed on a passing run");
+    if (result.count > baseline.count) throw new Error(`passing run exceeds baseline\n${state}`);
+    if (shrunk._tag !== "Success") throw new Error(`rebaseline must succeed on pass\n${state}`);
     const [next] = shrunk.success;
-    if (next === undefined || next.count > baseline.count) throw new Error("baseline grew");
+    if (next === undefined || next.count > baseline.count) throw new Error(`grew\n${state}`);
     const known = new Set(baseline.locations.map((l) => l.hash));
-    if (!next.locations.every((l) => known.has(l.hash))) throw new Error("hash was added");
-    if (next.count !== next.locations.length) throw new Error("count out of step");
+    if (!next.locations.every((l) => known.has(l.hash))) throw new Error(`hash added\n${state}`);
+    if (next.count !== next.locations.length) throw new Error(`count out of step\n${state}`);
+    const untouched = (l: { file: string }) => !cover.includes(l.file);
+    const before = JSON.stringify(baseline.locations.filter(untouched));
+    if (before !== JSON.stringify(next.locations.filter(untouched))) {
+      throw new Error(`uncovered entries changed\n${state}`);
+    }
     repo = candidate;
-    if (rebase[step % Math.max(rebase.length, 1)] === true) baseline = next;
+    if (rebase[n % Math.max(rebase.length, 1)] === true) baseline = next;
   });
 };
 
 describe("RULES-04: a passing run never exceeds the baseline, rebaseline never grows it", () => {
-  it("holds over generated commit sequences", () => {
+  it("holds over generated commit sequences with partial coverage", () => {
     fc.assert(
       fc.property(
         initial,
-        fc.array(commit, { maxLength: 25 }),
+        fc.array(step, { maxLength: 25 }),
         fc.array(fc.boolean(), { minLength: 1, maxLength: 25 }),
         replay,
       ),

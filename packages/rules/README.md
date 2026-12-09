@@ -51,15 +51,19 @@ A rule can name a `baseline.json` (CONTRACTS section 5) that lists its existing 
 must have `rule` equal to the id, `count` equal to the number of locations and unique hashes,
 or the rule fails with `invalid-baseline`. It is exposed as `LoadedRule.baseline`.
 
+- `runRules` returns a `RuleReport` with `covered`: per rule (sorted), the root-relative files the
+  run passed to the rule's engine that are in the rule's scope. It is part of `serializeReport`.
 - `locate(report, root)` reads each violating file once through `FileSystem` and hashes every
   violation: `hashLocation` is `sha256:<hex>` over the rule id, the root-relative file, the
   violating line (whitespace runs collapsed, ends trimmed) and the occurrence index of that line
   among identical violating lines of the rule in the file. Moving lines or editing other lines
-  keeps hashes; changing the violating line changes its hash.
-- `applyBaselines(located, rules)` gives one `RatchetResult` per rule: `baselineCount`, `count`,
-  `newViolations`, `fixed` (baseline hashes no longer present) and `verdict`. A rule fails if any
-  hash is not in its baseline; a rule without a baseline has an empty one.
-- `rebaseline(located, rules)` returns the shrunk baselines (fixed hashes removed, `count`
-  lowered). It never adds a hash: new violations fail with `BaselineWouldGrow`. Raising a count
-  is a hand edit of `baseline.json` (tier 3). `located` must cover every file the baseline
-  names, or those locations count as fixed.
+  keeps hashes; changing the violating line changes its hash. CRLF, LF and CR files hash alike.
+  A violation past the end of its file is `LineOutOfRange`; an unreadable file is `SourceUnreadable`.
+- `applyBaselines(located, rules, covered)` gives one `RatchetResult` per rule: `baselineCount`,
+  `count`, `newViolations`, `fixed` and `verdict`. A rule fails if any hash is not in its baseline;
+  a rule without a baseline has an empty one. An entry is `fixed` only if its file is in the rule's
+  `covered` files (`report.covered`). Entries in uncovered files, and baselines of rules that did
+  not run, are kept and still count, so a pass means `count <= baselineCount`.
+- `rebaseline(located, rules, covered)` returns the shrunk baselines: fixed locations removed,
+  `count` lowered, uncovered entries unchanged. It never adds a hash: new violations fail with
+  `BaselineWouldGrow`. Raising a count is a hand edit of `baseline.json` (tier 3).

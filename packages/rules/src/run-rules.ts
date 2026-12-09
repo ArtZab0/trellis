@@ -3,10 +3,21 @@ import { minimatch } from "minimatch";
 import { EngineNotRegistered } from "./test-rule.js";
 import { EngineError, Engines, type LoadedRule, type Violation } from "./types.js";
 
-/** The result of running rules over files: sorted violations and the sorted ids that ran. */
+/** The files a run covered for one rule: root-relative posix paths, sorted. */
+export interface RuleCoverage {
+  readonly rule: string;
+  readonly files: ReadonlyArray<string>;
+}
+
+/**
+ * The result of running rules over files: sorted violations, the sorted ids that ran and, per
+ * rule, the files the run passed to its engine that are in the rule's scope (sorted by rule, then
+ * file). A baseline entry can only be called fixed if its file is covered.
+ */
 export interface RuleReport {
   readonly violations: ReadonlyArray<Violation>;
   readonly rules: ReadonlyArray<string>;
+  readonly covered: ReadonlyArray<RuleCoverage>;
 }
 
 const cmp = (a: string | number, b: string | number): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -34,6 +45,9 @@ export const serializeReport = (report: RuleReport): string =>
   `${JSON.stringify(
     {
       rules: [...report.rules].sort(cmp),
+      covered: [...report.covered]
+        .sort((a, b) => cmp(a.rule, b.rule))
+        .map((c) => ({ rule: c.rule, files: [...c.files].sort(cmp) })),
       violations: [...report.violations].sort(compareViolations).map(canonicalViolation),
     },
     null,
@@ -71,7 +85,7 @@ const unknownRule = (engine: string, v: Violation) =>
  * Groups `rules` by engine and calls each registered engine once. An engine gets only the
  * files (absolute, sorted, de-duplicated) that match some rule it runs; a violation is kept only
  * if its file is in scope for its own rule (`scope.include` and not `scope.exclude`, minimatch
- * against the posix path relative to `options.root`). Report paths are relative to the root.
+ * against the posix path relative to `options.root`). Report paths are relative to the root; `covered` lists, per rule, the in-scope files it ran over.
  * A violation of a rule outside the engine's group is an `EngineError`; an input file outside
  * the root is `FileOutsideRoot`, raised before any engine runs.
  */
@@ -108,6 +122,7 @@ export const runRules = (
       groups.set(rule.pkg.engine, [...(groups.get(rule.pkg.engine) ?? []), rule]);
     }
     const found: Violation[] = [];
+    const covered: RuleCoverage[] = [];
     for (const id of [...groups.keys()].sort(cmp)) {
       const group = groups.get(id) ?? [];
       const engine = engines.get(id);
@@ -121,6 +136,10 @@ export const runRules = (
         });
       }
       const inScope = sortedFiles.filter((f) => group.some((r) => matches(r, rel(f))));
+      for (const r of group) {
+        const files = inScope.map(rel).filter((f) => matches(r, f));
+        covered.push({ rule: r.pkg.id, files: [...new Set(files)].sort(cmp) });
+      }
       if (inScope.length === 0) continue;
       const seen = yield* engine.run(group, inScope, { root: options.root });
       for (const v of seen) {
@@ -131,6 +150,7 @@ export const runRules = (
     }
     return {
       violations: found.sort(compareViolations),
+      covered: covered.sort((a, b) => cmp(a.rule, b.rule)),
       rules: [...new Set(rules.map((r) => r.pkg.id))].sort(cmp),
     };
   });

@@ -12,6 +12,15 @@ const invalid = (id: string, path: string, problem: string, fix: string) =>
     message: `rule ${id}: baseline ${path} ${problem}`,
   });
 
+const firstDuplicate = (hashes: ReadonlyArray<string>): string | undefined => {
+  const seen = new Set<string>();
+  for (const h of hashes) {
+    if (seen.has(h)) return h;
+    seen.add(h);
+  }
+  return undefined;
+};
+
 /** The first structural problem of a decoded baseline, if any: what is wrong and how to fix it. */
 const problem = (id: string, baseline: Baseline): Option.Option<readonly [string, string]> => {
   if (baseline.rule !== id) {
@@ -26,8 +35,7 @@ const problem = (id: string, baseline: Baseline): Option.Option<readonly [string
       "Make count equal the number of locations (rebaseline can only lower it).",
     ]);
   }
-  const hashes = baseline.locations.map((l) => l.hash);
-  const dup = hashes.find((h, i) => hashes.indexOf(h) !== i);
+  const dup = firstDuplicate(baseline.locations.map((l) => l.hash));
   if (dup !== undefined) {
     return Option.some([
       `lists the hash ${dup} more than once`,

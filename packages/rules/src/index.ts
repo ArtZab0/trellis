@@ -20,6 +20,7 @@ export {
 export { astGrepEngine } from "./engines/ast-grep.js";
 export {
   FileOutsideRoot,
+  type RuleCoverage,
   type RuleReport,
   type RunOptions,
   runRules,
@@ -33,6 +34,7 @@ export {
   applyBaselines,
   BaselineWouldGrow,
   hashLocation,
+  LineOutOfRange,
   type LocatedViolation,
   locate,
   type RatchetResult,

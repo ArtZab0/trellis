@@ -28,6 +28,15 @@ export class SourceUnreadable extends Data.TaggedError("SourceUnreadable")<{
   readonly fix: string;
 }> {}
 
+/** A violation points at a line the file does not have, so its text cannot be hashed. */
+export class LineOutOfRange extends Data.TaggedError("LineOutOfRange")<{
+  readonly file: string;
+  readonly line: number;
+  readonly lines: number;
+  readonly message: string;
+  readonly fix: string;
+}> {}
+
 /** A rebaseline would add violations to a baseline, which only a human may do. */
 export class BaselineWouldGrow extends Data.TaggedError("BaselineWouldGrow")<{
   readonly violations: ReadonlyArray<Violation>;
@@ -79,13 +88,18 @@ const readLines = (
 /**
  * Hashes every violation of `report`. Each file is read once (under `root`); the occurrence index
  * counts, per rule and file, the earlier violations (in line, column order) whose normalized line
- * is the same. A line number past the end of the file hashes as the empty line.
- * The result is sorted by file, line, column and rule.
+ * is the same. Lines end with `\n`, `\r\n` or `\r`, so CRLF and LF files hash alike. A line
+ * number past the end of the file is `LineOutOfRange`. The result is sorted by file, line, column
+ * and rule.
  */
 export const locate = (
   report: RuleReport,
   root: string,
-): Effect.Effect<ReadonlyArray<LocatedViolation>, SourceUnreadable, FileSystem.FileSystem> =>
+): Effect.Effect<
+  ReadonlyArray<LocatedViolation>,
+  SourceUnreadable | LineOutOfRange,
+  FileSystem.FileSystem
+> =>
   Effect.gen(function* () {
     const sorted = [...report.violations].sort(compareViolations);
     const files = [...new Set(sorted.map((v) => v.file))];
@@ -94,85 +108,108 @@ export const locate = (
     );
     const lines = new Map(entries);
     const seen = new Map<string, number>();
-    return sorted.map((violation) => {
-      const lineText = normalizeLine(lines.get(violation.file)?.[violation.line - 1] ?? "");
+    const located: LocatedViolation[] = [];
+    for (const violation of sorted) {
+      const all = lines.get(violation.file) ?? [];
+      const raw = all[violation.line - 1];
+      if (raw === undefined) {
+        return yield* new LineOutOfRange({
+          file: violation.file,
+          line: violation.line,
+          lines: all.length,
+          message: `${violation.file}:${String(violation.line)} is past the end of the file (${String(all.length)} lines), so rule ${violation.rule} cannot be hashed there`,
+          fix: "Run the rules on the current file contents (the report is stale or the file changed).",
+        });
+      }
+      const lineText = normalizeLine(raw);
       const key = JSON.stringify([violation.rule, violation.file, lineText]);
       const occurrence = seen.get(key) ?? 0;
       seen.set(key, occurrence + 1);
       const { rule, file } = violation;
-      return { violation, hash: hashLocation({ rule, file, lineText, occurrence }) };
-    });
+      located.push({ violation, hash: hashLocation({ rule, file, lineText, occurrence }) });
+    }
+    return located;
   });
 
-const baselineOf = (rule: LoadedRule): Option.Option<Baseline> => rule.baseline;
+type Covered = RuleReport["covered"];
 
 const sortedRules = (rules: ReadonlyArray<LoadedRule>): ReadonlyArray<LoadedRule> =>
   [...rules].sort((a, b) => cmp(a.pkg.id, b.pkg.id));
 
-const baselineHashes = (rule: LoadedRule): ReadonlySet<string> =>
-  new Set(
-    Option.match(baselineOf(rule), {
-      onNone: () => [],
-      onSome: (b) => b.locations.map((l) => l.hash),
-    }),
-  );
+const entriesOf = (rule: LoadedRule): ReadonlyArray<{ file: string; hash: string }> =>
+  Option.match(rule.baseline, { onNone: () => [], onSome: (b) => b.locations });
+
+/** The files the run covered for `rule`; empty when the rule did not run. */
+const coveredFiles = (covered: Covered, rule: string): ReadonlySet<string> =>
+  new Set(covered.filter((c) => c.rule === rule).flatMap((c) => c.files));
 
 /**
  * Compares located violations with each rule's baseline (a rule without one has an empty
  * baseline). A violation whose hash is not in the baseline is new; the rule fails if any is.
- * Results are sorted by rule id.
+ * A baseline entry is `fixed` only if its file is in the rule's `covered` files (`report.covered`);
+ * entries in uncovered files, and baselines of rules absent from `covered`, are kept, and still
+ * count. So a pass means `count <= baselineCount`. Results are sorted by rule id.
  */
 export const applyBaselines = (
   located: ReadonlyArray<LocatedViolation>,
   rules: ReadonlyArray<LoadedRule>,
+  covered: Covered,
 ): ReadonlyArray<RatchetResult> =>
   sortedRules(rules).map((rule) => {
-    const known = baselineHashes(rule);
+    const entries = entriesOf(rule);
+    const known = new Set(entries.map((e) => e.hash));
+    const files = coveredFiles(covered, rule.pkg.id);
     const mine = located.filter((l) => l.violation.rule === rule.pkg.id);
     const present = new Set(mine.map((l) => l.hash));
+    const kept = entries.filter((e) => !files.has(e.file));
     const newViolations = mine.filter((l) => !known.has(l.hash)).map((l) => l.violation);
     return {
       rule: rule.pkg.id,
-      baselineCount: known.size,
-      count: mine.length,
+      baselineCount: entries.length,
+      count: kept.length + mine.length,
       newViolations,
-      fixed: [...known].filter((h) => !present.has(h)).sort(cmp),
+      fixed: entries
+        .filter((e) => files.has(e.file) && !present.has(e.hash))
+        .map((e) => e.hash)
+        .sort(cmp),
       verdict: newViolations.length === 0 ? "pass" : "fail",
     };
   });
 
+const wouldGrow = (grown: ReadonlyArray<Violation>) => {
+  const names = grown
+    .map((v) => `${v.file}:${String(v.line)}:${String(v.col)} (${v.rule})`)
+    .join(", ");
+  return new BaselineWouldGrow({
+    violations: grown,
+    message: `rebaseline would add ${String(grown.length)} violation(s) to a baseline: ${names}`,
+    fix: "Fix the new violations. Growing a baseline means editing baseline.json by hand (tier 3).",
+  });
+};
+
 /**
- * The shrunk baseline of every rule that has one: fixed hashes removed, order kept, `count`
- * lowered to match. Never adds a hash: if any rule has a new violation the result is
- * `BaselineWouldGrow` naming them. Callers write only baselines that differ from the loaded ones.
+ * The shrunk baseline of every rule that has one: fixed locations (covered file, hash gone)
+ * removed, order kept, `count` lowered to match. Entries in uncovered files and baselines of rules
+ * that did not run are returned unchanged. Never adds a hash: if any rule has a new violation the
+ * result is `BaselineWouldGrow` naming them. Callers write only baselines that differ from the
+ * loaded ones.
  */
 export const rebaseline = (
   located: ReadonlyArray<LocatedViolation>,
   rules: ReadonlyArray<LoadedRule>,
+  covered: Covered,
 ): Effect.Effect<ReadonlyArray<Baseline>, BaselineWouldGrow> => {
-  const grown = applyBaselines(located, rules).flatMap((r) => r.newViolations);
-  if (grown.length > 0) {
-    const names = grown
-      .map((v) => `${v.file}:${String(v.line)}:${String(v.col)} (${v.rule})`)
-      .join(", ");
-    return Effect.fail(
-      new BaselineWouldGrow({
-        violations: grown,
-        message: `rebaseline would add ${String(grown.length)} violation(s) to a baseline: ${names}`,
-        fix: "Fix the new violations. Growing a baseline means editing baseline.json by hand (tier 3).",
-      }),
-    );
-  }
+  const grown = applyBaselines(located, rules, covered).flatMap((r) => r.newViolations);
+  if (grown.length > 0) return Effect.fail(wouldGrow(grown));
   const now = new Set(located.map((l) => l.hash));
   return Effect.succeed(
-    sortedRules(rules).flatMap((rule) =>
-      Option.match(baselineOf(rule), {
-        onNone: () => [],
-        onSome: (b) => {
-          const locations = b.locations.filter((l) => now.has(l.hash));
-          return [{ ...b, count: locations.length, locations }];
-        },
-      }),
-    ),
+    sortedRules(rules).flatMap((rule) => {
+      if (Option.isNone(rule.baseline)) return [];
+      const files = coveredFiles(covered, rule.pkg.id);
+      const locations = rule.baseline.value.locations.filter(
+        (l) => !files.has(l.file) || now.has(l.hash),
+      );
+      return [{ ...rule.baseline.value, count: locations.length, locations }];
+    }),
   );
 };

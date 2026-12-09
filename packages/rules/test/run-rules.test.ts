@@ -98,6 +98,19 @@ describe("runRules", () => {
     expect(new Set(outputs).size).toBe(1);
   });
 
+  it("covered lists, per rule sorted, the in-scope files the engine was given", async () => {
+    const rules = [
+      loaded("zeta", "eslint", { include: ["src/a.ts", "src/c.ts"] }),
+      loaded("alpha", "eslint", { include: ["**/*.ts"], exclude: ["src/b.ts"] }),
+    ];
+    const r = await run([fake("eslint")], rules, ["src/c.ts", "src/b.ts", "src/a.ts", "x.md"]);
+    if (r._tag !== "Success") throw new Error("expected success");
+    expect(r.success.covered).toEqual([
+      { rule: "alpha", files: ["src/a.ts", "src/c.ts"] },
+      { rule: "zeta", files: ["src/a.ts", "src/c.ts"] },
+    ]);
+  });
+
   it("sorts violations by file, line, col, rule, message and lists rule ids sorted", async () => {
     const r = await run([fake("eslint")], [loaded("zeta"), loaded("alpha")], ["b.ts", "a.ts"]);
     if (r._tag !== "Success") throw new Error("expected success");
@@ -134,10 +147,11 @@ describe("runRules", () => {
   it("serializes with a fixed key order, and omits a missing fix", () => {
     const text = serializeReport({
       rules: ["r"],
+      covered: [{ rule: "r", files: ["f"] }],
       violations: [{ message: "m", col: 1, line: 2, file: "f", rule: "r" }],
     });
     expect(text).toBe(
-      `{\n  "rules": [\n    "r"\n  ],\n  "violations": [\n    {\n      "rule": "r",\n      "file": "f",\n      "line": 2,\n      "col": 1,\n      "message": "m"\n    }\n  ]\n}\n`,
+      `{\n  "rules": [\n    "r"\n  ],\n  "covered": [\n    {\n      "rule": "r",\n      "files": [\n        "f"\n      ]\n    }\n  ],\n  "violations": [\n    {\n      "rule": "r",\n      "file": "f",\n      "line": 2,\n      "col": 1,\n      "message": "m"\n    }\n  ]\n}\n`,
     );
   });
 

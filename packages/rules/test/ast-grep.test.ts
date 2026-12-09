@@ -221,6 +221,10 @@ describe("ast-grep engine", () => {
     }
     expect(new Set(reports).size).toBe(1);
     expect(reports[0]).toContain('"file": "fixtures/bad/a.ts"');
-    expect(reports[0]).not.toContain("fixtures/good");
+    expect(reports[0]).toMatch(
+      /"violations": \[\s+\{\s+"rule": "[^"]+",\s+"file": "fixtures\/bad\/a\.ts"/,
+    );
+    expect(reports[0]).toContain('"covered"');
+    expect(reports[0]).toContain('"fixtures/good/a.ts"');
   });
 });
