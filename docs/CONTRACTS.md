@@ -36,6 +36,13 @@ type TrellisConfig = {
     allowlist: string                                    // path to reviewed difference allowlist (constitution-protected)
     minInputs: number                                    // inputs per gate run
   }>
+  rules?: {                                              // ADR-0018 M2-08; read by `trellis check`
+    dirs?: string[]                                      // non-empty; rule package dirs, relative to root, no ".." segment, must exist; default ["rules"]
+    exclude?: string[]                                   // non-empty; globs removed from every rule's run, locked rules included; tier 3.
+                                                         // Root-relative posix paths, minimatch with dot:true, no backslash. A bare dir
+                                                         // ("src/gen") matches only that path: use "src/gen/**". A leading "./" is stripped.
+                                                         // A pattern matching no file is a warning, not a failure.
+  }
   gate: {
     image: string                                        // container image pinned by digest: "ghcr.io/...@sha256:..."
     seeds: { properties: number[]; dst: number[]; mutation: number }

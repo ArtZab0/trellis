@@ -16,6 +16,18 @@ const Reference = Schema.Struct({
   minInputs: PositiveCount,
 });
 
+/** A project-wide exclude glob: non-empty, posix separators only (no backslash). */
+const ExcludeGlob = Schema.String.check(
+  Schema.isPattern(/^[^\\]+$/, { expected: "a non-empty glob without backslashes" }),
+);
+
+/** A directory relative to the project root: not absolute, no `..` segment. */
+const RootRelativeDir = Schema.String.check(
+  Schema.isPattern(/^(?![/\\]|[A-Za-z]:)(?!(?:.*[/\\])?\.\.(?:[/\\]|$)).+$/, {
+    expected: "a directory relative to the project root, without .. segments",
+  }),
+);
+
 /** `.trellis/trellis.yaml`: project config (CONTRACTS §1). */
 export const TrellisConfig = Schema.Struct({
   version: Schema.Literal(1),
@@ -42,6 +54,12 @@ export const TrellisConfig = Schema.Struct({
     Schema.withDecodingDefaultKey(Effect.succeed("maintenance")),
   ),
   references: Schema.optionalKey(Schema.Array(Reference)),
+  rules: Schema.optionalKey(
+    Schema.Struct({
+      dirs: Schema.optionalKey(Schema.Array(RootRelativeDir).check(Schema.isMinLength(1))),
+      exclude: Schema.optionalKey(Schema.Array(ExcludeGlob).check(Schema.isMinLength(1))),
+    }),
+  ),
   gate: Schema.Struct({
     image: PinnedImage,
     seeds: Schema.Struct({
