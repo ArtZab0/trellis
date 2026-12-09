@@ -122,7 +122,7 @@ export const runRules = (
       }
       const inScope = sortedFiles.filter((f) => group.some((r) => matches(r, rel(f))));
       if (inScope.length === 0) continue;
-      const seen = yield* engine.run(group, inScope);
+      const seen = yield* engine.run(group, inScope, { root: options.root });
       for (const v of seen) {
         const owner = group.find((r) => r.pkg.id === v.rule);
         if (owner === undefined) return yield* unknownRule(id, v);

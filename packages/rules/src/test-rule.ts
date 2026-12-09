@@ -48,7 +48,7 @@ export const testRule = (
     const abs = (rel: string) => path.normalize(path.resolve(dir, rel));
     const inputs = new Set([...fixtures.bad, ...fixtures.good].map(abs));
     // Scope is deliberately not applied: fixtures live outside any project scope.
-    const seen = yield* engine.run([loaded], [...inputs]);
+    const seen = yield* engine.run([loaded], [...inputs], { root: dir });
     const mine = seen.filter((v) => v.rule === pkg.id);
     for (const v of mine) {
       if (!inputs.has(path.normalize(path.resolve(v.file)))) {

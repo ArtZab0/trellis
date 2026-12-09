@@ -1,11 +1,11 @@
-import { isAbsolute, relative, resolve } from "node:path";
+import { relative, resolve } from "node:path";
 import {
   cruise,
   type IForbiddenRuleType,
   type ICruiseOptions,
   type ICruiseResult,
 } from "dependency-cruiser";
-import { Effect, Result, Schema } from "effect";
+import { Effect, FileSystem, Option, Result, Schema } from "effect";
 import {
   type Engine,
   EngineConfigError,
@@ -83,7 +83,7 @@ const baseOptions = (
 /** dependency-cruiser's own validation (schema, unsafe regexes) by cruising zero files. */
 const validateWithCruiser = (c: DepCruiseConfig): Effect.Effect<void, EngineConfigError> =>
   Effect.tryPromise({
-    try: () => cruise([], baseOptions(process.cwd(), [forbiddenRule("check", c)])),
+    try: () => cruise([], baseOptions("/", [forbiddenRule("check", c)])),
     catch: (cause) => configError(`dependency-cruiser rejects the rule: ${describeCause(cause)}`),
   }).pipe(Effect.asVoid);
 
@@ -100,36 +100,71 @@ const prepare = (rule: LoadedRule): Result.Result<IForbiddenRuleType, EngineErro
   );
 };
 
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+interface Position {
+  readonly line: number;
+  readonly col: number;
+}
+
 /**
- * Findings are per import, but dependency-cruiser exposes no line for an import, so every
- * violation is reported on the importing file at line 1, col 1. The target is in the message.
+ * Where an import of `specifier` sits in `text`: the 1-based line and column of the opening
+ * quote of the first string equal to `specifier` right after `from`, `import`, `import(`,
+ * `export ... from` or `require(`. dependency-cruiser exposes no position, so this is a text
+ * match (a comment that looks like an import can fool it). `none` when nothing matches.
+ */
+const findImport = (text: string, specifier: string): Option.Option<Position> => {
+  const pattern = new RegExp(
+    `(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)(["'\`])${escapeRegExp(specifier)}\\1`,
+  );
+  const match = pattern.exec(text);
+  if (match === null) return Option.none();
+  const quote = match.index + match[0].indexOf(match[1] ?? '"');
+  const before = text.slice(0, quote).split("\n");
+  return Option.some({ line: before.length, col: (before[before.length - 1] ?? "").length + 1 });
+};
+
+/**
+ * Findings are per import. Each is reported on the importing file at the position of the first
+ * import/export/require/dynamic import of the dependency's specifier (see `findImport`), and
+ * at line 1, col 1 when that cannot be found. The target is in the message.
  */
 const toViolations = (
   result: ICruiseResult,
   rules: ReadonlyMap<string, LoadedRule>,
   inputs: ReadonlyMap<string, string>,
+  texts: ReadonlyMap<string, string>,
   baseDir: string,
 ): ReadonlyArray<Violation> =>
   result.summary.violations.flatMap((v) => {
-    const file = inputs.get(resolve(baseDir, v.from));
+    const abs = resolve(baseDir, v.from);
+    const file = inputs.get(abs);
     const rule = rules.get(v.rule.name);
     if (file === undefined || rule === undefined || v.type !== "dependency") return [];
+    const at = Option.getOrElse(findImport(texts.get(abs) ?? "", v.unresolvedTo ?? v.to), () => ({
+      line: 1,
+      col: 1,
+    }));
     return [
       {
         rule: rule.pkg.id,
         file,
-        line: 1,
-        col: 1,
+        line: at.line,
+        col: at.col,
         // Placeholder until RULES-06 loads the message text.
         message: `see ${rule.pkg.message} of rule ${rule.pkg.id}: ${v.from} imports ${v.to}`,
       },
     ];
   });
 
-const byFileThenMessage = (a: Violation, b: Violation): number =>
-  a.file === b.file ? a.message.localeCompare(b.message) : a.file.localeCompare(b.file);
+const byPosition = (a: Violation, b: Violation): number =>
+  a.file.localeCompare(b.file) ||
+  a.line - b.line ||
+  a.col - b.col ||
+  a.message.localeCompare(b.message);
 
 const runCruise = (
+  fs: FileSystem.FileSystem,
   baseDir: string,
   rules: ReadonlyArray<LoadedRule>,
   files: ReadonlyArray<string>,
@@ -152,28 +187,36 @@ const runCruise = (
     });
     if (typeof output === "string") return yield* engineError("cruise returned text, not a result");
     const byId = new Map(rules.map((r) => [r.pkg.id, r] as const));
-    return [...toViolations(output, byId, inputs, baseDir)].sort(byFileThenMessage);
+    const importers = [...new Set(output.summary.violations.map((v) => resolve(baseDir, v.from)))];
+    const texts = new Map<string, string>();
+    for (const abs of importers) {
+      const text = yield* fs
+        .readFileString(abs)
+        .pipe(Effect.mapError((e) => engineError(`cannot read ${abs}: ${e.message}`)));
+      texts.set(abs, text);
+    }
+    return [...toViolations(output, byId, inputs, texts, baseDir)].sort(byPosition);
   });
 
 /**
- * dependency-cruiser engine rooted at `baseDir`. Paths that `from`/`to` regexes match are
- * relative to `baseDir`, posix style. Determinism: no `.dependency-cruiser.*` or tsconfig is
- * read (the API never loads config files; `tsConfig` is left unset, so path aliases do not
- * resolve), no cache is used, and the module graph is not followed past the input files.
+ * The dependency-cruiser engine. `ctx.root` is the baseDir: the paths that `from`/`to` regexes
+ * match are relative to it, posix style (so `^src/` means `<root>/src/`). Determinism: no
+ * `.dependency-cruiser.*` or tsconfig is read (the API never loads config files; `tsConfig` is
+ * left unset, so path aliases do not resolve), no cache is used, and the module graph is not
+ * followed past the input files. Importing files are read through the FileSystem service.
  */
-export const dependencyCruiserEngineAt = (baseDir: string): Engine => ({
-  id: "dependency-cruiser",
-  decodeConfig,
-  run: (rules, files) => {
-    const root = isAbsolute(baseDir) ? baseDir : resolve(baseDir);
-    const supported = files.filter((f) => SUPPORTED.test(f));
-    return rules.length === 0 || supported.length === 0
-      ? Effect.succeed([])
-      : runCruise(root, rules, supported);
-  },
-});
-
-/** The dependency-cruiser engine rooted at the process working directory. */
-export const dependencyCruiserEngine: Effect.Effect<Engine> = Effect.sync(() =>
-  dependencyCruiserEngineAt(process.cwd()),
-);
+export const dependencyCruiserEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> =
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const engine: Engine = {
+      id: "dependency-cruiser",
+      decodeConfig,
+      run: (rules, files, ctx) => {
+        const supported = files.filter((f) => SUPPORTED.test(f));
+        return rules.length === 0 || supported.length === 0
+          ? Effect.succeed([])
+          : runCruise(fs, resolve(ctx.root), rules, supported);
+      },
+    };
+    return engine;
+  });
