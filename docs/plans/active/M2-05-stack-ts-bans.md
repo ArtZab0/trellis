@@ -11,7 +11,7 @@
 
 ## Constraints
 - Prefer the eslint engine with built-in ESLint or typescript-eslint rules (ADR-0018). Use `no-restricted-syntax` selectors where no built-in fits. These rules need no type information, and the eslint engine has none.
-- Scope for every rule: `include: ["**/src/**/*.ts", "**/src/**/*.tsx"]`, with `exclude` adding `**/src/live/**` for the `null` rule.
+- Scope for every rule: `include: ["**/src/**/*.{ts,tsx,mts,cts}"]` and `exclude: ["**/*.{test,spec}.{ts,tsx,mts,cts}"]`. Co-located tests are advisory (ADR-0011) and aren't held to the bans. The `null` rule also excludes `**/src/live/**`. Implicit `any` is left to tsc `strict`.
 - AGENTS.md rules. Each `message.md` is short, says why (with an ADR-0002 link) and gives the fix, e.g. "return a typed error with `Effect.fail(new XError(...))`".
 - Out of scope: `let` outside stores and `live/` barrel re-exports (now in M2-06), enabling the rules on this repo (M2-08), and baselines (M2-04).
 
@@ -20,7 +20,7 @@
 |---|---|
 | `no-any` | `@typescript-eslint/no-explicit-any` |
 | `no-type-assertion` | `@typescript-eslint/consistent-type-assertions` `{ assertionStyle: "never" }`, after verifying it still allows `as const`. Otherwise use `no-restricted-syntax` on `TSAsExpression`/`TSTypeAssertion` excluding const. |
-| `no-non-null-assertion` | `@typescript-eslint/no-non-null-assertion` |
+| `no-non-null-assertion` | `@typescript-eslint/no-non-null-assertion` plus `no-restricted-syntax` on definite assignment (`VariableDeclarator[definite=true]`, `PropertyDefinition[definite=true]`) |
 | `no-throw` | `no-restricted-syntax` `ThrowStatement` |
 | `no-null` | `no-restricted-syntax` `TSNullKeyword`, `Literal[raw="null"]` |
 | `no-inheritance` | `no-restricted-syntax` `ClassDeclaration[superClass]:not([superClass.type="CallExpression"])` plus the same for `ClassExpression`, after checking how generic call superclasses (`Context.Tag("X")<A, B>()`) parse |
