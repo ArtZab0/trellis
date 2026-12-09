@@ -1,5 +1,5 @@
 import { TrellisCheckConfig } from "@trellis/schema";
-import { Effect, FileSystem, Schema } from "effect";
+import { Effect, FileSystem, Result, Schema } from "effect";
 import {
   type Engine,
   EngineConfigError,
@@ -106,10 +106,13 @@ const configure = (
  * The `trellis` engine (ADR-0018), size/complexity/params checks. Each file is read through the
  * FileSystem service and parsed once with the TypeScript compiler API, however many rules run.
  *
- * - `file-lines`: physical lines, counted as `wc -l` does (newline characters; a last line
- *   without a trailing newline is not counted). Reported at 1:1.
+ * - `file-lines`: physical lines (newline characters, plus one for a last line without a
+ *   trailing newline). Reported at 1:1.
  * - `function-lines`: first to last line of each function, method, accessor, constructor or
- *   arrow function that has a body, reported at its start.
+ *   arrow function that has a body. Only implementations are checked: bodyless overload
+ *   signatures and abstract methods are not. Every check reports a function where ESLint's
+ *   `complexity` does: the `=>` token of an arrow, else the start of the node.
+ * - A file with a syntax error is an EngineError naming the file and the first diagnostic.
  * - `complexity`: cyclomatic complexity as ESLint's classic `complexity` rule counts it.
  * - `params`: parameters per function-like node; a `this` parameter does not count.
  */
@@ -126,8 +129,13 @@ export const trellisEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> 
             files.filter((f) => SUPPORTED.test(f)),
             (file) =>
               fs.readFileString(file).pipe(
-                Effect.map((text) => ({ file, facts: analyze(file, text) })),
                 Effect.mapError((e) => failure(`cannot read ${file}: ${e.message}`)),
+                Effect.flatMap((text) =>
+                  Result.match(analyze(file, text), {
+                    onFailure: (m) => Effect.fail(failure(`syntax error in ${file}: ${m}`)),
+                    onSuccess: (facts) => Effect.succeed({ file, facts }),
+                  }),
+                ),
               ),
           );
           return configured.flatMap((r) =>
