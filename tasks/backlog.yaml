@@ -88,12 +88,12 @@ tasks:
     goal: Engine adapters eslint + trellis-native (size, complexity, comments, suppressions); RulePackage.config (ADR-0018) and runRules/RuleReport land first as their own PR
     accept: [RULES-02 for these engines; one sample rule per engine/check with fixtures]
     dependsOn: [M2-01]
-    status: todo
+    status: done
   - id: M2-03
     goal: Engine adapters ast-grep, dependency-cruiser (semgrep deferred to LATER-SEMGREP); starts after M2-02 task 1 is merged
     accept: [RULES-02 for these engines; one sample rule each with fixtures]
     dependsOn: [M2-01]
-    status: todo
+    status: done
   - id: M2-04
     goal: Ratchet/baseline manager with content-hashed locations + trellis rules rebaseline
     accept: [RULES-04]
@@ -105,7 +105,7 @@ tasks:
     dependsOn: [M2-02, M2-03]
     status: todo
   - id: M2-06
-    goal: stack-ts rules part 2 — no-ambient-io, no-suppressions, comment-policy, size-limits, schema-at-boundary (owns RULES-05, moved from M2-02)
+    goal: stack-ts rules part 2 — no-ambient-io, no-suppressions, comment-policy, size-limits, schema-at-boundary, no-let-outside-stores, no-live-barrel (owns RULES-05, moved from M2-02; the last two are ADR-0002 bans not covered by M2-05)
     accept: [RULES-01 for these rules]
     dependsOn: [M2-05]
     status: todo
@@ -117,7 +117,7 @@ tasks:
   - id: M2-08
     goal: trellis check CLI + enable stack rules on this repo, fix all violations, zero baselines
     accept: [RULES-07]
-    dependsOn: [M2-06, M2-07]
+    dependsOn: [M2-04, M2-06, M2-07]
     status: todo
   - id: M2-09
     goal: oxlint engine adapter + vendor anti-slop rules (pinned commit) wrapped as rule packages with fixtures; port TypeScript-applicable SlopCodeBench rules
