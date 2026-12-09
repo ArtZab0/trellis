@@ -1,0 +1,10 @@
+version: 1
+id: no-throw
+kind: api-ban
+engine: eslint
+scope:
+  include: ["**/src/**/*.ts", "**/src/**/*.tsx"]
+tier: 1
+message: message.md
+config: config.json
+fixtures: { bad: fixtures/bad, good: fixtures/good }

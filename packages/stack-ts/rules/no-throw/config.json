@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "ThrowStatement",
+        "message": "throw is banned"
+      }
+    ]
+  }
+}

@@ -147,7 +147,14 @@ importers:
 
   packages/spec: {}
 
-  packages/stack-ts: {}
+  packages/stack-ts:
+    dependencies:
+      '@trellis/rules':
+        specifier: workspace:*
+        version: link:../rules
+      effect:
+        specifier: 4.1.4
+        version: 4.1.4
 
   packs/spec-accounts-roles: {}
 
