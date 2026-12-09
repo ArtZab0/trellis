@@ -19,6 +19,12 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-empty-function 1`] = `
+[
+  "Do not leave a function body empty. Fix: implement the body. If doing nothing is intended, make that explicit (for example a named no-op that returns a value); only \`private\` and \`protected\` constructors may be empty.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-enum 1`] = `
 [
   "Do not declare an \`enum\`. Fix: replace \`enum E { A, B }\` with \`type E = "A" | "B"\`.",
@@ -43,6 +49,12 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-placeholder-body 1`] = `
+[
+  "Do not leave a placeholder body or a "not implemented" failure. Fix: implement the behaviour, or remove the function. Do not stub it with \`return;\`, \`return {} as T\` or \`Effect.fail("not implemented")\`.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-throw 1`] = `
 [
   "Do not \`throw\`. Fix: return a typed error with \`Effect.fail(new XError(...))\`, where XError extends \`Data.TaggedError\`.",
@@ -52,5 +64,12 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-type-assertion 1`] = `
 [
   "Do not use \`as T\` or \`<T>x\` type assertions (\`as const\` is allowed). Fix: parse the value with an Effect Schema, or narrow it with a type guard.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-unresolvable-import 1`] = `
+[
+  "Do not import a module that cannot be resolved. (src/f0/a.ts imports ./does-not-exist.js) Fix: import a module that exists (check the relative path and extension), or add the package to the owning package.json and install it.",
+  "Do not import a module that cannot be resolved. (src/f0/a.ts imports not-a-real-package-xyz) Fix: import a module that exists (check the relative path and extension), or add the package to the owning package.json and install it.",
 ]
 `;

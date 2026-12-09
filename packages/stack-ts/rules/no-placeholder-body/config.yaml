@@ -1,0 +1,60 @@
+rule:
+  any:
+    # A function, method or arrow whose body is exactly one placeholder return.
+    - all:
+        - kind: statement_block
+        - inside:
+            field: body
+            any:
+              - kind: function_declaration
+              - kind: function_expression
+              - kind: generator_function
+              - kind: generator_function_declaration
+              - kind: method_definition
+              - kind: arrow_function
+        - any:
+            - pattern: "{ return; }"
+            - pattern: "{ return undefined; }"
+            - pattern: "{ return {} as $T; }"
+            - pattern: "{ return [] as $T; }"
+            - pattern: "{ return null as $T; }"
+            - pattern: "{ return undefined as $T; }"
+            - pattern: "{ return {} as unknown as $T; }"
+            - pattern: "{ return [] as unknown as $T; }"
+            - pattern: "{ return null as unknown as $T; }"
+            - pattern: "{ return undefined as unknown as $T; }"
+    # A message that starts with "not implemented" (any case) or the upper-case marker TODO, used
+    # as the failure of Effect.fail, Effect.die, Effect.dieMessage or new Error. Anchoring at the
+    # start and keeping TODO case-sensitive leaves domain messages such as "Todo not found",
+    # "todolist" or "mastodon" clean.
+    - all:
+        - any:
+            - kind: string
+            - kind: template_string
+        - regex: "^.\\s*(TODO\\b|(?i:not implemented)\\b)"
+        - inside:
+            kind: arguments
+            stopBy: neighbor
+            inside:
+              kind: call_expression
+              stopBy: neighbor
+              has:
+                field: function
+                any:
+                  - pattern: Effect.fail
+                  - pattern: Effect.die
+                  - pattern: Effect.dieMessage
+    - all:
+        - any:
+            - kind: string
+            - kind: template_string
+        - regex: "^.\\s*(TODO\\b|(?i:not implemented)\\b)"
+        - inside:
+            kind: arguments
+            stopBy: neighbor
+            inside:
+              kind: new_expression
+              stopBy: neighbor
+              has:
+                field: constructor
+                pattern: Error
