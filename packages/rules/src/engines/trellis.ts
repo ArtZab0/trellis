@@ -1,5 +1,4 @@
-import { TrellisCheckConfig } from "@trellis/schema";
-import { Effect, FileSystem, Result, Schema } from "effect";
+import { Effect, FileSystem, Result } from "effect";
 import {
   type Engine,
   EngineConfigError,
@@ -8,54 +7,13 @@ import {
   type Violation,
 } from "../types.js";
 import { analyze, type FileFacts } from "./trellis-analyze.js";
+import { commentFindings } from "./trellis-comments.js";
+import { type Check, parseConfig } from "./trellis-config.js";
 
 const ID = "trellis";
 
 /** The files this engine measures; the same set as the other adapters. Others are skipped. */
 const SUPPORTED = /\.(?:ts|tsx|mts|cts)$/;
-
-type SizeCheck = "file-lines" | "function-lines" | "complexity" | "params";
-
-/** A validated rule config: one of the four measuring checks and its limit. */
-interface Check {
-  readonly check: SizeCheck;
-  readonly max: number;
-}
-
-const configError = (message: string) => new EngineConfigError({ message });
-
-const isSizeCheck = (c: TrellisCheckConfig["check"]): c is SizeCheck =>
-  c === "file-lines" || c === "function-lines" || c === "complexity" || c === "params";
-
-/**
- * `{ "check": "file-lines" | "function-lines" | "complexity" | "params", "max": <n> }`.
- * `max` is required and a finding is a measure strictly above it. `allow` is not used by
- * these checks and is rejected. `comments` and `suppressions` arrive in M2-02 task 4.
- */
-const parseConfig = (text: string): Effect.Effect<Check, EngineConfigError> =>
-  Effect.gen(function* () {
-    const json = yield* Effect.try({
-      try: (): unknown => JSON.parse(text),
-      catch: (e) => configError(`is not valid JSON: ${e instanceof Error ? e.message : "?"}`),
-    });
-    const decoded = Schema.decodeUnknownResult(TrellisCheckConfig, { onExcessProperty: "error" })(
-      json,
-    );
-    if (decoded._tag === "Failure") {
-      return yield* configError(
-        `must be { "check": ..., "max": <n> } with no other keys: ${String(decoded.failure)}`,
-      );
-    }
-    const { check, max, allow } = decoded.success;
-    if (!isSizeCheck(check)) {
-      return yield* configError(
-        `check "${check}" is not available yet; it comes with the comments and suppressions checks in M2-02 task 4`,
-      );
-    }
-    if (allow !== undefined) return yield* configError(`check "${check}" does not take "allow"`);
-    if (max === undefined) return yield* configError(`check "${check}" requires "max"`);
-    return { check, max };
-  });
 
 const decodeConfig = (text: string): Effect.Effect<void, EngineConfigError> =>
   parseConfig(text).pipe(Effect.asVoid);
@@ -77,6 +35,12 @@ const findings = (
   file: string,
   facts: FileFacts,
 ): ReadonlyArray<Violation> => {
+  if (c.check === "comments" || c.check === "suppressions") {
+    return commentFindings(facts.source, c).map((f) => ({
+      ...found(id, file, f.line, f.col),
+      message: `see message.md of rule ${id}${f.suffix}`,
+    }));
+  }
   if (c.check === "file-lines") {
     return facts.fileLines > c.max ? [found(id, file, 1, 1)] : [];
   }
@@ -113,6 +77,15 @@ const configure = (
  *   signatures and abstract methods are not. Every check reports a function where ESLint's
  *   `complexity` does: the `=>` token of an arrow, else the start of the node.
  * - A file with a syntax error is an EngineError naming the file and the first diagnostic.
+ * - `suppressions`: each comment holding `eslint-disable*`, `@ts-ignore`, `@ts-expect-error`,
+ *   `@ts-nocheck`, `biome-ignore`, `oxlint-disable` or `trellis-ignore` (not `eslint-enable`),
+ *   reported at the comment's start. `allow` lists marker names to exempt.
+ * - `comments`: every comment is a finding, at its start, except `WHY:` line or block
+ *   comments that cite an ADR (`ADR-NNNN` or `docs/adr/`), JSDoc attached to an exported
+ *   declaration, a member of an exported class/interface/enum/namespace, or a property of an
+ *   exported object type, license headers (before any code, with `SPDX-License-Identifier` or
+ *   `Copyright`), triple-slash directives, shebangs, comments with a suppression marker (the
+ *   `suppressions` check owns them) and comments starting with a prefix in `allow`.
  * - `complexity`: cyclomatic complexity as ESLint's classic `complexity` rule counts it.
  * - `params`: parameters per function-like node; a `this` parameter does not count.
  */

@@ -41,7 +41,14 @@ const ok = <A>(r: Outcome<A>): A => {
   return r.success;
 };
 
-const SAMPLES = ["max-file-lines", "max-function-lines", "max-complexity", "max-params"];
+const SAMPLES = [
+  "max-file-lines",
+  "max-function-lines",
+  "max-complexity",
+  "max-params",
+  "no-suppressions",
+  "restrict-comments",
+];
 
 const loadSample = async (id: string): Promise<LoadedRule> => {
   const r = await run(loadRulePackage(join(fixtures, "engines", id)));
@@ -217,12 +224,6 @@ describe("trellis engine decodeConfig", () => {
     ["no check", '{"max":2}'],
   ])("rejects %s", async (_n, text) => {
     expect((await decode(text))._tag).toBe("Failure");
-  });
-
-  it.each(["comments", "suppressions"])("rejects %s with a pointer to task 4", async (check) => {
-    const r = await decode(JSON.stringify({ check, max: 1 }));
-    if (r._tag !== "Failure") throw new Error("expected failure");
-    expect(r.failure.message).toContain("task 4");
   });
 
   it.each(["bad-trellis-no-max", "bad-trellis-comments-check"])(
