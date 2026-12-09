@@ -42,8 +42,11 @@ describe("GATE-02 nondeterminism fails a stage", () => {
     expect(report.results.dst.verdict).toBe("pass");
     expect(report.failures.map((failure) => failure.stage)).toEqual(["static", "unit"]);
 
-    for (const failure of report.failures)
-      expect(failure.findings[0]?.rule).toMatch(/^nondeterminism-(clock|network)$/);
+    const rules = Object.fromEntries(
+      report.failures.map((failure) => [failure.stage, failure.findings[0]?.rule]),
+    );
+
+    expect(rules).toEqual({ static: "nondeterminism-network", unit: "nondeterminism-clock" });
   });
 
   it("the SimClock and seeded Random stage passes with the same numbers every run", async () => {

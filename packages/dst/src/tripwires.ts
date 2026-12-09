@@ -18,12 +18,17 @@ export const clockTripwireLayer: Layer.Layer<never> = Layer.succeed(Clock.Clock,
   sleep: () => clockRead("sleep"),
 });
 
-/** An `HttpClient` whose every request dies with a network `NondeterminismDefect`. */
-export const httpTripwireLayer: Layer.Layer<HttpClient.HttpClient> = Layer.succeed(
-  HttpClient.HttpClient,
-  HttpClient.make((request) =>
-    Effect.die(
-      new NondeterminismDefect({ source: "network", detail: `${request.method} ${request.url}` }),
-    ),
+const networkTripwire = HttpClient.make((request) =>
+  Effect.die(
+    new NondeterminismDefect({ source: "network", detail: `${request.method} ${request.url}` }),
   ),
+);
+
+/**
+ * An `HttpClient` whose every request dies with a network `NondeterminismDefect`. Request tracing
+ * is switched off so the request path never reads the (tripwired) `Clock` before this fires.
+ */
+export const httpTripwireLayer: Layer.Layer<HttpClient.HttpClient> = Layer.merge(
+  Layer.succeed(HttpClient.HttpClient, networkTripwire),
+  Layer.succeed(HttpClient.TracerDisabledWhen, () => true),
 );
