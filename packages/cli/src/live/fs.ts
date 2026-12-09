@@ -1,5 +1,8 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { Effect, FileSystem, PlatformError } from "effect";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { Brand, Effect, FileSystem, Option, PlatformError } from "effect";
+
+/** Stamps a byte count with the `ByteSize` brand the FileSystem service uses for sizes. */
+const byteSize = Brand.nominal<FileSystem.File.Info["size"]>();
 
 const attempt = <A>(method: string, path: string, run: () => A) =>
   Effect.try({
@@ -25,6 +28,26 @@ export const nodeFileSystem = FileSystem.makeNoop({
   makeDirectory: (path, options) =>
     attempt("makeDirectory", path, () => {
       mkdirSync(path, { recursive: options?.recursive ?? false });
+    }),
+  stat: (path) =>
+    attempt("stat", path, () => {
+      const info = statSync(path, { bigint: true });
+      return {
+        type: info.isFile() ? "File" : info.isDirectory() ? "Directory" : "Unknown",
+        mtime: Option.some(info.mtime),
+        atime: Option.some(info.atime),
+        birthtime: Option.some(info.birthtime),
+        dev: info.dev,
+        ino: Option.some(info.ino),
+        mode: Number(info.mode),
+        nlink: Option.some(info.nlink),
+        uid: Option.some(Number(info.uid)),
+        gid: Option.some(Number(info.gid)),
+        rdev: Option.some(info.rdev),
+        size: byteSize(info.size),
+        blksize: Option.some(byteSize(info.blksize)),
+        blocks: Option.some(info.blocks),
+      };
     }),
   readDirectory: (path, options) =>
     attempt("readDirectory", path, () =>
