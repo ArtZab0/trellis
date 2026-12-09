@@ -5,6 +5,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./live/github": {
+      "types": "./dist/live/github.d.ts",
+      "default": "./dist/live/github.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"

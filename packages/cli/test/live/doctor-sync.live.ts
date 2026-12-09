@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type CodeHostShape, githubCodeHost } from "@trellis/github";
+import type { CodeHostShape } from "@trellis/github";
+import { githubCodeHost } from "@trellis/github/live/github";
 import { Effect, FileSystem } from "effect";
 import { afterAll, describe, expect, it } from "vitest";
 import { commands, type Output, runCli } from "../../src/index.js";

@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "gen": "node src/gen.ts",
+    "gen": "node src/live/main.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
     "test": "vitest run"

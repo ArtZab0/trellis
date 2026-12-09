@@ -10,7 +10,6 @@ import {
 } from "node:fs";
 import { Brand, Effect, FileSystem, Option, PlatformError } from "effect";
 
-/** Stamps a byte count with the `ByteSize` brand the FileSystem service uses for sizes. */
 const byteSize = Brand.nominal<FileSystem.File.Info["size"]>();
 
 const attempt = <A>(method: string, path: string, run: () => A) =>

@@ -1,7 +1,6 @@
 import { Effect, FileSystem } from "effect";
 import { ConfigError } from "./registry.js";
 
-/** Directories never listed, at any depth: dependencies, build output, tool state and coverage. */
 const skipped: ReadonlySet<string> = new Set([
   "node_modules",
   "dist",
@@ -19,7 +18,6 @@ const config = (message: string) => new ConfigError({ message });
 
 type Fs = FileSystem.FileSystem;
 
-/** The files under one directory entry: none for a symbolic link (never followed) or a special file. */
 const entryFiles = (
   root: string,
   entry: string,
