@@ -1,0 +1,9 @@
+version: 1
+id: bad-trellis-no-max
+kind: structure
+engine: trellis
+scope: { include: ["**/*.ts"] }
+tier: 1
+message: message.md
+config: config.json
+fixtures: { bad: fixtures/bad, good: fixtures/good }

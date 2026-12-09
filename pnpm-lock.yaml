@@ -126,6 +126,9 @@ importers:
       minimatch:
         specifier: 11.0.9
         version: 11.0.9
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
       typescript-eslint:
         specifier: 8.72.2
         version: 8.72.2(eslint@10.14.0)(typescript@6.0.3)
