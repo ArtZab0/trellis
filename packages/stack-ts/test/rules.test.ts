@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect, FileSystem, Layer, Path } from "effect";
-import { Engines, engines, loadRules, renderMessage, runRules, testRule } from "@trellis/rules";
+import { engines, loadRules, runRules, testRule } from "@trellis/rules";
 import { describe, expect, it } from "vitest";
 import { diskFs } from "./disk-fs.js";
 
@@ -75,23 +75,25 @@ describe("stack-ts rule packages", () => {
   });
 
   for (const id of ids) {
-    it(`RULES-06 renders the violation message for ${id}`, async () => {
+    it(`RULES-06 renders the violation messages for ${id}`, async () => {
       const loaded = await Effect.runPromise(loadAll);
       const rule = loaded.rules.find((r) => r.pkg.id === id);
       expect(rule).toBeDefined();
       if (rule === undefined) return;
-      const seen = await Effect.runPromise(
-        Effect.gen(function* () {
-          const engine = (yield* Engines).get(rule.pkg.engine);
-          if (engine === undefined) return [];
-          const bad = rule.fixtures.bad.map((f) => join(rule.dir, f));
-          return yield* engine.run([rule], bad, { root: rule.dir });
-        }).pipe(Effect.provide(layer)),
+      // The bad fixtures are copied under <root>/src so the rule's own scope applies, as in a project.
+      const root = mkdtempSync(join(tmpdir(), "stack-ts-messages-"));
+      const files = rule.fixtures.bad.map((f, i) => {
+        const dest = join("src", `f${i}`, basename(f));
+        mkdirSync(join(root, "src", `f${i}`), { recursive: true });
+        copyFileSync(join(rule.dir, f), join(root, dest));
+        return dest;
+      });
+      const report = await Effect.runPromise(
+        runRules([rule], files, { root }).pipe(Effect.provide(layer)),
       );
-      const first = seen.find((v) => v.rule === id);
-      expect(first).toBeDefined();
-      if (first === undefined) return;
-      expect(renderMessage(rule.message, first.message)).toMatchSnapshot();
+      const messages = [...new Set(report.violations.map((v) => v.message))].sort();
+      expect(messages.length).toBeGreaterThan(0);
+      expect(messages).toMatchSnapshot();
     });
   }
 

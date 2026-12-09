@@ -234,6 +234,33 @@ describe("loadRulePackage", () => {
     expect(e.fix).toContain("Fix:");
   });
 
+  it.each([
+    ["CRLF line endings", "Do not use\r\n`any`.\r\n\r\nFix: use `unknown`.\r\n"],
+    ["a bold Fix:", "# Do not use `any`.\n\n**Fix:** use `unknown`.\n"],
+    ["a bold Fix: with the colon outside", "## Do not use `any`.\n\n**Fix**: use `unknown`.\n"],
+  ])("RULES-06 parses %s", async (_name, text) => {
+    const r = await run(loadRulePackage(withMessage(text)));
+    if (r._tag !== "Success") throw new Error("expected a loaded rule");
+    expect(r.success.message.headline).toBe("Do not use `any`.");
+    expect(r.success.message.fix).toBe("use `unknown`.");
+  });
+
+  it.each([
+    [
+      "two Fix: paragraphs",
+      "Headline.\n\nFix: one.\n\nFix: two.\n",
+      "more than one Fix: paragraph",
+    ],
+    ["a Fix: first paragraph", "Fix: do this.\n\nMore.\n", "headline is missing"],
+    ["a list-item near miss", "Headline.\n\n- Fix: do this.\n", '"- Fix: do this."'],
+    ["a quote near miss", "Headline.\n\n> Fix: do this.\n", '"> Fix: do this."'],
+    ["a spaced near miss", "Headline.\n\nFix : do this.\n", '"Fix : do this."'],
+  ])("RULES-06 message.md with %s names the problem", async (_name, text, said) => {
+    const e = await failure(run(loadRulePackage(withMessage(text))));
+    expect(e).toMatchObject({ reason: "missing-fix" });
+    expect(e.message).toContain(said);
+  });
+
   it("a directory name different from the id is a load error", async () => {
     const e = await failure(load("broken/wrong-dir"));
     expect(e).toMatchObject({ reason: "id-mismatch", rule: "other-id" });

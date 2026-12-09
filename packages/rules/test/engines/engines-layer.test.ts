@@ -58,8 +58,8 @@ describe("engines layer", () => {
     );
     expect(report.violations.map((v) => `${v.rule}: ${v.message}`)).toMatchInlineSnapshot(`
       [
-        "no-explicit-any: Do not use \`any\`; use \`unknown\` and parse at the boundary. (Unexpected any. Specify a different type.) Fix: replace \`any\` with \`unknown\` and decode it with an Effect Schema.",
-        "no-explicit-any: Do not use \`any\`; use \`unknown\` and parse at the boundary. (Unexpected any. Specify a different type.) Fix: replace \`any\` with \`unknown\` and decode it with an Effect Schema.",
+        "no-explicit-any: Do not use \`any\`; use \`unknown\` and parse at the boundary. Fix: replace \`any\` with \`unknown\` and decode it with an Effect Schema.",
+        "no-explicit-any: Do not use \`any\`; use \`unknown\` and parse at the boundary. Fix: replace \`any\` with \`unknown\` and decode it with an Effect Schema.",
         "no-new-date: Do not call \`new Date()\`. Read time through the Clock service. Only \`live/\` code may use the real clock. Fix: inject the \`Clock\` service and read the time from it.",
         "no-new-date: Do not call \`new Date()\`. Read time through the Clock service. Only \`live/\` code may use the real clock. Fix: inject the \`Clock\` service and read the time from it.",
         "no-src-imports-test: Production code in src/ must not import from test/. Move shared code out of test/ into src/. (src/dep.ts imports test/helper.ts) Fix: move the shared code from \`test/\` into \`src/\` and import it from there.",

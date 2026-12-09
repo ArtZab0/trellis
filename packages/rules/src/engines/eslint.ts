@@ -128,7 +128,8 @@ const lintFile = (
                   file,
                   line: m.line,
                   col: m.column,
-                  message: m.message,
+                  // ESLint's text only repeats the rule's headline, so the detail is empty.
+                  message: "",
                 },
               ]);
         },

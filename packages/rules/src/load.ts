@@ -182,20 +182,20 @@ export const loadRulePackage = (
         ),
       );
     const parsed = parseMessage(text);
-    if (Option.isNone(parsed)) {
+    if (Result.isFailure(parsed)) {
       return yield* fail(
         "missing-fix",
         pkg.id,
         messagePath,
-        `Start ${messagePath} with a one-paragraph headline, then add a paragraph that starts with "Fix:" and gives the root-cause fix.`,
-        `rule ${pkg.id}: message file ${messagePath} needs a headline paragraph and a paragraph starting with "Fix:"`,
+        `Start ${messagePath} with a one-paragraph headline, then one paragraph that starts with "Fix:" and gives the root-cause fix.`,
+        `rule ${pkg.id}: message file ${messagePath} is unusable: ${parsed.failure.problem}`,
       );
     }
     const configText = yield* checkConfig(dir, pkg);
     const baseline = yield* checkBaseline(dir, pkg);
     const bad = yield* fixtureFiles(dir, pkg.id, "bad", pkg.fixtures.bad);
     const good = yield* fixtureFiles(dir, pkg.id, "good", pkg.fixtures.good);
-    return { dir, pkg, message: parsed.value, configText, baseline, fixtures: { bad, good } };
+    return { dir, pkg, message: parsed.success, configText, baseline, fixtures: { bad, good } };
   });
 
 /** Subdirectories of `root` that hold a `rule.yaml`, sorted. A missing `root` counts as empty. */
