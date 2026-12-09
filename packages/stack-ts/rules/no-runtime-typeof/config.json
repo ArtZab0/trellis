@@ -1,0 +1,10 @@
+{
+  "rules": {
+    "anti-slop/no-runtime-typeof": [
+      "error",
+      {
+        "allowInTypeGuards": true
+      }
+    ]
+  }
+}

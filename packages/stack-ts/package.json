@@ -17,6 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@oxlint/plugins": "1.78.0",
     "@trellis/rules": "workspace:*",
     "effect": "4.1.4"
   },

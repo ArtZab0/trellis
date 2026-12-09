@@ -1,4 +1,5 @@
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -9,11 +10,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { hashLocation } from "@trellis/rules";
 import { Effect, FileSystem } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { commands, type Output, runCli } from "../src/index.js";
 import { nodeFileSystem } from "../src/live/fs.js";
+
+const stackRules = join(dirname(fileURLToPath(import.meta.url)), "../../stack-ts/rules");
 
 const RULE = "no-new-date";
 const LINES = [
@@ -113,6 +117,29 @@ describe("trellis rules rebaseline", () => {
     expect(second.exitCode).toBe(0);
     expect(second.stdout).toBe("Nothing to rebaseline: 1 baseline(s) already match the code.\n");
     expect(readFileSync(baselinePath(root), "utf8")).toBe(baselineFor(LINES.slice(0, 2)));
+  });
+
+  it("rebaselines an oxlint stack rule through the vendored plugins", async () => {
+    const root = mkdtempSync(join(tmpdir(), "trellis-rebaseline-oxlint-"));
+    dirs.push(root);
+    const id = "no-array-filter-map";
+    cpSync(join(stackRules, id), join(root, "rules", id), { recursive: true });
+    const manifest = join(root, "rules", id, "rule.yaml");
+    writeFileSync(manifest, `${readFileSync(manifest, "utf8")}baseline: baseline.json\n`);
+    const lineText = "export const e = xs.filter((x) => x > 0).map((x) => x);";
+    put(root, "src/f.ts", `const xs = [1];\n${lineText}\n`);
+    const location = (file: string, text: string) => ({
+      file,
+      hash: hashLocation({ rule: id, file, lineText: text, occurrence: 0 }),
+    });
+    const locations = [location("src/f.ts", lineText), location("src/gone.ts", "gone")];
+    put(
+      root,
+      `rules/${id}/baseline.json`,
+      `${JSON.stringify({ version: 1, rule: id, count: 2, locations }, null, 2)}\n`,
+    );
+    const out = await rebaseline(root);
+    expect(out).toEqual({ exitCode: 0, stdout: `${id}: 2 → 1\n`, stderr: "" });
   });
 
   it("is a no-op when nothing was fixed", async () => {

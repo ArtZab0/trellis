@@ -1,0 +1,11 @@
+version: 1
+id: no-runtime-typeof
+kind: api-ban
+engine: oxlint
+scope:
+  include: ["**/src/**/*.{ts,tsx,mts,cts}"]
+  exclude: ["**/*.{test,spec}.{ts,tsx,mts,cts}"]
+tier: 1
+message: message.md
+config: config.json
+fixtures: { bad: fixtures/bad, good: fixtures/good }

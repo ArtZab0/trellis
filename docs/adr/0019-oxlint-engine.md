@@ -17,3 +17,7 @@ ADR-0015 accepted vendoring dmmulroy/anti-slop and adding an oxlint engine, but 
 - oxlint JS plugins are marked experimental upstream, so a minor oxlint upgrade can break them. The pin and the RULES-08 test catch this, and the upgrade is a deliberate PR.
 - One more native binary in the gate image.
 - Alternative considered: re-implementing the anti-slop rules as ast-grep or ESLint `no-restricted-syntax` rules. Many are purely syntactic, but that loses the upstream fixes and the autofix in `require-readable-spacing`, so it's kept as the fallback if the JS plugin API proves unstable.
+
+## Amendments
+
+- 2026-12-09 (M2-09): `@oxlint/plugins` 1.78.0 (exact) is also a runtime dependency of `@trellis/stack-ts`, because the vendored anti-slop plugins import it and Node resolves it from the vendor path. The stack pack (`@trellis/stack-ts`) exports the plugin list; the CLI builds engines with it.

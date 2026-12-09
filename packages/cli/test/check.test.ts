@@ -253,6 +253,21 @@ describe("trellis check", () => {
     expect(file.stderr).toContain('"src/a.ts"');
   });
 
+  it("runs an oxlint stack rule through the vendored plugins", async () => {
+    const root = project();
+    cpSync(join(stackRules, "no-array-filter-map"), join(root, "rules/no-array-filter-map"), {
+      recursive: true,
+    });
+    put(
+      root,
+      "src/f.ts",
+      "const xs = [1];\nexport const e = xs.filter((x) => x > 0).map((x) => x);\n",
+    );
+    const out = await check(root);
+    expect(out.exitCode).toBe(1);
+    expect(out.stdout).toMatch(/^src\/f\.ts:2:\d+ no-array-filter-map \S/);
+  });
+
   it("rejects unknown flags", async () => {
     expect((await check(project(), ["--nope"])).exitCode).toBe(2);
   });

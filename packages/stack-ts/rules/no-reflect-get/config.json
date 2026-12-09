@@ -1,0 +1,5 @@
+{
+  "rules": {
+    "anti-slop/no-reflect-get": ["error"]
+  }
+}
