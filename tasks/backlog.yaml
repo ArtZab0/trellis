@@ -129,12 +129,17 @@ tasks:
     accept: [RULES-09]
     dependsOn: [M2-02]
     status: todo
+  - id: M2-11
+    goal: Residue rules — flag leftover agent scaffolding (stub/placeholder returns, `TODO: implement`, skipped or `.only` tests, unused new exports); review aislop's rule list (license check first, as in M2-09) for further candidates such as hallucinated imports and hardcoded values
+    accept: [each residue rule has bad/good fixtures; candidates taken or rejected are listed with a reason in the rule package README]
+    dependsOn: [M2-02]
+    status: todo
 
   # ---------- M3 Gate, certificate, policy, GitHub App ----------
   - id: M3-01
     goal: Gate runner — stage model, GateServices (no network, simulated clock, seeded random), ordered merge, GateReport
     accept: [GATE-02, GATE-03]
-    dependsOn: [M2-08, M1-04]
+    dependsOn: [M2-08, M1-04, M3-13]
     status: todo
   - id: M3-02
     goal: Stages static, stack-rules, unit, build wired to existing tools
@@ -191,3 +196,25 @@ tasks:
     accept: [GATE-09]
     dependsOn: [M3-11, M3-03]
     status: todo
+  - id: M3-13
+    goal: Proposed ADR — agent-readable failure reports. Each failing GateReport stage carries what failed, a minimal repro (seed, inputs) and the exact local rerun command, so agents can fix their own PRs (idea from Antithesis's agent loop). GateReport is a contract, so a human must accept the ADR before M3-01 builds it
+    accept: [docs/adr/NNNN-agent-readable-failures.md proposed; human accepted or rejected; CONTRACTS.md updated only if accepted]
+    dependsOn: []
+    status: todo
+  - id: M3-14
+    goal: Claims-vs-diff in classify — compare what the PR description and linked task claim (fixes, adds tests, no behaviour change) with the diff; a mismatch raises the tier (idea from agent-pr-gate)
+    accept: [fixtures — "adds tests" with no test files, "no behaviour change" touching src logic, honest PR; deterministic, no LLM]
+    dependsOn: [M3-03]
+    status: todo
+
+  # ---------- Later candidates (the planner places these when it expands their milestone) ----------
+  - id: LATER-01
+    goal: Optional Antithesis gate stage after M5 — hand the DST workload to Antithesis for hypervisor-level determinism (native code, real OS scheduling) that Effect-level DST cannot reach; never required for certification
+    accept: [decided when M5 is expanded; vendor-neutral stage interface]
+    dependsOn: []
+    status: blocked
+  - id: LATER-02
+    goal: Single 0–100 area health score on the M7 trust dashboard, derived from existing CONTRACTS metrics (idea from aislop's score)
+    accept: [decided when M7 is expanded; score definition is a pure function of reported metrics]
+    dependsOn: []
+    status: blocked
