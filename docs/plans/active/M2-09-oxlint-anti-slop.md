@@ -1,7 +1,7 @@
 # M2-09: oxlint engine + vendored anti-slop rules
 
 ## Goal
-`@trellis/rules` gains an `oxlint` engine (ADR-0019). `packages/stack-ts` vendors anti-slop at `63dbb09`, unmodified, and wraps 20 of its rules as rule packages. RULES-08 holds.
+`@trellis/rules` gains an `oxlint` engine (ADR-0019). `packages/stack-ts` vendors anti-slop at `63dbb09`, unmodified, and wraps 19 of its rules as rule packages. RULES-08 holds.
 
 ## Decisions (human, 2026-12-09)
 - **ADR-0019 (accepted):**
@@ -11,7 +11,7 @@
   - adapter at `packages/rules/src/live/oxlint.ts`;
   - `oxlint` and `@oxlint/plugins` pinned at exactly `1.78.0` (ADR-0009 amendment).
 - **Enabled:**
-  - 15 generic rules: every rule in `src/rules` except `require-safety-comment-for-type-assertion`, `no-chained-type-assertions` and `no-shape-in-symbol-names`;
+  - 14 generic rules: every rule in `src/rules` except `require-safety-comment-for-type-assertion`, `no-chained-type-assertions`, `no-widen-then-assert` (all three redundant with `no-type-assertion`) and `no-shape-in-symbol-names`;
   - all 5 `anti-slop-effect` rules.
 - SlopCodeBench is dropped: it has no static rules (docs/questions/M2-09.md).
 
@@ -38,7 +38,7 @@
 - AGENTS.md rules apply to all our code.
 
 ## Acceptance criteria
-- **RULES-08** (determinism over 5 runs), plus `testRule` passing for all 20 packages, each with a message snapshot.
+- **RULES-08** (determinism over 5 runs), plus `testRule` passing for all 19 packages, each with a message snapshot.
 - **Engine tests:**
   - every decodeConfig rejection;
   - a syntax error in an input becomes an `EngineError`;
@@ -51,4 +51,4 @@
 ## Tasks
 1. The oxlint engine in `@trellis/rules`, the `"oxlint"` engine enum (schema, `pnpm gen`, CONTRACTS §5) and its tests. Use a tiny in-repo test plugin as the fixture, so this task doesn't depend on the vendored code.
 2. The vendored anti-slop tree, LICENSES.md, the hash manifest test and the tool exclusions.
-3. The 20 rule packages, their fixtures and snapshots, and the RULES-08 test.
+3. The 19 rule packages, their fixtures and snapshots, and the RULES-08 test.

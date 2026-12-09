@@ -116,11 +116,11 @@ tasks:
     status: todo
   - id: M2-08
     goal: trellis check CLI + enable stack rules on this repo, fix all violations, zero baselines
-    accept: [RULES-07, trellis check fails when a locked rule id (lockedSpecs) is absent from the loaded rules]
+    accept: [RULES-07, trellis check fails when a locked rule id (lockedSpecs) is absent from the loaded rules; this repo's .dependency-cruiser.cjs drops node-builtins-only-in-live and no-unresolvable (duplicated by stack-ts no-node-builtins / no-unresolvable-import); decide how locked rules treat packages/stack-ts/vendor/**]
     dependsOn: [M2-04, M2-06, M2-07]
     status: todo
   - id: M2-09
-    goal: oxlint engine adapter (ADR-0019) + vendor anti-slop (pinned 63dbb09) and wrap 20 of its rules as stack-ts rule packages with fixtures; SlopCodeBench dropped (no static rules; see docs/questions/M2-09.md)
+    goal: oxlint engine adapter (ADR-0019) + vendor anti-slop (pinned 63dbb09) and wrap 19 of its rules as stack-ts rule packages with fixtures; SlopCodeBench dropped (no static rules; see docs/questions/M2-09.md)
     accept: [RULES-08; packages/stack-ts/vendor/LICENSES.md filled from docs/questions/M2-09.md (licenses approved 2026-12-09)]
     dependsOn: [M2-02, M2-05]
     status: todo
