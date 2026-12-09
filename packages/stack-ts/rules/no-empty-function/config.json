@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "@typescript-eslint/no-empty-function": [
+      "error",
+      { "allow": ["private-constructors", "protected-constructors"] }
+    ]
+  }
+}

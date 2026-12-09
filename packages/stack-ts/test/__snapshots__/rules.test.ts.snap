@@ -7,6 +7,13 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for co
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for markdown-cap 1`] = `
+[
+  "Markdown is only allowed in approved places, and agent-written markdown has a size cap. (docs/plans/big.md is 12764 bytes, over the cap of 12000) Fix: move the file to \`docs/plans/\`, \`docs/questions/\` or a package README, or delete it; if it is over the cap, shorten it or split it.",
+  "Markdown is only allowed in approved places, and agent-written markdown has a size cap. (notes/stray.md is not in a path where markdown is allowed) Fix: move the file to \`docs/plans/\`, \`docs/questions/\` or a package README, or delete it; if it is over the cap, shorten it or split it.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-ambient-io 1`] = `
 [
   "Do not use ambient I/O outside \`src/live/\`: \`fetch\`, the \`process\` global (\`process.env\`, \`process.argv\`, ...), \`Date.now()\`, \`new Date()\` with no arguments and \`Math.random()\`. Aliases, destructuring and \`globalThis.\`/\`window.\`/\`self.\` forms count too. Fix: depend on the \`Clock\`, \`Random\`, \`Http\` or \`Process\` service (for example \`Clock.currentTimeMillis\`, \`Random.next\`), or move the call into \`src/live/\`. \`new Date(x)\` with an argument is fine.",
@@ -22,6 +29,12 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-default-export 1`] = `
 [
   "Do not use a default export. Fix: use a named export, e.g. \`export const x = ...\` instead of \`export default x\`.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-empty-function 1`] = `
+[
+  "Do not leave a function body empty. Fix: implement the body. If doing nothing is intended, make that explicit (for example a named no-op that returns a value); only \`private\` and \`protected\` constructors may be empty.",
 ]
 `;
 
@@ -77,6 +90,12 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-placeholder-body 1`] = `
+[
+  "Do not leave a placeholder body or a "not implemented" failure. Fix: implement the behaviour, or remove the function. Do not stub it with \`return;\`, \`return {} as T\` or \`Effect.fail("not implemented")\`.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-suppressions 1`] = `
 [
   "Do not silence the compiler, the linter or coverage. Fix: fix the code that triggers the diagnostic, or ask for a rule change.",
@@ -92,6 +111,13 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-type-assertion 1`] = `
 [
   "Do not use \`as T\` or \`<T>x\` type assertions (\`as const\` is allowed). Fix: parse the value with an Effect Schema, or narrow it with a type guard.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-unresolvable-import 1`] = `
+[
+  "Do not import a module that cannot be resolved. (src/f0/a.ts imports ./does-not-exist.js) Fix: import a module that exists (check the relative path and extension), or add the package to the owning package.json and install it.",
+  "Do not import a module that cannot be resolved. (src/f0/a.ts imports not-a-real-package-xyz) Fix: import a module that exists (check the relative path and extension), or add the package to the owning package.json and install it.",
 ]
 `;
 
