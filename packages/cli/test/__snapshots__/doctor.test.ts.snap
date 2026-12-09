@@ -1,0 +1,6 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CLI-02 trellis doctor > --json matches the snapshot 1`] = `
+"{"drift":[{"kind":"ruleset","subject":"trellis","detail":"missing","fixable":true},{"kind":"label","subject":"tier:0","detail":"missing","fixable":true},{"kind":"label","subject":"tier:1","detail":"missing","fixable":true},{"kind":"label","subject":"tier:2","detail":"missing","fixable":true},{"kind":"label","subject":"tier:3","detail":"missing","fixable":true},{"kind":"label","subject":"constitution","detail":"missing","fixable":true},{"kind":"label","subject":"needs-human","detail":"missing","fixable":true},{"kind":"codeowners","subject":"CODEOWNERS","detail":"missing","fixable":true},{"kind":"app-permissions","subject":"administration","detail":"needs write, has none","fixable":false},{"kind":"app-permissions","subject":"checks","detail":"needs write, has none","fixable":false},{"kind":"app-permissions","subject":"contents","detail":"needs write, has none","fixable":false},{"kind":"app-permissions","subject":"issues","detail":"needs write, has none","fixable":false},{"kind":"app-permissions","subject":"metadata","detail":"needs read, has none","fixable":false},{"kind":"app-permissions","subject":"pull_requests","detail":"needs write, has none","fixable":false}]}
+"
+`;

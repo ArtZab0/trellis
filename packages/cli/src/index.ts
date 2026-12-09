@@ -11,3 +11,11 @@ export {
   runCli,
   UsageError,
 } from "./registry.js";
+export {
+  HostLookup,
+  type HostLookupShape,
+  parseRemote,
+  type RepoRef,
+  resolveRepo,
+  resolveToken,
+} from "./github-access.js";

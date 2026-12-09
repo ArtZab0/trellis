@@ -1,0 +1,6 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CLI-03 trellis github sync > --json matches the snapshot 1`] = `
+"{"applied":[{"subject":"ruleset trellis","change":"created"},{"subject":"label tier:0","change":"created"},{"subject":"label tier:1","change":"created"},{"subject":"label tier:2","change":"created"},{"subject":"label tier:3","change":"created"},{"subject":"label constitution","change":"created"},{"subject":"label needs-human","change":"created"},{"subject":"CODEOWNERS","change":"created"}],"unfixable":[{"kind":"app-permissions","subject":"checks","detail":"needs write, has read"}]}
+"
+`;

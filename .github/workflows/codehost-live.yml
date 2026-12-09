@@ -1,6 +1,6 @@
 name: codehost-live
 
-# Manual only: runs the CodeHost contract suite against the live scratch repo (M1-08).
+# Manual only: runs the CodeHost contract suite and the CLI doctor/sync exit test against the live scratch repo (M1-08).
 on:
   workflow_dispatch:
 
@@ -29,3 +29,8 @@ jobs:
         env:
           TRELLIS_SCRATCH_REPO: ArtZab0/trellis-scratch
           TRELLIS_SCRATCH_TOKEN: ${{ secrets.TRELLIS_SCRATCH_TOKEN }}
+      - run: pnpm --filter @trellis/cli test:live
+        env:
+          TRELLIS_SCRATCH_REPO: ArtZab0/trellis-scratch
+          TRELLIS_SCRATCH_TOKEN: ${{ secrets.TRELLIS_SCRATCH_TOKEN }}
+          TRELLIS_APP_JWT: ${{ secrets.TRELLIS_APP_JWT }}
