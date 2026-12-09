@@ -5,7 +5,7 @@ Markdown files exist only where the constitution or human ownership allows. Agen
 
 ## Decisions (human, 2026-12-09)
 - **Allowlist:** a `.md` file may exist only in:
-  - `constitution.markdown.agentWritableGlobs` (today `docs/plans/**`, `docs/questions/**`, `packages/*/README.md`);
+  - `constitution.markdown.agentWritableGlobs` (today `docs/plans/**`, `docs/questions/**`, `{packages,apps,packs,tooling}/*/README.md`);
   - human-owned paths: root `*.md`, `docs/*.md`, `docs/adr/**`, `docs/components/**`, `.github/**`;
   - a rule package's `message.md` (`**/rules/*/message.md`).
 
@@ -15,7 +15,7 @@ Markdown files exist only where the constitution or human ownership allows. Agen
 
 ## Constraints
 - The rule reads the constitution's `markdown` block. The trellis engine gets a new check, `markdown`, so it can read non-TS files. ADR-0018's `TrellisCheckConfig` `check` list gains `"markdown"`, which is a contract change. The human-owned paths and the message.md pattern go in the rule's config (`allow` globs), not in code.
-- Reconcile `packages/cli/src/commands/templates.ts:57` with `.trellis/constitution.yaml:51`: both list `packages/*/README.md`.
+- Reconcile `packages/cli/src/commands/templates.ts:57` with `.trellis/constitution.yaml:51`: both list `{packages,apps,packs,tooling}/*/README.md`.
 - AGENTS.md rules. The rule lives in `packages/stack-ts/rules/markdown-cap/`, with the scope `**/*.md` minus `node_modules`, `dist` and fixtures.
 
 ## Acceptance criteria

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
   mkdirSync,
@@ -12,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
 import { engines, loadRules, runRules, testRule } from "@trellis/rules";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import { diskFs } from "./disk-fs.js";
 
 const rulesDir = fileURLToPath(new URL("../rules", import.meta.url));
@@ -94,22 +96,27 @@ describe("stack-ts rule packages", () => {
       return rule;
     };
 
-    const constitution = (): { globs: unknown; max: number } => {
-      const text = readFileSync(
-        fileURLToPath(new URL("../../../.trellis/constitution.yaml", import.meta.url)),
-        "utf8",
-      );
-      const globs = /^\s+agentWritableGlobs:\s*(\[.*\])\s*$/m.exec(text)?.[1];
-      const max = /^\s+maxBytesPerFile:\s*(\d+)\s*$/m.exec(text)?.[1];
-      if (globs === undefined || max === undefined) throw new Error("no markdown block");
-      return { globs: JSON.parse(globs), max: Number(max) };
-    };
+    const Constitution = Schema.Struct({
+      markdown: Schema.Struct({
+        agentWritableGlobs: Schema.Array(Schema.String),
+        maxBytesPerFile: Schema.Number,
+      }),
+    });
+    const constitution = () =>
+      Schema.decodeUnknownSync(Constitution)(
+        parse(
+          readFileSync(
+            fileURLToPath(new URL("../../../.trellis/constitution.yaml", import.meta.url)),
+            "utf8",
+          ),
+        ),
+      ).markdown;
 
     it("its config equals the constitution's markdown block", async () => {
       const rule = await load();
       const config = Schema.decodeUnknownSync(Limits)(configOf(rule.configText));
-      expect(config.max).toBe(constitution().max);
-      expect(config.capped).toEqual(constitution().globs);
+      expect(config.max).toBe(constitution().maxBytesPerFile);
+      expect(config.capped).toEqual(constitution().agentWritableGlobs);
     });
 
     const flagged = async (max: number, files: Record<string, string>) => {
@@ -126,6 +133,26 @@ describe("stack-ts rule packages", () => {
       );
       return report.violations.map((v) => v.file).sort();
     };
+
+    it("reports nothing on every tracked markdown file of this repo", async () => {
+      const repo = fileURLToPath(new URL("../../..", import.meta.url));
+      const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.md", "*.markdown"], {
+        cwd: repo,
+        encoding: "utf8",
+      })
+        .split("\0")
+        .filter((f) => f !== "");
+      expect(tracked.length).toBeGreaterThan(10);
+      const rule = await load();
+      const report = await Effect.runPromise(
+        runRules(
+          [rule],
+          tracked.map((f) => join(repo, f)),
+          { root: repo },
+        ).pipe(Effect.provide(layer)),
+      );
+      expect(report.violations).toEqual([]);
+    });
 
     it("changing the cap changes the result", async () => {
       const files = { "docs/plans/p.md": "x".repeat(5000) };
