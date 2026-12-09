@@ -18,6 +18,7 @@ const RuleMap = Schema.declare(
   (u: unknown): u is AstRules => isRecord(u) && Object.values(u).every(isRecord),
 );
 
+// WHY: the rule's inner shape is ast-grep's own language; only `language`, `rule`, `constraints` and `utils` are allowed (ADR-0018).
 const AstGrepConfig = Schema.Struct({
   language: Schema.optionalKey(Schema.Literals(["TypeScript", "Tsx"])),
   rule: RuleObject,
@@ -85,6 +86,7 @@ const checkPattern = (c: AstGrepConfig, pattern: string): Result.Result<void, En
     ),
   );
 
+// WHY: `trial` runs the rule through ast-grep, which is the real validator; the schema only checks plain objects (ADR-0018).
 const trial = (c: AstGrepConfig): Result.Result<void, EngineConfigError> =>
   Result.try({
     try: () => {

@@ -57,6 +57,7 @@ const isPattern = (n: ts.Node): boolean => {
   return false;
 };
 
+// WHY: ESLint sees an AssignmentPattern where TypeScript sees a `=`; counting it keeps complexity equal to ESLint's (ADR-0002).
 const isPatternDefault = (n: ts.BinaryExpression): boolean => {
   const p = n.parent;
   if (ts.isArrayLiteralExpression(p)) return isPattern(p);
@@ -181,6 +182,7 @@ export const analyze = (file: string, text: string): Result.Result<FileFacts, st
     if (fn || isInitializerScope(node)) {
       const inner: Scope = { complexity: 1 };
       ts.forEachChild(node, (c) => {
+        // WHY: decorators and computed keys run in the enclosing scope, as in ESLint's complexity rule (ADR-0002).
         visit(c, ts.isDecorator(c) || ts.isComputedPropertyName(c) ? scope : inner);
       });
       measured.push(measure(sf, node, fn ? paramCount(node) : undefined, inner.complexity));

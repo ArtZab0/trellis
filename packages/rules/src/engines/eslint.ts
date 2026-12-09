@@ -31,6 +31,7 @@ const baseConfig = (rules: Rules): Linter.Config => ({
   rules,
 });
 
+// WHY: ESLint itself rejects unknown rule ids and bad options, run on an empty file (ADR-0018).
 const lintCheck = (rules: Rules): Effect.Effect<void, EngineConfigError> =>
   Effect.try({
     try: () => new Linter({ cwd: "/" }).verify("", [baseConfig(rules)], { filename: "/check.ts" }),
@@ -111,6 +112,7 @@ const lintFile = (
         (m) => {
           const ruleId = Option.fromNullishOr(m.ruleId);
           const rule = Option.flatMap(ruleId, (id) => Option.fromUndefinedOr(owner.get(id)));
+          // WHY: no ruleId with severity 1 and no `fatal` means ESLint ignored the file, not a finding (ADR-0018).
           if (Option.isNone(ruleId) && m.fatal !== true && m.severity === 1) {
             return Effect.succeed([]);
           }

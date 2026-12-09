@@ -153,6 +153,7 @@ export interface Finding {
   readonly col: number;
 }
 
+// WHY: `eslint(eqeqeq)` maps to the config key `eqeqeq` and `probe(no-foo)` to `probe/no-foo` (ADR-0019).
 const keyOfCode = (code: string): string | undefined => {
   const match = Option.fromNullishOr(/^([^()]+)\((.+)\)$/.exec(code));
   if (Option.isNone(match)) return undefined;

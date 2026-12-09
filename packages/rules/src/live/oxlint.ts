@@ -75,6 +75,7 @@ const configText = (batch: ReadonlyArray<Configured>, options: OxlintOptions): s
 
 const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/;
 
+// WHY: oxlint counts columns in UTF-8 bytes; ESLint and editors count UTF-16 units, so we convert (ADR-0019).
 const utf16Col = (text: string, line: number, byteCol: number): number => {
   const lineText = text.split(LINE_BREAK)[line - 1] ?? "";
   return (
@@ -152,6 +153,7 @@ const runChunk = (
     return yield* checkCounts(parsed, expected, stderr, root);
   });
 
+// WHY: oxlint must lint every file and enable every configured rule, or a rule would run silently off (ADR-0019).
 const checkCounts = (
   parsed: Parsed,
   expected: Expect,

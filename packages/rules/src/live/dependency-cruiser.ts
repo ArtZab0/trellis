@@ -18,6 +18,7 @@ const SUPPORTED = /\.(?:ts|tsx|mts|cts|js|mjs|cjs)$/;
 
 const PathCondition = Schema.Record(Schema.String, Schema.Unknown);
 
+// WHY: only `comment`, `severity`, `from` and `to` are accepted, so a config cannot set options of its own (ADR-0018).
 const DepCruiseConfig = Schema.Struct({
   comment: Schema.optionalKey(Schema.String),
   severity: Schema.optionalKey(Schema.Literals(["error", "warn", "info", "ignore"])),
@@ -95,6 +96,7 @@ interface Position {
   readonly col: number;
 }
 
+// WHY: the position is a text match of the first import of the specifier, not a parse, so it can differ from the real import site (ADR-0018).
 const findImport = (text: string, specifier: string): Option.Option<Position> => {
   const pattern = new RegExp(
     `(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)(["'\`])${escapeRegExp(specifier)}\\1`,

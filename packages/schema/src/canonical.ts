@@ -4,6 +4,7 @@ import type { Certificate, GateReport } from "./certificate.js";
 
 export { sha256 };
 
+// WHY: canonical JSON must represent JSON's own null value; it is derived from `Schema.Json` so no `null` literal is written (ADR-0002).
 type JsonNull = Exclude<Schema.Json, NonNullable<Schema.Json>>;
 
 /** JSON values as canonical JSON sees them. */

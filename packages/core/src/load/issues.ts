@@ -3,8 +3,26 @@ import { SchemaIssue } from "effect";
 /** One leaf problem found by schema decoding, with its location in the input. */
 export interface Problem {
   readonly path: ReadonlyArray<PropertyKey>;
-  readonly issue: SchemaIssue.Issue;
+  readonly issue: LeafIssue;
 }
+
+/** The issue variants that are leaves of the issue tree (the others only wrap or group issues). */
+export type LeafIssue = Extract<
+  SchemaIssue.Issue,
+  {
+    readonly _tag:
+      | "Filter"
+      | "MissingKey"
+      | "UnexpectedKey"
+      | "InvalidType"
+      | "InvalidValue"
+      | "Forbidden"
+      | "AnyOf"
+      | "OneOf";
+  }
+>;
+
+const asLeaf = (issue: LeafIssue): LeafIssue => issue;
 
 const format = SchemaIssue.makeFormatterDefault();
 
@@ -21,7 +39,7 @@ export const problems = (
     case "Encoding":
       return problems(issue.issue, path);
     default:
-      return [{ path, issue }];
+      return [{ path, issue: asLeaf(issue) }];
   }
 };
 
