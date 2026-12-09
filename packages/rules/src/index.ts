@@ -26,3 +26,4 @@ export {
 } from "./run-rules.js";
 export { eslintEngine } from "./engines/eslint.js";
 export { trellisEngine } from "./engines/trellis.js";
+export { dependencyCruiserEngine, dependencyCruiserEngineAt } from "./live/dependency-cruiser.js";

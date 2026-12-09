@@ -117,6 +117,9 @@ importers:
       '@trellis/schema':
         specifier: workspace:*
         version: link:../schema
+      dependency-cruiser:
+        specifier: 18.7.2
+        version: 18.7.2
       effect:
         specifier: 4.1.4
         version: 4.1.4

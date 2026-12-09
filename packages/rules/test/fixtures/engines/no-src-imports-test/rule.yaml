@@ -1,0 +1,9 @@
+version: 1
+id: no-src-imports-test
+kind: boundary
+engine: dependency-cruiser
+scope: { include: ["**/src/**/*.ts"] }
+tier: 1
+message: message.md
+config: config.json
+fixtures: { bad: fixtures/bad, good: fixtures/good }
