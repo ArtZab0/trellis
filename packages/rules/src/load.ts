@@ -2,7 +2,8 @@ import type { RulePackage } from "@trellis/schema";
 import { loadContract, ruleContract } from "@trellis/core";
 import { Effect, FileSystem, Option, Result } from "effect";
 import { checkBaseline } from "./baseline-load.js";
-import { isLocked, lockViolation } from "./locks.js";
+import { findDuplicates } from "./duplicates.js";
+import { lockViolation } from "./locks.js";
 import { parseMessage } from "./message.js";
 import {
   Engines,
@@ -193,7 +194,7 @@ export const loadRulePackage = (
       );
     }
     const configText = yield* checkConfig(dir, pkg);
-    const weakened = lockViolation(pkg, dir, Option.getOrUndefined(configText));
+    const weakened = lockViolation(pkg, dir, configText);
     if (weakened !== undefined) return yield* weakened;
     const baseline = yield* checkBaseline(dir, pkg);
     const bad = yield* fixtureFiles(dir, pkg.id, "bad", pkg.fixtures.bad);
@@ -225,30 +226,6 @@ export interface LoadedRules {
   readonly errors: ReadonlyArray<RulePackageError>;
 }
 
-/** Every copy of a repeated id is dropped; each extra copy is an error naming both paths. */
-const duplicates = (loaded: ReadonlyArray<LoadedRule>) => {
-  const first = new Map<string, LoadedRule>();
-  const errors: Array<RuleLoadError> = [];
-  for (const r of loaded) {
-    const prior = first.get(r.pkg.id);
-    if (prior === undefined) {
-      first.set(r.pkg.id, r);
-      continue;
-    }
-    const lock = isLocked(r.pkg.id);
-    errors.push(
-      fail(
-        lock ? "locked-rule" : "duplicate-id",
-        r.pkg.id,
-        r.dir,
-        `Keep one package for ${r.pkg.id}: remove ${r.dir} or ${prior.dir}.`,
-        `rule ${r.pkg.id}: defined twice, in ${prior.dir} and ${r.dir}${lock ? " (locked rules cannot be redefined)" : ""}`,
-      ),
-    );
-  }
-  return { ids: new Set(errors.map((e) => e.rule)), errors };
-};
-
 /** Loads every `<dirs[i]>/<id>/rule.yaml`. Errors are collected, not first-fail. */
 export const loadRules = (
   dirs: ReadonlyArray<string>,
@@ -259,7 +236,7 @@ export const loadRules = (
       Effect.result(loadRulePackage(dir)),
     );
     const loaded = results.flatMap((r) => (Result.isSuccess(r) ? [r.success] : []));
-    const dupes = duplicates(loaded);
+    const dupes = findDuplicates(found.flat());
     return {
       rules: loaded.filter((r) => !dupes.ids.has(r.pkg.id)),
       errors: [

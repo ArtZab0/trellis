@@ -10,14 +10,16 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Effect, FileSystem, PlatformError } from "effect";
+import { Effect, FileSystem, Option, PlatformError } from "effect";
 import { describe, expect, it } from "vitest";
 import {
+  configHash,
   type Engine,
   Engines,
   loadRulePackage,
   loadRules,
   lockedRuleIds,
+  lockedSpecs,
   type RuleLoadError,
 } from "../src/index.js";
 
@@ -63,18 +65,31 @@ const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Engines>)
   );
 
 const include = '["**/*.{ts,tsx,mts,cts}"]';
+const canon = (id: string) => readFileSync(join(fixtures, "locked", id, "config.json"), "utf8");
 
-/** A temp rules root holding `no-throw` renamed to `id`, with a replaced scope and extra yaml. */
-const root = (id: string, scope = `{ include: ${include} }`, extra = "", config?: string) => {
+const baseYaml = (id: string): string => {
+  const spec = lockedSpecs[id];
+  const [engine, kind] = spec === undefined ? ["eslint", "api-ban"] : [spec.engine, spec.kind];
+  return `version: 1\nid: ${id}\nkind: ${kind}\nengine: ${engine}\nscope: { include: ${include} }\ntier: 1\nmessage: message.md\nfixtures: { bad: fixtures/bad, good: fixtures/good }\n`;
+};
+
+interface Opts {
+  /** Edits the manifest text. */
+  readonly yaml?: (y: string) => string;
+  /** Config text; `null` omits `config`. Defaults to the canonical config of a locked id. */
+  readonly config?: string | null;
+}
+
+/** A temp rules root holding a package `id` built from the canonical manifest and config. */
+const root = (id: string, o: Opts = {}) => {
   const parent = mkdtempSync(join(tmpdir(), "trellis-locks-"));
   const dir = join(parent, id);
   cpSync(join(fixtures, "valid/no-throw"), dir, { recursive: true });
-  const yaml = readFileSync(join(dir, "rule.yaml"), "utf8")
-    .replace("id: no-throw", `id: ${id}`)
-    .replace(/scope: .*/, `scope: ${scope}`);
-  const cfg = config === undefined ? "" : "config: config.json\n";
-  writeFileSync(join(dir, "rule.yaml"), `${yaml}${cfg}${extra}`);
-  if (config !== undefined) writeFileSync(join(dir, "config.json"), config);
+  const config =
+    o.config === undefined ? canon(id in lockedSpecs ? id : "no-suppressions") : o.config;
+  const yaml = `${baseYaml(id)}${config === null ? "" : "config: config.json\n"}`;
+  writeFileSync(join(dir, "rule.yaml"), (o.yaml ?? ((y) => y))(yaml));
+  if (config !== null) writeFileSync(join(dir, "config.json"), config);
   return parent;
 };
 
@@ -88,83 +103,144 @@ const failure = async (result: ReturnType<typeof loadOne>): Promise<RuleLoadErro
   return e;
 };
 
+const lockedFailure = async (id: string, o: Opts, text: string) => {
+  const e = await failure(loadOne(root(id, o), id));
+  expect(e).toMatchObject({ reason: "locked-rule", rule: id });
+  expect(e.message).toContain(text);
+  expect(e.fix).not.toBe("");
+  return e;
+};
+
+const differs = "config differs from the canonical config";
+
 describe("locked rules (RULES-05)", () => {
   it("lists exactly the two locked ids", () => {
     expect([...lockedRuleIds]).toEqual(["no-suppressions", "no-focused-tests"]);
   });
 
-  it("a clean locked package loads", async () => {
-    expect((await loadOne(root("no-suppressions"), "no-suppressions"))._tag).toBe("Success");
+  it("the recorded hashes are those of the canonical config fixtures", () => {
+    for (const id of lockedRuleIds) {
+      expect(configHash(canon(id))).toEqual(Option.some(lockedSpecs[id]?.configSha256));
+    }
   });
 
-  it("a clean locked package with a config without allow loads", async () => {
-    const p = root("no-focused-tests", undefined, "", '{"rules":{}}');
-    expect((await loadOne(p, "no-focused-tests"))._tag).toBe("Success");
+  it("the hash ignores key order and whitespace", () => {
+    expect(configHash('{ "b": [1, {"d":1,"c":2}], "a": 1 }')).toEqual(
+      configHash('{"a":1,"b":[1,{"c":2,"d":1}]}'),
+    );
   });
 
-  it("an allow in the config is locked-rule", async () => {
-    const p = root("no-suppressions", undefined, "", '{"check":"suppressions","allow":["x"]}');
-    const e = await failure(loadOne(p, "no-suppressions"));
-    expect(e).toMatchObject({ reason: "locked-rule", rule: "no-suppressions" });
-    expect(e.message).toContain("allow");
-    expect(e.fix).toContain("allow");
+  it.each(["no-suppressions", "no-focused-tests"])("the canonical %s loads", async (id) => {
+    expect((await loadOne(root(id), id))._tag).toBe("Success");
+  });
+
+  it("the canonical config reformatted still loads", async () => {
+    const config = `${JSON.stringify(JSON.parse(canon("no-suppressions")), null, 8)}\n`;
+    const p = root("no-suppressions", { config });
+    expect((await loadOne(p, "no-suppressions"))._tag).toBe("Success");
+  });
+
+  it("an allow in the config is locked-rule via the hash", async () => {
+    const config = '{"check":"suppressions","allow":["x"]}';
+    await lockedFailure("no-suppressions", { config }, differs);
+  });
+
+  it("an escaped allow key is locked-rule via the hash", async () => {
+    const config = '{"check":"suppressions","\\u0061llow":["x"]}';
+    await lockedFailure("no-suppressions", { config }, differs);
+  });
+
+  it("another check is locked-rule", async () => {
+    await lockedFailure("no-suppressions", { config: '{"check":"comments"}' }, differs);
+  });
+
+  it("allow: text in a string is no false positive: the hash decides", async () => {
+    const config = canon("no-focused-tests").replace("a test is", "allow: a test is");
+    await lockedFailure("no-focused-tests", { config }, differs);
+    expect((await loadOne(root("no-focused-tests"), "no-focused-tests"))._tag).toBe("Success");
+  });
+
+  it("a missing config is locked-rule", async () => {
+    await lockedFailure("no-suppressions", { config: null }, "config is missing");
   });
 
   it("a scope.exclude is locked-rule", async () => {
-    const p = root("no-focused-tests", `{ include: ${include}, exclude: ["a/**"] }`);
-    const e = await failure(loadOne(p, "no-focused-tests"));
-    expect(e).toMatchObject({ reason: "locked-rule", rule: "no-focused-tests" });
-    expect(e.message).toContain("scope.exclude");
-  });
-
-  it("a different scope.include is locked-rule", async () => {
-    const p = root("no-suppressions", '{ include: ["src/**/*.ts"] }');
-    const e = await failure(loadOne(p, "no-suppressions"));
-    expect(e).toMatchObject({ reason: "locked-rule", rule: "no-suppressions" });
-    expect(e.message).toContain("scope.include");
+    const yaml = (y: string) =>
+      y.replace(/scope: .*/, `scope: { include: ${include}, exclude: ["a/**"] }`);
+    await lockedFailure("no-focused-tests", { yaml }, "scope.exclude");
   });
 
   it("a baseline is locked-rule", async () => {
-    const p = root("no-suppressions", undefined, "baseline: baseline.json\n");
-    const e = await failure(loadOne(p, "no-suppressions"));
-    expect(e).toMatchObject({ reason: "locked-rule", rule: "no-suppressions" });
-    expect(e.message).toContain("baseline");
+    const yaml = (y: string) => `${y}baseline: baseline.json\n`;
+    await lockedFailure("no-suppressions", { yaml }, "baseline");
   });
 
-  it("an unlocked rule may use exclude, another include and allow", async () => {
-    const p = root(
-      "no-throw",
-      '{ include: ["src/**/*.ts"], exclude: ["a/**"] }',
-      "",
-      '{"allow":1}',
-    );
+  it("a different scope.include is locked-rule", async () => {
+    const yaml = (y: string) => y.replace(/scope: .*/, 'scope: { include: ["src/**/*.ts"] }');
+    await lockedFailure("no-suppressions", { yaml }, "scope.include");
+  });
+
+  it("an engine switch is locked-rule", async () => {
+    const yaml = (y: string) => y.replace("engine: trellis", "engine: eslint");
+    await lockedFailure("no-suppressions", { yaml }, "engine");
+  });
+
+  it("a kind change is locked-rule", async () => {
+    const yaml = (y: string) => y.replace("kind: structure", "kind: comment");
+    await lockedFailure("no-suppressions", { yaml }, "kind");
+  });
+
+  it("a tier change is locked-rule", async () => {
+    const yaml = (y: string) => y.replace("tier: 1", "tier: 3");
+    await lockedFailure("no-suppressions", { yaml }, "tier");
+  });
+
+  it("an unlocked rule is not constrained", async () => {
+    const yaml = (y: string) =>
+      y.replace(/scope: .*/, 'scope: { include: ["src/**/*.ts"], exclude: ["a/**"] }');
+    const p = root("no-throw", { yaml, config: '{"allow":1}' });
     expect((await loadOne(p, "no-throw"))._tag).toBe("Success");
   });
 
-  it("a second package using a locked id, from another dir, is locked-rule", async () => {
+  it("a second package using a locked id is locked-rule, naming both sorted paths", async () => {
     const a = root("no-suppressions");
     const b = root("no-suppressions");
-    const r = await run(loadRules([a, b]));
+    const [first, second] = [join(a, "no-suppressions"), join(b, "no-suppressions")].sort() as [
+      string,
+      string,
+    ];
+    const r = await run(loadRules([b, a]));
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.rules).toEqual([]);
     expect(r.success.errors).toHaveLength(1);
     expect(r.success.errors[0]).toMatchObject({ reason: "locked-rule", rule: "no-suppressions" });
-    expect(r.success.errors[0]?.message).toContain(a);
-    expect(r.success.errors[0]?.message).toContain(b);
+    expect(r.success.errors[0]?.message).toContain(`${first} and ${second}`);
   });
 });
 
 describe("loadRules duplicate ids", () => {
-  it("rejects the same id in two dirs as duplicate-id naming both paths", async () => {
+  it("rejects the same id in two dirs as duplicate-id naming both sorted paths", async () => {
     const a = root("no-throw");
     const b = root("no-throw");
-    const r = await run(loadRules([a, b]));
+    const [first, second] = [join(a, "no-throw"), join(b, "no-throw")].sort() as [string, string];
+    const r = await run(loadRules([b, a]));
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.rules).toEqual([]);
     expect(r.success.errors).toHaveLength(1);
     expect(r.success.errors[0]).toMatchObject({ reason: "duplicate-id", rule: "no-throw" });
-    expect(r.success.errors[0]?.message).toContain(join(a, "no-throw"));
-    expect(r.success.errors[0]?.message).toContain(join(b, "no-throw"));
+    expect(r.success.errors[0]?.message).toContain(`${first} and ${second}`);
+  });
+
+  it("still detects the duplicate when one copy fails to load", async () => {
+    const a = root("no-throw");
+    const b = root("no-throw");
+    writeFileSync(join(b, "no-throw", "message.md"), "");
+    const r = await run(loadRules([a, b]));
+    if (r._tag !== "Success") throw new Error("expected success");
+    expect(r.success.rules).toEqual([]);
+    const reasons = r.success.errors.map((e) => (e._tag === "RuleLoadError" ? e.reason : e._tag));
+    expect(reasons).toContain("duplicate-id");
+    expect(reasons).toContain("missing-fix");
   });
 
   it("distinct ids across dirs load fine", async () => {

@@ -1,15 +1,43 @@
 import type { RulePackage } from "@trellis/schema";
+import { Option } from "effect";
+import { configHash } from "./canonical.js";
 import { RuleLoadError } from "./types.js";
 
-/** The scope a locked rule must have: every TS file, nothing excluded. */
-export const lockedScopeInclude: ReadonlyArray<string> = ["**/*.{ts,tsx,mts,cts}"];
+/** What a locked rule must be. `configSha256` is the hash of its canonical config (sorted keys). */
+export interface LockedSpec {
+  readonly engine: RulePackage["engine"];
+  readonly kind: RulePackage["kind"];
+  readonly tier: RulePackage["tier"];
+  readonly include: ReadonlyArray<string>;
+  readonly configSha256: string;
+}
 
-/** Rule ids that cannot be weakened (RULES-05, ADR-0002 M2-06 amendment). */
-export const lockedRuleIds: ReadonlyArray<string> = ["no-suppressions", "no-focused-tests"];
+const include: ReadonlyArray<string> = ["**/*.{ts,tsx,mts,cts}"];
 
-export const isLocked = (id: string): boolean => lockedRuleIds.includes(id);
+/**
+ * Locked rules (RULES-05, ADR-0002 M2-06 amendment), by id. A change to a locked rule updates
+ * this record in the same reviewed commit.
+ */
+export const lockedSpecs: Readonly<Record<string, LockedSpec>> = {
+  "no-suppressions": {
+    engine: "trellis",
+    kind: "structure",
+    tier: 1,
+    include,
+    configSha256: "sha256:388d6b159bfd5cc02c1a491bf8756acf1da045354420be6486f8af9bec112ba8",
+  },
+  "no-focused-tests": {
+    engine: "eslint",
+    kind: "api-ban",
+    tier: 1,
+    include,
+    configSha256: "sha256:12122fbd7f2a56eb9930a05c15af98d585068f629ff7d2aed172953ae3aaf3bd",
+  },
+};
 
-const allowKey = /(^|[\s{,])["']?allow["']?\s*:/m;
+export const lockedRuleIds: ReadonlyArray<string> = Object.keys(lockedSpecs);
+
+export const isLocked = (id: string): boolean => Object.hasOwn(lockedSpecs, id);
 
 const locked = (pkg: RulePackage, path: string, what: string, fix: string) =>
   new RuleLoadError({
@@ -20,37 +48,57 @@ const locked = (pkg: RulePackage, path: string, what: string, fix: string) =>
     message: `rule ${pkg.id} is locked and cannot be weakened: ${what}`,
   });
 
-/** The first way a locked package is weakened, or `undefined` when it is clean. */
+const differs = (pkg: RulePackage, dir: string, spec: LockedSpec): RuleLoadError | undefined => {
+  const path = `${dir}/rule.yaml`;
+  const same = (field: string, got: unknown, want: unknown) =>
+    got === want
+      ? undefined
+      : locked(
+          pkg,
+          path,
+          `${field} is ${JSON.stringify(got)}, not ${JSON.stringify(want)}`,
+          `Set ${field} to ${JSON.stringify(want)} in rule.yaml.`,
+        );
+  const inc = JSON.stringify(pkg.scope.include);
+  return (
+    same("engine", pkg.engine, spec.engine) ??
+    same("kind", pkg.kind, spec.kind) ??
+    same("tier", pkg.tier, spec.tier) ??
+    same("scope.include", inc, JSON.stringify(spec.include))
+  );
+};
+
+/** The first way a locked package differs from its `lockedSpecs` entry, or `undefined` when clean. */
 export const lockViolation = (
   pkg: RulePackage,
   dir: string,
-  configText: string | undefined,
+  configText: Option.Option<string>,
 ): RuleLoadError | undefined => {
-  if (!isLocked(pkg.id)) return undefined;
+  const spec = lockedSpecs[pkg.id];
+  if (spec === undefined) return undefined;
   const path = `${dir}/rule.yaml`;
-  const need = JSON.stringify(lockedScopeInclude);
   if (pkg.scope.exclude !== undefined) {
     return locked(pkg, path, "it sets scope.exclude", "Remove scope.exclude from rule.yaml.");
-  }
-  const include = pkg.scope.include;
-  if (include.length !== 1 || include[0] !== lockedScopeInclude[0]) {
-    return locked(
-      pkg,
-      path,
-      `scope.include is ${JSON.stringify(include)}, not ${need}`,
-      `Set scope.include to ${need} in rule.yaml.`,
-    );
   }
   if (pkg.baseline !== undefined) {
     return locked(pkg, path, `it sets baseline ${pkg.baseline}`, "Remove baseline from rule.yaml.");
   }
-  if (configText !== undefined && allowKey.test(configText)) {
+  const other = differs(pkg, dir, spec);
+  if (other !== undefined) return other;
+  if (Option.isNone(configText)) {
     return locked(
       pkg,
-      `${dir}/${pkg.config ?? ""}`,
-      "its config has an allow key",
-      `Remove the allow key from ${pkg.config ?? "the config"}.`,
+      path,
+      "its config is missing",
+      `Set config in rule.yaml to the canonical config for ${pkg.id}.`,
     );
   }
-  return undefined;
+  const hash = configHash(configText.value);
+  if (Option.isSome(hash) && hash.value === spec.configSha256) return undefined;
+  return locked(
+    pkg,
+    `${dir}/${pkg.config ?? ""}`,
+    `config differs from the canonical config for ${pkg.id}; a change to a locked rule updates lockedSpecs in the same reviewed commit`,
+    `Restore the canonical config for ${pkg.id}, or update lockedSpecs in packages/rules/src/locks.ts in a reviewed commit.`,
+  );
 };
