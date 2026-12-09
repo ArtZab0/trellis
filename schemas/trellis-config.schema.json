@@ -248,6 +248,25 @@
         "additionalProperties": false
       }
     },
+    "rules": {
+      "type": "object",
+      "properties": {
+        "dirs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "gate": {
       "type": "object",
       "properties": {

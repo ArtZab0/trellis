@@ -79,3 +79,37 @@ describe("CORE-03 unknown version is rejected with an upgrade hint", () => {
     expect(Result.isFailure(parsed) && parsed.failure.line).toBe(1);
   });
 });
+
+describe("M2-08 the optional rules block of trellis.yaml", () => {
+  const base = read(join(fixtures, "valid/trellis.yaml"));
+  const withRules = (block: string) =>
+    parseContract(configContract, "trellis.yaml", `${base}rules:\n${block}\n`);
+
+  it("accepts dirs and exclude, each optional, and keeps them", () => {
+    const parsed = withRules(
+      '  dirs: [packages/stack-ts/rules, rules]\n  exclude: ["**/fixtures/**", "vendor/**"]',
+    );
+    expect(Result.isSuccess(parsed) && parsed.success.rules).toEqual({
+      dirs: ["packages/stack-ts/rules", "rules"],
+      exclude: ["**/fixtures/**", "vendor/**"],
+    });
+    expect(Result.isSuccess(withRules("  {}"))).toBe(true);
+    expect(Result.isSuccess(parseContract(configContract, "trellis.yaml", base))).toBe(true);
+  });
+
+  it.each([
+    ["an empty dir", '  dirs: [""]'],
+    ["an empty exclude glob", '  exclude: [""]'],
+    ["an absolute dir", "  dirs: [/etc/rules]"],
+    ["a drive-letter dir", '  dirs: ["C:/rules"]'],
+    ["a dir with a .. segment", "  dirs: [a/../../b]"],
+    ["a leading .. dir", "  dirs: [../rules]"],
+    ["an unknown key", "  extra: 1"],
+  ])("rejects %s", (_name, block) => {
+    expect(Result.isFailure(withRules(block))).toBe(true);
+  });
+
+  it("allows names that merely contain dots", () => {
+    expect(Result.isSuccess(withRules("  dirs: [..rules, a/b..c, ./rules]"))).toBe(true);
+  });
+});
