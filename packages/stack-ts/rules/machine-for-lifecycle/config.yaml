@@ -1,0 +1,168 @@
+# A union of three or more string literals (null and undefined members allowed) that types a
+# lifecycle-named alias or property, also inside Readonly<> or NonNullable<>.
+# tree-sitter parses `a | b | c` left-nested, `union(union(a, b), c)`, so one `union_type` node
+# stands for the whole union. A leading `|` adds a nested union holding only the first member.
+utils:
+  other-member:
+    all:
+      - inside:
+          kind: union_type
+          stopBy: neighbor
+      - not:
+          any:
+            - kind: union_type
+            - regex: ^\|$
+            - kind: comment
+            - kind: literal_type
+              has:
+                kind: string
+            - kind: literal_type
+              any:
+                - has:
+                    kind: "null"
+                - has:
+                    kind: undefined
+  str:
+    kind: literal_type
+    has:
+      kind: string
+  two-str:
+    any:
+      - kind: union_type
+        has:
+          stopBy: neighbor
+          nthChild:
+            position: 2
+            ofRule:
+              kind: literal_type
+              has:
+                kind: string
+      - kind: union_type
+        has:
+          stopBy: end
+          kind: union_type
+          any:
+            - has:
+                stopBy: neighbor
+                nthChild:
+                  position: 2
+                  ofRule:
+                    kind: literal_type
+                    has:
+                      kind: string
+            - all:
+                - has:
+                    stopBy: neighbor
+                    kind: literal_type
+                    has:
+                      kind: string
+                - has:
+                    kind: union_type
+                    stopBy: neighbor
+                    has:
+                      stopBy: end
+                      kind: literal_type
+                      has:
+                        kind: string
+      - kind: union_type
+        all:
+          - has:
+              stopBy: neighbor
+              kind: literal_type
+              has:
+                kind: string
+          - has:
+              kind: union_type
+              stopBy: neighbor
+              has:
+                stopBy: end
+                kind: literal_type
+                has:
+                  kind: string
+  three-str:
+    kind: union_type
+    any:
+      - all:
+          - has:
+              stopBy: neighbor
+              kind: literal_type
+              has:
+                kind: string
+          - has:
+              kind: union_type
+              stopBy: neighbor
+              matches: two-str
+      - has:
+          stopBy: end
+          kind: union_type
+          all:
+            - has:
+                stopBy: neighbor
+                kind: literal_type
+                has:
+                  kind: string
+            - has:
+                kind: union_type
+                stopBy: neighbor
+                matches: two-str
+  string-union-of-3:
+    all:
+      - kind: union_type
+      - not:
+          inside:
+            kind: union_type
+            stopBy: neighbor
+      - not:
+          has:
+            stopBy: end
+            matches: other-member
+      - matches: three-str
+  lifecycle-name:
+    regex: ^['"]?(?:(?i:status|state|phase|stage|step|lifecycle)|_?[A-Za-z0-9_$]*(?:[a-z0-9](?:Status|State|Phase|Stage|Step|Lifecycle)|_(?i:status|state|phase|stage|step|lifecycle)))['"]?$
+rule:
+  all:
+    - matches: string-union-of-3
+    - any:
+        - inside:
+            kind: type_alias_declaration
+            field: value
+            stopBy: neighbor
+            has:
+              field: name
+              matches: lifecycle-name
+        - inside:
+            kind: type_annotation
+            stopBy: neighbor
+            inside:
+              any:
+                - kind: property_signature
+                - kind: public_field_definition
+              stopBy: neighbor
+              has:
+                field: name
+                matches: lifecycle-name
+        - inside:
+            kind: type_arguments
+            stopBy: neighbor
+            inside:
+              kind: generic_type
+              stopBy: neighbor
+              has:
+                field: name
+                regex: ^(Readonly|NonNullable)$
+              inside:
+                any:
+                  - kind: type_alias_declaration
+                    has:
+                      field: name
+                      matches: lifecycle-name
+                  - kind: type_annotation
+                    inside:
+                      any:
+                        - kind: property_signature
+                        - kind: public_field_definition
+                      stopBy: neighbor
+                      has:
+                        field: name
+                        matches: lifecycle-name
+                stopBy: neighbor
