@@ -11,7 +11,7 @@ Load, validate and print every contract; give users `trellis init`, `trellis doc
   - `LoadError` is a tagged union carrying `{ file, line, column, path, message, fix }`.
 - `@trellis/cli`: commands registered as `{ name, args: Schema, run: Effect }`; output is human text by default and `--json` gives machine output; exit codes 0 (ok), 1 (check failed), 2 (usage/config error).
   - `trellis init [--stack stack-ts-v1] [--yes]`
-  - `trellis doctor [--fix]`
+  - `trellis doctor` (read-only; `trellis github sync` is the only command that writes settings)
   - `trellis github sync`
 
 ## Acceptance criteria
