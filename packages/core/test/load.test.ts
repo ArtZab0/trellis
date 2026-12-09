@@ -104,6 +104,9 @@ describe("M2-08 the optional rules block of trellis.yaml", () => {
     ["a drive-letter dir", '  dirs: ["C:/rules"]'],
     ["a dir with a .. segment", "  dirs: [a/../../b]"],
     ["a leading .. dir", "  dirs: [../rules]"],
+    ["an empty dirs list", "  dirs: []"],
+    ["an empty exclude list", "  exclude: []"],
+    ["a backslash in an exclude glob", "  exclude: ['a\\\\b/**']"],
     ["an unknown key", "  extra: 1"],
   ])("rejects %s", (_name, block) => {
     expect(Result.isFailure(withRules(block))).toBe(true);

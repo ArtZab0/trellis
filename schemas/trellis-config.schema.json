@@ -255,14 +255,15 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "minItems": 1
         },
         "exclude": {
           "type": "array",
           "items": {
-            "type": "string",
-            "minLength": 1
-          }
+            "type": "string"
+          },
+          "minItems": 1
         }
       },
       "additionalProperties": false

@@ -127,6 +127,7 @@ describe("trellis check", () => {
       baselined: 0,
       files: 3,
       exclude: ["rules/**"],
+      warnings: [],
     };
     expect(out.stdout).toBe(`${JSON.stringify(expected)}\n`);
     expect(await check(root, ["--json"])).toEqual(out);
@@ -207,6 +208,49 @@ describe("trellis check", () => {
     expect(grown.exitCode).toBe(1);
     expect(grown.stdout).toContain("src/c.ts:1:18 no-new-date");
     expect(grown.stdout).not.toContain("src/b.ts");
+  });
+
+  it("fails with exit 2 when rules.exclude removes every file", async () => {
+    const root = project("rules:\n  exclude: ['**']\n");
+    const out = await check(root);
+    expect(out.exitCode).toBe(2);
+    expect(out.stderr).toMatch(/^no files to check \(rules\.exclude removed all \d+ files\)\n$/);
+  });
+
+  it("warns, without failing, about an exclude pattern that matched no file", async () => {
+    const root = project("rules:\n  exclude: [rules/**, src/gen, ./nothing/**]\n");
+    put(root, "src/gen/x.ts", `${LINE}\n`);
+    const out = await check(root);
+    expect(out.exitCode).toBe(1);
+    expect(out.stdout).toContain('warning: exclude pattern "src/gen" matched no file\n');
+    expect(out.stdout).toContain('warning: exclude pattern "./nothing/**" matched no file\n');
+    expect(out.stdout).toContain("src/gen/x.ts:1:18 no-new-date");
+    expect(out.stdout).not.toContain('"rules/**" matched');
+    const json = parseJson((await check(root, ["--json"])).stdout);
+    expect(json).toMatchObject({
+      warnings: [
+        'warning: exclude pattern "src/gen" matched no file',
+        'warning: exclude pattern "./nothing/**" matched no file',
+      ],
+    });
+  });
+
+  it("strips a leading ./ from exclude patterns", async () => {
+    const root = project("rules:\n  exclude: [rules/**, ./src/gen/**]\n");
+    put(root, "src/gen/x.ts", `${LINE}\n`);
+    const out = await check(root);
+    expect(out.exitCode).toBe(0);
+    expect(out.stdout).not.toContain("warning");
+  });
+
+  it("exits 2 naming a rules.dirs entry that is missing or not a directory", async () => {
+    const missing = await check(project("rules:\n  dirs: [rules, nope]\n  exclude: [rules/**]\n"));
+    expect(missing.exitCode).toBe(2);
+    expect(missing.stderr).toContain('"nope"');
+    const root = project("rules:\n  dirs: [src/a.ts]\n  exclude: [rules/**]\n");
+    const file = await check(root);
+    expect(file.exitCode).toBe(2);
+    expect(file.stderr).toContain('"src/a.ts"');
   });
 
   it("rejects unknown flags", async () => {
