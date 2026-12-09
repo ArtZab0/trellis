@@ -32,7 +32,8 @@ export {
 } from "./run-rules.js";
 export { eslintEngine } from "./engines/eslint.js";
 export { trellisEngine } from "./engines/trellis.js";
-export { engines } from "./engines.js";
+export { engines, makeEngines } from "./engines.js";
+export { type OxlintOptions, type OxlintPlugin, oxlintEngine } from "./live/oxlint.js";
 export { dependencyCruiserEngine } from "./live/dependency-cruiser.js";
 export {
   applyBaselines,

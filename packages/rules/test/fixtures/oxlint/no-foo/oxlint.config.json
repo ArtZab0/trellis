@@ -1,0 +1,1 @@
+{ "rules": { "probe/no-foo": ["error"] } }
