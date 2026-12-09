@@ -28,6 +28,27 @@ const BUILT_IN_SCOPES: ReadonlySet<string> = new Set([
   "regexp",
 ]);
 
+/** Built-in scopes oxlint enables on its own; the others need `plugins: [...]` in the config. */
+export const DEFAULT_SCOPES: ReadonlySet<string> = new Set([
+  "eslint",
+  "typescript",
+  "unicorn",
+  "oxc",
+]);
+
+/** The built-in scopes among `ids` that the config must enable with `plugins`, sorted. */
+export const pluginScopes = (ids: ReadonlyArray<string>): ReadonlyArray<string> =>
+  [
+    ...new Set(
+      ids.flatMap((id) => {
+        const scope = scopeOf(id);
+        return scope !== undefined && BUILT_IN_SCOPES.has(scope) && !DEFAULT_SCOPES.has(scope)
+          ? [scope]
+          : [];
+      }),
+    ),
+  ].sort();
+
 /** `{ rules: { "<rule id>": [severity, ...options] } }` (ADR-0018, ADR-0019). */
 const OxlintConfig = Schema.Struct({
   rules: Schema.Record(Schema.String, Schema.Array(Schema.Json)),
@@ -112,7 +133,18 @@ const Diagnostic = Schema.Struct({
   ),
 });
 
-const Output = Schema.Struct({ diagnostics: Schema.Array(Diagnostic) });
+const Output = Schema.Struct({
+  diagnostics: Schema.Array(Diagnostic),
+  number_of_files: Schema.Number,
+  number_of_rules: Schema.Number,
+});
+
+/** What a whole oxlint run reports. */
+export interface Parsed {
+  readonly findings: ReadonlyArray<Finding>;
+  readonly files: number;
+  readonly rules: number;
+}
 
 /** One finding of `oxlint --format json`, reduced to what the engine uses. */
 export interface Finding {
@@ -120,6 +152,7 @@ export interface Finding {
   readonly ruleKey: string;
   readonly filename: string;
   readonly line: number;
+  /** The column as oxlint reports it: counted in UTF-8 bytes. */
   readonly col: number;
 }
 
@@ -139,7 +172,7 @@ const keyOfCode = (code: string): string | undefined => {
 export const parseOxlintOutput = (
   stdout: string,
 ):
-  | { readonly _tag: "ok"; readonly findings: ReadonlyArray<Finding> }
+  | ({ readonly _tag: "ok" } & Parsed)
   | {
       readonly _tag: "bad";
       readonly message: string;
@@ -168,5 +201,10 @@ export const parseOxlintOutput = (
       col: span?.column ?? 1,
     });
   }
-  return { _tag: "ok", findings };
+  return {
+    _tag: "ok",
+    findings,
+    files: decoded.success.number_of_files,
+    rules: decoded.success.number_of_rules,
+  };
 };

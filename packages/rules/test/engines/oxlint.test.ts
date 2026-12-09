@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect, FileSystem, Option, Path } from "effect";
+import { ESLint, type Rule } from "eslint";
+import tseslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
 import {
   type Engine,
@@ -19,7 +21,11 @@ import { diskFs } from "./disk-fs.js";
 
 const fixtures = join(fileURLToPath(new URL("..", import.meta.url)), "fixtures", "oxlint");
 const plugins = [{ name: "probe", entry: join(fixtures, "plugin", "index.ts") }];
-const engine: Engine = oxlintEngine({ plugins });
+const make = (options: Parameters<typeof oxlintEngine>[0]): Promise<Engine> =>
+  Effect.runPromise(
+    oxlintEngine(options).pipe(Effect.provideService(FileSystem.FileSystem, diskFs)),
+  );
+const engine: Engine = await make({ plugins });
 
 const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Engines | Path.Path>) =>
   Effect.runPromise(
@@ -112,10 +118,81 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
 
   it("turns a missing binary into an EngineError", async () => {
     const root = project();
-    const missing = oxlintEngine({ plugins, binary: join(root, "no-such-oxlint") });
+    const missing = await make({ plugins, binary: join(root, "no-such-oxlint") });
     const r = await runEngine([await sample()], ["src/a.ts"], root, missing);
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure).toMatchObject({ _tag: "EngineError", engine: "oxlint" });
+  });
+
+  it("fails on a missing input file", async () => {
+    const root = project();
+    const r = await runEngine([await sample()], ["src/nope.ts"], root);
+    if (r._tag !== "Failure") throw new Error("expected failure");
+    expect(r.failure).toMatchObject({ _tag: "EngineError", engine: "oxlint" });
+    expect(r.failure.message).toContain("src/nope.ts");
+  });
+
+  it("fails with a clear message when oxlint times out", async () => {
+    const root = project();
+    const slow = await make({ plugins, timeoutMs: 1 });
+    const r = await runEngine([await sample()], ["src/a.ts"], root, slow);
+    if (r._tag !== "Failure") throw new Error("expected failure");
+    expect(r.failure.message).toContain("timed out after 1 ms");
+  });
+
+  it("caps error messages and hides paths outside the root", async () => {
+    const root = project();
+    writeFileSync(join(root, "src", "broken.ts"), `export const = ${"x ".repeat(400)};\n`);
+    const r = await runEngine([await sample()], ["src/broken.ts"], root);
+    if (r._tag !== "Failure") throw new Error("expected failure");
+    expect(r.failure.message.length).toBeLessThanOrEqual(300);
+    expect(r.failure.message).not.toContain(tmpdir());
+  });
+
+  it("enables built-in plugin scopes that are off by default (import/no-default-export)", async () => {
+    const root = project();
+    writeFileSync(join(root, "src", "d.ts"), "const x = 1;\nexport default x;\n");
+    const rule = withConfig(await sample(), "no-default", {
+      rules: { "import/no-default-export": ["error"] },
+    });
+    const r = await runEngine([rule], ["src/d.ts"], root);
+    if (r._tag !== "Success") throw new Error("expected success");
+    expect(r.success.map((v) => [v.rule, v.line])).toEqual([["no-default", 2]]);
+  });
+
+  it("reports UTF-16 columns, like ESLint, after multi-byte characters", async () => {
+    const root = project();
+    const text = 'export const s = "é😀"; export const foo = 1;\n';
+    writeFileSync(join(root, "src", "u.ts"), text);
+    const r = await runEngine([await sample()], ["src/u.ts"], root);
+    if (r._tag !== "Success") throw new Error("expected success");
+    const linter = new ESLint({
+      cwd: "/",
+      overrideConfigFile: true,
+      overrideConfig: [
+        {
+          files: ["**/*.ts"],
+          languageOptions: { parser: tseslint.parser },
+          plugins: {
+            t: {
+              rules: {
+                foo: {
+                  create: (ctx: Rule.RuleContext) => ({
+                    Identifier: (node: Rule.Node) => {
+                      if ("name" in node && node.name === "foo") ctx.report({ node, message: "x" });
+                    },
+                  }),
+                },
+              },
+            },
+          },
+          rules: { "t/foo": "error" },
+        },
+      ],
+    });
+    const [res] = await linter.lintText(text, { filePath: join(root, "src", "u.ts") });
+    expect(r.success.map((v) => v.col)).toEqual([38]);
+    expect(res?.messages.map((m) => m.column)).toEqual([38]);
   });
 
   it("RULES-08: the report is byte-identical across 5 runs", async () => {

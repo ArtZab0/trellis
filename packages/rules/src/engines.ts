@@ -22,8 +22,9 @@ export const makeEngines = (
         astGrepEngine,
         dependencyCruiserEngine,
         trellisEngine,
+        oxlintEngine(oxlint),
       ]);
-      return new Map([...all, oxlintEngine(oxlint)].map((e) => [e.id, e]));
+      return new Map(all.map((e) => [e.id, e]));
     }),
   );
 
