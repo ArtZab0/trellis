@@ -16,7 +16,7 @@ export {
   type RuleTestResult,
   testRule,
 } from "./test-rule.js";
-export { makeAstGrepEngine } from "./engines/ast-grep.js";
+export { astGrepEngine } from "./engines/ast-grep.js";
 export {
   FileOutsideRoot,
   type RuleReport,

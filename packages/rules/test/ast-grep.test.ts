@@ -2,18 +2,19 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Effect, FileSystem, Path, PlatformError } from "effect";
+import { Effect, FileSystem, Option, Path, PlatformError } from "effect";
 import { describe, expect, it } from "vitest";
 import {
   type Engine,
   Engines,
+  type LoadedRule,
   loadRulePackage,
   RuleLoadError,
   runRules,
   serializeReport,
   testRule,
 } from "../src/index.js";
-import { makeAstGrepEngine } from "../src/engines/ast-grep.js";
+import { astGrepEngine } from "../src/engines/ast-grep.js";
 
 const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "fixtures/engines");
 const ruleDir = join(fixtures, "no-new-date");
@@ -54,7 +55,9 @@ const diskFs = FileSystem.makeNoop({
     }),
 });
 
-const astGrep: Engine = makeAstGrepEngine(diskFs);
+const astGrep: Engine = Effect.runSync(
+  astGrepEngine.pipe(Effect.provideService(FileSystem.FileSystem, diskFs)),
+);
 const engines = new Map([[astGrep.id, astGrep]]);
 
 const provide = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Engines | Path.Path>) =>
@@ -112,7 +115,11 @@ describe("ast-grep engine", () => {
     const dir = mkdtempSync(join(tmpdir(), "trellis-astgrep-"));
     const file = join(dir, "view.tsx");
     writeFileSync(file, "export const v = <p>{new Date().getTime()}</p>;\n");
-    const rule = await loadRule(ruleDir);
+    const base = await loadRule(ruleDir);
+    const rule: LoadedRule = {
+      ...base,
+      configText: Option.some("language: Tsx\nrule: { pattern: new Date($$$A) }\n"),
+    };
     const found = await Effect.runPromise(astGrep.run([rule], [file]));
     expect(found.map((v) => [v.line, v.col])).toEqual([[1, 22]]);
   });
@@ -131,6 +138,50 @@ describe("ast-grep engine", () => {
       const result = await Effect.runPromise(astGrep.decodeConfig(bad).pipe(Effect.result));
       expect(result._tag).toBe("Failure");
     }
+  });
+
+  it("rejects unknown top-level keys", async () => {
+    for (const key of ["fix: x", "transform: {}", "id: x", "severity: error"]) {
+      const text = `language: TypeScript\nrule: { pattern: foo }\n${key}\n`;
+      const result = await Effect.runPromise(astGrep.decodeConfig(text).pipe(Effect.result));
+      expect(result._tag, key).toBe("Failure");
+    }
+  });
+
+  it("rejects patterns that do not parse, at any depth", async () => {
+    const patterns = [
+      "pattern: '{'",
+      "pattern: '@@@@'",
+      "all: [{ pattern: foo }, { not: { pattern: '{' } }]",
+      "any: [{ inside: { has: { pattern: '@@@@' } } }]",
+    ];
+    for (const rule of patterns) {
+      const text = `language: TypeScript\nrule:\n  ${rule}\n`;
+      const result = await Effect.runPromise(astGrep.decodeConfig(text).pipe(Effect.result));
+      expect(result._tag, rule).toBe("Failure");
+    }
+    const utils =
+      "language: TypeScript\nrule: { kind: identifier }\nutils: { u: { pattern: '{' } }\n";
+    const r = await Effect.runPromise(astGrep.decodeConfig(utils).pipe(Effect.result));
+    expect(r._tag).toBe("Failure");
+  });
+
+  it("language limits which files a rule runs on; absent means both", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "trellis-astgrep-"));
+    const ts = join(dir, "a.ts");
+    const tsx = join(dir, "b.tsx");
+    writeFileSync(ts, "export const a = new Date();\n");
+    writeFileSync(tsx, "export const b = new Date();\n");
+    const base = await loadRule(ruleDir);
+    const withLang = (language: string): LoadedRule => ({
+      ...base,
+      configText: Option.some(`${language}rule: { pattern: new Date() }\n`),
+    });
+    const files = async (rule: LoadedRule) =>
+      (await Effect.runPromise(astGrep.run([rule], [ts, tsx]))).map((v) => v.file);
+    expect(await files(withLang("language: TypeScript\n"))).toEqual([ts]);
+    expect(await files(withLang("language: Tsx\n"))).toEqual([tsx]);
+    expect(await files(withLang(""))).toEqual([ts, tsx]);
   });
 
   it("accepts constraints and utils", async () => {
