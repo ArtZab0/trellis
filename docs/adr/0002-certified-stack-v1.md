@@ -42,3 +42,7 @@ same code run under production, test and deterministic simulation unchanged.
   - **`var` is banned with `let`**, under the same store-module exception.
   - **Ambient I/O includes the whole `process` global** outside `src/live/**`. Type-only imports of Node built-ins are allowed, since they do no I/O.
   - `Schema.parseJson` in the text above means Effect v4's `Schema.fromJsonString`.
+- 2026-12-09 (M2-07, under the owner's standing approval of all M2 plans):
+  - **Shipped stack rules exempt no directory by name** (`vendor/`, `framework/`, `ui-kit/`). Trellis's own framework, UI-kit and vendored code are exempted by this repo's project config instead.
+  - **UI:** `useEffect`, `useLayoutEffect` and `useInsertionEffect` are banned in every form: named import, alias, or `React.` access. JSX intrinsic (lowercase) elements are banned outside the UI kit package. Fragments are allowed.
+  - **Lifecycle state:** a union of three or more string literals that types a `status`/`state`/`phase`/`stage`/`step`/`lifecycle` field or alias (suffix match included) must be declared in a `*.machine.{ts,tsx}` module, which holds the XState-compatible definition object. Two-literal unions are not lifecycles.

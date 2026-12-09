@@ -98,17 +98,17 @@ tasks:
     goal: Ratchet/baseline manager with content-hashed locations + trellis rules rebaseline
     accept: [RULES-04]
     dependsOn: [M2-02]
-    status: todo
+    status: done
   - id: M2-05
     goal: stack-ts rules part 1 — ADR-0002 bans (any, as, !, throw, null domain types, inheritance, enums, default exports)
     accept: [RULES-01 for these rules; RULES-06]
     dependsOn: [M2-02, M2-03]
-    status: todo
+    status: done
   - id: M2-06
     goal: stack-ts rules part 2 — no-ambient-io, no-suppressions, comment-policy, size-limits, schema-at-boundary, no-let-outside-stores, no-live-barrel (owns RULES-05, moved from M2-02; the last two are ADR-0002 bans not covered by M2-05)
     accept: [RULES-01 for these rules; RULES-05]
     dependsOn: [M2-05]
-    status: todo
+    status: done
   - id: M2-07
     goal: stack-ts rules part 3 — no-use-effect-in-product, ui-kit-only, machine-for-lifecycle
     accept: [RULES-01 for these rules]
@@ -128,12 +128,12 @@ tasks:
     goal: markdown-cap rule (prototype-lane moved to LATER-PROTOTYPE-LANE)
     accept: [RULES-09 markdown half; see docs/plans/active/M2-10-markdown-cap.md]
     dependsOn: [M2-02]
-    status: todo
+    status: done
   - id: M2-11
     goal: Residue rules (narrowed 2026-12-09) — empty function bodies, placeholder bodies, unresolvable imports; `.skip`/`.only`/TODO are already covered by M2-06; unused exports and hardcoded values rejected with reasons; aislop used for ideas only (no code copied)
     accept: [each residue rule has bad/good fixtures; candidates taken or rejected are listed with a reason in the stack-ts README; see docs/plans/active/M2-11-residue-rules.md]
     dependsOn: [M2-02]
-    status: todo
+    status: done
 
   # ---------- M3 Gate, certificate, policy, GitHub App ----------
   - id: M3-01
