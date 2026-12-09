@@ -206,7 +206,10 @@ describe("stack-ts rule packages", () => {
         encoding: "utf8",
       })
         .split("\0")
-        .filter((f) => f !== "");
+        // Repo-specific: third-party vendored markdown is not ours to cap. The shipped rule must
+        // not exclude vendor/ (user projects' vendor/ dirs have to stay checked); M2-08 excludes
+        // this path for the repo's own run through repo-level config.
+        .filter((f) => f !== "" && !f.startsWith("packages/stack-ts/vendor/"));
       expect(tracked.length).toBeGreaterThan(10);
       const rule = await load();
       const report = await Effect.runPromise(
