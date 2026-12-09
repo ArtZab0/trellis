@@ -11,4 +11,4 @@ export type {
   StageSummary,
 } from "./stage.js";
 
-export { unmeasured } from "./unmeasured.js";
+export { unmeasured, unmeasuredDigest } from "./unmeasured.js";

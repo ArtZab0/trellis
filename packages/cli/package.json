@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@trellis/core": "workspace:*",
+    "@trellis/gate": "workspace:*",
     "@trellis/github": "workspace:*",
     "@trellis/rules": "workspace:*",
     "@trellis/schema": "workspace:*",

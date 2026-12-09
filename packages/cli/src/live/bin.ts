@@ -4,6 +4,7 @@ import { Effect, FileSystem } from "effect";
 import { commands } from "../commands.js";
 import { runCli } from "../registry.js";
 import { connectGitHub } from "./code-host.js";
+import { liveGate } from "./gate.js";
 import { nodeFileSystem } from "./fs.js";
 
 const output = await Effect.runPromise(
@@ -11,6 +12,7 @@ const output = await Effect.runPromise(
     cwd: process.cwd(),
     connect: connectGitHub(process.cwd()),
     plugins: stackTsOxlintPlugins,
+    gate: liveGate(process.cwd()),
   }).pipe(Effect.provideService(FileSystem.FileSystem, nodeFileSystem)),
 );
 

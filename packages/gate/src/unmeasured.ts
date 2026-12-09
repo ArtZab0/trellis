@@ -1,5 +1,8 @@
 import type { GateReport } from "@trellis/schema";
 
+/** The digest standing in for an input nothing measures yet (for example the gate image). */
+export const unmeasuredDigest = `sha256:${"0".repeat(64)}` as const;
+
 type Unmeasured = Pick<GateReport, "bounds" | "traceability" | "checks" | "trends" | "uncertified">;
 
 /** The values for report fields no stage measures yet (ADR-0020); M3-05 and M3-12 replace them. */

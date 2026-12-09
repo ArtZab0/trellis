@@ -45,6 +45,9 @@ importers:
       '@trellis/core':
         specifier: workspace:*
         version: link:../core
+      '@trellis/gate':
+        specifier: workspace:*
+        version: link:../gate
       '@trellis/github':
         specifier: workspace:*
         version: link:../github
