@@ -49,7 +49,17 @@ export const testRule = (
     const abs = (rel: string) => path.normalize(path.resolve(dir, rel));
     const inputs = new Set([...fixtures.bad, ...fixtures.good].map(abs));
     // Scope is deliberately not applied: fixtures live outside any project scope.
-    const seen = yield* engine.run([loaded], [...inputs], { root: dir });
+    const seen =
+      engine.fixtureRoot === "fixtures"
+        ? [
+            ...(yield* engine.run([loaded], fixtures.bad.map(abs), {
+              root: abs(pkg.fixtures.bad),
+            })),
+            ...(yield* engine.run([loaded], fixtures.good.map(abs), {
+              root: abs(pkg.fixtures.good),
+            })),
+          ]
+        : yield* engine.run([loaded], [...inputs], { root: dir });
     const mine = seen
       .filter((v) => v.rule === pkg.id)
       .map((v) => ({ ...v, message: renderMessage(loaded.message, v.message) }));
