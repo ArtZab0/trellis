@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { Brand, Effect, FileSystem, Option, PlatformError } from "effect";
 
 /** Stamps a byte count with the `ByteSize` brand the FileSystem service uses for sizes. */
@@ -28,6 +37,11 @@ export const nodeFileSystem = FileSystem.makeNoop({
   makeDirectory: (path, options) =>
     attempt("makeDirectory", path, () => {
       mkdirSync(path, { recursive: options?.recursive ?? false });
+    }),
+  readLink: (path) => attempt("readLink", path, () => readlinkSync(path)),
+  rename: (from, to) =>
+    attempt("rename", from, () => {
+      renameSync(from, to);
     }),
   stat: (path) =>
     attempt("stat", path, () => {

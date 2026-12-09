@@ -146,22 +146,24 @@ const coveredFiles = (covered: Covered, rule: string): ReadonlySet<string> =>
 /**
  * Compares located violations with each rule's baseline (a rule without one has an empty
  * baseline). A violation whose hash is not in the baseline is new; the rule fails if any is.
- * A baseline entry is `fixed` only if its file is in the rule's `covered` files (`report.covered`);
- * entries in uncovered files, and baselines of rules absent from `covered`, are kept, and still
+ * A baseline entry is `fixed` if its file is not in `present` (deleted or moved), or if its file
+ * is in the rule's `covered` files (`report.covered`) and the hash is gone;
+ * entries in present but uncovered files, and baselines of rules absent from `covered`, are kept, and still
  * count. So a pass means `count <= baselineCount`. Results are sorted by rule id.
  */
 export const applyBaselines = (
   located: ReadonlyArray<LocatedViolation>,
   rules: ReadonlyArray<LoadedRule>,
   covered: Covered,
+  present: ReadonlySet<string>,
 ): ReadonlyArray<RatchetResult> =>
   sortedRules(rules).map((rule) => {
     const entries = entriesOf(rule);
     const known = new Set(entries.map((e) => e.hash));
     const files = coveredFiles(covered, rule.pkg.id);
     const mine = located.filter((l) => l.violation.rule === rule.pkg.id);
-    const present = new Set(mine.map((l) => l.hash));
-    const kept = entries.filter((e) => !files.has(e.file));
+    const here = new Set(mine.map((l) => l.hash));
+    const kept = entries.filter((e) => present.has(e.file) && !files.has(e.file));
     const newViolations = mine.filter((l) => !known.has(l.hash)).map((l) => l.violation);
     return {
       rule: rule.pkg.id,
@@ -169,7 +171,7 @@ export const applyBaselines = (
       count: kept.length + mine.length,
       newViolations,
       fixed: entries
-        .filter((e) => files.has(e.file) && !present.has(e.hash))
+        .filter((e) => !present.has(e.file) || (files.has(e.file) && !here.has(e.hash)))
         .map((e) => e.hash)
         .sort(cmp),
       verdict: newViolations.length === 0 ? "pass" : "fail",
@@ -188,8 +190,8 @@ const wouldGrow = (grown: ReadonlyArray<Violation>) => {
 };
 
 /**
- * The shrunk baseline of every rule that has one: fixed locations (covered file, hash gone)
- * removed, order kept, `count` lowered to match. Entries in uncovered files and baselines of rules
+ * The shrunk baseline of every rule that has one: fixed locations (file not in `present`, or
+ * covered file with the hash gone) removed, order kept, `count` lowered to match. Entries in uncovered files and baselines of rules
  * that did not run are returned unchanged. Never adds a hash: if any rule has a new violation the
  * result is `BaselineWouldGrow` naming them. Callers write only baselines that differ from the
  * loaded ones.
@@ -198,8 +200,9 @@ export const rebaseline = (
   located: ReadonlyArray<LocatedViolation>,
   rules: ReadonlyArray<LoadedRule>,
   covered: Covered,
+  present: ReadonlySet<string>,
 ): Effect.Effect<ReadonlyArray<Baseline>, BaselineWouldGrow> => {
-  const grown = applyBaselines(located, rules, covered).flatMap((r) => r.newViolations);
+  const grown = applyBaselines(located, rules, covered, present).flatMap((r) => r.newViolations);
   if (grown.length > 0) return Effect.fail(wouldGrow(grown));
   const now = new Set(located.map((l) => l.hash));
   return Effect.succeed(
@@ -207,7 +210,7 @@ export const rebaseline = (
       if (Option.isNone(rule.baseline)) return [];
       const files = coveredFiles(covered, rule.pkg.id);
       const locations = rule.baseline.value.locations.filter(
-        (l) => !files.has(l.file) || now.has(l.hash),
+        (l) => present.has(l.file) && (!files.has(l.file) || now.has(l.hash)),
       );
       return [{ ...rule.baseline.value, count: locations.length, locations }];
     }),

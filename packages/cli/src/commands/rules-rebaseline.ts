@@ -9,22 +9,49 @@ const Args = Schema.Struct({
   rules: Schema.optionalKey(Schema.String),
 });
 
-/** Directories never listed: dependencies, build output and tool state. */
-const skipped: ReadonlySet<string> = new Set(["node_modules", "dist", ".git", ".turbo", ".claude"]);
+/** Directories never listed, at any depth: dependencies, build output, tool state and coverage. */
+const skipped: ReadonlySet<string> = new Set([
+  "node_modules",
+  "dist",
+  ".git",
+  ".turbo",
+  ".claude",
+  "coverage",
+  ".vitest",
+]);
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const config = (message: string) => new ConfigError({ message });
 
-/**
- * Every file under `root` (root-relative posix paths, sorted), skipping `skipped` directories.
- * An entry that cannot be listed as a directory is taken to be a file; the engines then report
- * it if it cannot be read.
- */
-const listFiles = (
+type Fs = FileSystem.FileSystem;
+
+/** The files under one directory entry: none for a symbolic link (never followed) or a special file. */
+const entryFiles = (
   root: string,
-  rel = "",
-): Effect.Effect<ReadonlyArray<string>, ConfigError, FileSystem.FileSystem> =>
+  entry: string,
+): Effect.Effect<ReadonlyArray<string>, ConfigError, Fs> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = `${root}/${entry}`;
+    const isLink = yield* fs.readLink(path).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
+    if (isLink) return [];
+    const info = yield* fs
+      .stat(path)
+      .pipe(Effect.mapError((e) => config(`cannot read ${path}: ${e.message}`)));
+    if (info.type === "File") return [entry];
+    return info.type === "Directory" ? yield* listFiles(root, entry) : [];
+  });
+
+/**
+ * Every file under `root` (root-relative posix paths, sorted), skipping `skipped` directories and
+ * symbolic links (neither followed nor listed, so a broken link is ignored). A directory that
+ * cannot be listed is a `ConfigError` naming it.
+ */
+const listFiles = (root: string, rel = ""): Effect.Effect<ReadonlyArray<string>, ConfigError, Fs> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const here = rel === "" ? root : `${root}/${rel}`;
@@ -33,12 +60,7 @@ const listFiles = (
       .pipe(Effect.mapError((e) => config(`cannot list ${here}: ${e.message}`)));
     const nested = yield* Effect.forEach(
       [...names].filter((n) => !skipped.has(n)).sort(cmp),
-      (name) =>
-        Effect.gen(function* () {
-          const entry = rel === "" ? name : `${rel}/${name}`;
-          const children = yield* Effect.result(listFiles(root, entry));
-          return Result.isSuccess(children) ? children.success : [entry];
-        }),
+      (name) => entryFiles(root, rel === "" ? name : `${rel}/${name}`),
     );
     return nested.flat();
   });
@@ -84,14 +106,18 @@ const summary = (changes: ReadonlyArray<Change>, baselines: number): Report => (
   json: { changed: changes.map((c) => ({ ...c })) },
 });
 
-/** Writes each baseline whose content differs from the loaded one; returns what changed. */
+/**
+ * Writes each baseline whose content differs from the loaded one (to `<path>.tmp`, then a
+ * rename); returns what changed. A failure names the baselines already written.
+ */
 const writeChanged = (
   rules: ReadonlyArray<LoadedRule>,
   shrunk: ReadonlyArray<Baseline>,
-): Effect.Effect<ReadonlyArray<Change>, ConfigError, FileSystem.FileSystem> =>
+): Effect.Effect<ReadonlyArray<Change>, ConfigError, Fs> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const changes: Change[] = [];
+    const written: string[] = [];
     for (const next of shrunk) {
       const rule = rules.find((r) => r.pkg.id === next.rule);
       if (rule === undefined || Option.isNone(rule.baseline) || rule.pkg.baseline === undefined) {
@@ -99,9 +125,14 @@ const writeChanged = (
       }
       if (canonical(rule.baseline.value) === canonical(next)) continue;
       const path = `${rule.dir}/${rule.pkg.baseline}`;
-      yield* fs
-        .writeFileString(path, canonical(next))
-        .pipe(Effect.mapError((e) => config(`cannot write ${path}: ${e.message}`)));
+      const done = written.length === 0 ? "none" : written.join(", ");
+      yield* fs.writeFileString(`${path}.tmp`, canonical(next)).pipe(
+        Effect.andThen(fs.rename(`${path}.tmp`, path)),
+        Effect.mapError((e) =>
+          config(`cannot write ${path}: ${e.message}. Baselines already written: ${done}.`),
+        ),
+      );
+      written.push(path);
       changes.push({ rule: next.rule, before: rule.baseline.value.count, after: next.count });
     }
     return changes.sort((a, b) => cmp(a.rule, b.rule));
@@ -122,7 +153,9 @@ const rebaselineAll = (
     const files = yield* listFiles(root);
     const report = yield* mapped(runRules(loaded.rules, files, { root }));
     const located = yield* mapped(locate(report, root));
-    const result = yield* Effect.result(rebaseline(located, loaded.rules, report.covered));
+    const result = yield* Effect.result(
+      rebaseline(located, loaded.rules, report.covered, new Set(files)),
+    );
     if (Result.isFailure(result)) return growth(result.failure.violations);
     const changes = yield* writeChanged(loaded.rules, result.success);
     return summary(changes, result.success.length);
@@ -141,13 +174,14 @@ export const rulesRebaselineCommand = defineCommand({
     Effect.gen(function* () {
       const path = yield* Path.Path;
       const root = path.resolve(context.cwd, args.root ?? ".");
+      const given = (args.rules ?? "").split(",").filter((d) => d !== "");
+      if (args.rules !== undefined && given.length === 0) {
+        return yield* config("trellis rules rebaseline: --rules needs at least one directory");
+      }
       const dirs =
         args.rules === undefined
           ? [`${root}/rules`, `${root}/packages/stack-ts/rules`]
-          : args.rules
-              .split(",")
-              .filter((d) => d !== "")
-              .map((d) => path.resolve(context.cwd, d));
+          : given.map((d) => path.resolve(context.cwd, d));
       return yield* rebaselineAll(root, dirs);
     }).pipe(Effect.provide(Path.layer)),
 });
