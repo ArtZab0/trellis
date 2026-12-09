@@ -14,3 +14,4 @@ Anything else: open an issue labelled `needs-human` with the package name, purpo
 
 - 2026-12-09 (ADR-0018, accepted): `typescript`, `eslint`, `typescript-eslint`, `@ast-grep/napi` and `dependency-cruiser` may also be **runtime** dependencies of `@trellis/rules` only, because its engine adapters call them in-process. They are pinned to the versions in the root `package.json`, and no other package may take them at runtime.
 - 2026-12-09 (ADR-0019, accepted): `oxlint` and `@oxlint/plugins` (both exact `1.78.0`) may be runtime dependencies of `@trellis/rules` only, run from `packages/rules/src/live/`.
+- 2026-12-09 (M2-09): `@oxlint/plugins` 1.78.0 (exact) is also a runtime dependency of `@trellis/stack-ts`, because the vendored anti-slop plugins import it and Node resolves it from the vendor path.

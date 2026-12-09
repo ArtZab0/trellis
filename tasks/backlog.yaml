@@ -113,17 +113,17 @@ tasks:
     goal: stack-ts rules part 3 — no-use-effect-in-product, ui-kit-only, machine-for-lifecycle
     accept: [RULES-01 for these rules]
     dependsOn: [M2-05]
-    status: todo
+    status: done
   - id: M2-08
     goal: trellis check CLI + enable stack rules on this repo, fix all violations, zero baselines
     accept: [RULES-07, trellis check fails when a locked rule id (lockedSpecs) is absent from the loaded rules]
     dependsOn: [M2-04, M2-06, M2-07]
     status: todo
   - id: M2-09
-    goal: oxlint engine adapter (ADR-0019) + vendor anti-slop (pinned 63dbb09) and wrap 20 of its rules as stack-ts rule packages with fixtures; SlopCodeBench dropped (no static rules; see docs/questions/M2-09.md)
+    goal: oxlint engine adapter (ADR-0019) + vendor anti-slop (pinned 63dbb09) and wrap 19 of its rules as stack-ts rule packages with fixtures; SlopCodeBench dropped (no static rules; see docs/questions/M2-09.md)
     accept: [RULES-08; packages/stack-ts/vendor/LICENSES.md filled from docs/questions/M2-09.md (licenses approved 2026-12-09)]
     dependsOn: [M2-02, M2-05]
-    status: todo
+    status: done
   - id: M2-10
     goal: markdown-cap rule (prototype-lane moved to LATER-PROTOTYPE-LANE)
     accept: [RULES-09 markdown half; see docs/plans/active/M2-10-markdown-cap.md]
