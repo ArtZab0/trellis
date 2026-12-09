@@ -83,7 +83,9 @@ const report = (changes: ReadonlyArray<readonly [string, Change]>): Report => {
   };
 };
 
-const basename = (path: string): string => path.split("/").filter(Boolean).pop() ?? "project";
+/** Last non-empty path segment of `path`, or "project" when there is none. */
+export const basename = (path: string): string =>
+  path.split("/").filter(Boolean).pop() ?? "project";
 
 /** `trellis init`: lays out a Trellis project. Never overwrites a file; running it twice changes nothing. */
 export const initCommand = defineCommand({
