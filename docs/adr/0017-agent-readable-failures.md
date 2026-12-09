@@ -1,6 +1,6 @@
 # ADR-0017: Agent-readable failure reports in GateReport
 
-Status: Proposed (M3-13; a human accepts or rejects before M3-01 builds it)
+Status: Accepted (2026-12-09)
 
 ## Decision
 
