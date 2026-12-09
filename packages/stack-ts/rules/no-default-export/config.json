@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "ExportDefaultDeclaration",
+        "message": "default export is banned"
+      },
+      {
+        "selector": "ExportNamedDeclaration > ExportSpecifier[exported.name='default']",
+        "message": "default export is banned"
+      },
+      {
+        "selector": "ExportAllDeclaration[exported.name='default']",
+        "message": "default export is banned"
+      }
+    ]
+  }
+}

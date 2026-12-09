@@ -1,0 +1,15 @@
+{
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "ClassDeclaration[superClass][superClass.type!='CallExpression']:not([superClass.object.name='Data'][superClass.property.name='Class'])",
+        "message": "class inheritance is banned"
+      },
+      {
+        "selector": "ClassExpression[superClass][superClass.type!='CallExpression']:not([superClass.object.name='Data'][superClass.property.name='Class'])",
+        "message": "class inheritance is banned"
+      }
+    ]
+  }
+}

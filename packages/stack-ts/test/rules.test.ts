@@ -42,6 +42,21 @@ describe("stack-ts rule packages", () => {
     expect(flagged).toEqual(["src/a.mts", "src/b.cts"]);
   });
 
+  it("scope: no-null skips src/live but flags other src files", async () => {
+    const root = mkdtempSync(join(tmpdir(), "stack-ts-null-"));
+    mkdirSync(join(root, "src", "live"), { recursive: true });
+    const files = ["src/live/x.ts", "src/x.ts"];
+    for (const f of files) writeFileSync(join(root, f), "export const n = null;\n");
+    const report = await Effect.runPromise(
+      Effect.gen(function* () {
+        const loaded = yield* loadRules([rulesDir]);
+        const rules = loaded.rules.filter((r) => r.pkg.id === "no-null");
+        return yield* runRules(rules, files, { root });
+      }).pipe(Effect.provide(layer)),
+    );
+    expect([...new Set(report.violations.map((v) => v.file))]).toEqual(["src/x.ts"]);
+  });
+
   for (const id of ids) {
     it(`testRule passes for ${id}`, async () => {
       const loaded = await Effect.runPromise(loadAll);
