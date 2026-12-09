@@ -32,3 +32,9 @@ same code run under production, test and deterministic simulation unchanged.
   - **`null` in domain types:** this means every `null` (type or value) in `src/**` outside `src/live/**`, where external APIs hand it in. `live/` converts it to `Option`.
   - **`as const`** stays allowed. Every other `as` and `<T>x` assertion is banned.
   - **Default exports** are banned in `src/**`. Tool config files outside `src/` (e.g. `eslint.config.js`) are out of scope.
+- 2026-12-09 (M2-06, approved by the owner):
+  - **Store modules:** `let` is allowed only in files named `*.store.{ts,tsx}`. Every other `let` is banned, loop counters included.
+  - **Barrel re-exports of `live/`:** a module outside `live/` may not re-export from a `live/` path (`export … from "./live/…"`). Layers are wired where they are used.
+  - **Ambient I/O** outside `src/live/**` means: `node:`/Node built-in imports, `fetch`, `Date.now()`, a `new Date()` with no arguments, `Math.random`, and `process.env`.
+  - **Schema at the boundary** is enforced syntactically for now: no `JSON.parse` and no `process.env` outside `src/live/**`. Code uses `Schema.parseJson`/`Schema.decode*`. HTTP handler and DB-row checks come with the first such code.
+  - **Suppressions** (`no-suppressions`, `no-focused-tests`) apply to every TS file, tests included. Weakening either package (an `allow`, a `scope.exclude`, a narrowed `scope.include`, a baseline, or another package reusing its id) is a load error (RULES-05).

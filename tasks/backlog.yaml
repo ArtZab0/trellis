@@ -106,7 +106,7 @@ tasks:
     status: todo
   - id: M2-06
     goal: stack-ts rules part 2 — no-ambient-io, no-suppressions, comment-policy, size-limits, schema-at-boundary, no-let-outside-stores, no-live-barrel (owns RULES-05, moved from M2-02; the last two are ADR-0002 bans not covered by M2-05)
-    accept: [RULES-01 for these rules]
+    accept: [RULES-01 for these rules; RULES-05]
     dependsOn: [M2-05]
     status: todo
   - id: M2-07
@@ -122,16 +122,16 @@ tasks:
   - id: M2-09
     goal: oxlint engine adapter + vendor anti-slop rules (pinned commit) wrapped as rule packages with fixtures; port TypeScript-applicable SlopCodeBench rules
     accept: [RULES-08; packages/stack-ts/vendor/LICENSES.md filled from docs/questions/M2-09.md (licenses approved 2026-12-09)]
-    dependsOn: [M2-02]
+    dependsOn: [M2-02, M2-05]
     status: todo
   - id: M2-10
-    goal: markdown-cap and prototype-lane rules
-    accept: [RULES-09]
+    goal: markdown-cap rule (prototype-lane moved to LATER-PROTOTYPE-LANE)
+    accept: [RULES-09 markdown half; see docs/plans/active/M2-10-markdown-cap.md]
     dependsOn: [M2-02]
     status: todo
   - id: M2-11
-    goal: Residue rules — flag leftover agent scaffolding (stub/placeholder returns, `TODO implement` markers, skipped or `.only` tests, unused new exports); review aislop's rule list (license check first, as in M2-09) for further candidates such as hallucinated imports and hardcoded values
-    accept: [each residue rule has bad/good fixtures; candidates taken or rejected are listed with a reason in the rule package README]
+    goal: Residue rules (narrowed 2026-12-09) — empty function bodies, placeholder bodies, unresolvable imports; `.skip`/`.only`/TODO are already covered by M2-06; unused exports and hardcoded values rejected with reasons; aislop used for ideas only (no code copied)
+    accept: [each residue rule has bad/good fixtures; candidates taken or rejected are listed with a reason in the stack-ts README; see docs/plans/active/M2-11-residue-rules.md]
     dependsOn: [M2-02]
     status: todo
 
@@ -208,6 +208,11 @@ tasks:
     status: todo
 
   # ---------- Later candidates (the planner places these when it expands their milestone) ----------
+  - id: LATER-PROTOTYPE-LANE
+    goal: prototype-lane rule — code under constitution.prototypes.globs is reachable only behind a flag check and is never imported from certified code; needs a feature-flag adapter and a definition of "certified zone" first
+    accept: [RULES-09 prototype half]
+    dependsOn: [a feature-flag adapter task]
+    status: todo
   - id: LATER-SEMGREP
     goal: semgrep engine adapter (CLI via Process, pinned in the gate image, recorded-output unit tests) — build when the first rule needs dataflow/taint matching
     accept: [RULES-02 for semgrep; one sample rule with fixtures]
