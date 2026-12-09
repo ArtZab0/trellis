@@ -136,6 +136,63 @@ describe("exported scope", () => {
   });
 });
 
+describe("review round 2", () => {
+  it.each([
+    "/* explanation\n * @ts-expect-error */",
+    "/**\n * why\n * @ts-ignore\n */",
+    "/* a\n   @ts-ignore */",
+  ])("%j: a TS marker on the last line of a block comment is a directive", async (c) => {
+    const text = `${c}\nexport {};\n`;
+    expect(await spots("suppressions", text)).toEqual([[1, 1]]);
+    expect(await spots("comments", text)).toEqual([]);
+  });
+
+  it("a TS marker on a middle line, or another marker on the last line, is prose", async () => {
+    for (const c of ["/* a\n @ts-ignore\n b */", "/* a\n eslint-disable */"]) {
+      expect(await spots("suppressions", `${c}\nexport {};\n`)).toEqual([]);
+    }
+  });
+
+  it("/**/ is not a JSDoc", async () => {
+    expect(await spots("comments", "/**/\nexport const a = 1;\n")).toEqual([[1, 1]]);
+  });
+
+  it("accepts a /*! Copyright banner as a license header", async () => {
+    expect(await spots("comments", "/*! Copyright 2026 X */\nexport {};\n")).toEqual([]);
+    expect(await spots("comments", "/*!\n * (c) 2026 X\n */\nexport {};\n")).toEqual([]);
+  });
+
+  it("strips * only from block comments, so an allow prefix with * matches a line comment", async () => {
+    const text = "// * item\n/* * other */\nexport {};\n";
+    expect(await spots("comments", text, ["* item"])).toEqual([[2, 1]]);
+    expect(await spots("comments", "// item\nexport {};\n", ["* item"])).toEqual([[1, 1]]);
+  });
+
+  it.each([
+    '/* eslint no-console: "off", quotes: [2, "double"] */',
+    "/*eslint semi:0*/",
+    "/* eslint eqeqeq: error */",
+    "/* eslint foo: [1] */",
+  ])("%s is an eslint inline config", async (c) => {
+    expect(await spots("suppressions", `${c}\nexport {};\n`)).toEqual([[1, 1]]);
+  });
+
+  it("prose starting with eslint is not an inline config", async () => {
+    const text = "/* eslint rules: how we configure it */\nexport {};\n";
+    expect(await spots("suppressions", text)).toEqual([]);
+    expect(await spots("comments", text)).toEqual([[1, 1]]);
+  });
+
+  it.each([
+    "/* node:coverage ignore next */",
+    "// node:coverage disable",
+    "// node:coverage enable",
+  ])("%s is a directive", async (c) => {
+    expect(await spots("suppressions", `${c}\nexport {};\n`)).toEqual([[1, 1]]);
+    expect(await spots("suppressions", `${c}\nexport {};\n`, ["node:coverage"])).toEqual([]);
+  });
+});
+
 describe("empty JSDoc", () => {
   it.each(["/** */", "/***/", "/**\n *\n */", "/**\n * \n * \n */"])(
     "does not count %j as documentation",

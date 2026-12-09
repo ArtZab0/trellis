@@ -18,6 +18,7 @@ export const MARKERS = [
   "stryker-disable",
   "jscpd:ignore-start",
   "jscpd:ignore-end",
+  "node:coverage",
   "tslint:disable",
   "deno-lint-ignore",
 ] as const;

@@ -14,8 +14,24 @@ interface Comment {
   readonly text: string;
 }
 
-/** The comment without its opening `//`, `///`, `/*` or `/**` and the leading whitespace and `*`s. */
-const body = (c: Comment): string => c.text.replace(/^(?:\/\/+|\/\*+)[\s*]*/, "");
+/**
+ * The comment without its opener and the whitespace after it. A line comment loses `//` or
+ * `///` only. A block comment loses `/*`, `/**` or a `/*!` banner mark, then whitespace and `*`s.
+ */
+const body = (c: Comment): string =>
+  c.text.startsWith("//")
+    ? c.text.replace(/^\/\/\/?\s*/, "")
+    : c.text.replace(/^\/\*+!?[\s*]*/, "");
+
+/** The last non-empty line of a block comment without leading whitespace, `*`, `/` and the closing `*\/`. */
+const lastLine = (c: Comment): string =>
+  c.text
+    .split("\n")
+    .map((l) => l.replace(/^[\s*/]+/, "").replace(/\s*\*\/$/, ""))
+    .filter((l) => l !== "")
+    .at(-1) ?? "";
+
+const TS_LAST_LINE: ReadonlyArray<Marker> = ["@ts-ignore", "@ts-expect-error"];
 
 /**
  * How each marker is recognized: as a directive, i.e. at the start of the comment body, the way
@@ -23,7 +39,7 @@ const body = (c: Comment): string => c.text.replace(/^(?:\/\/+|\/\*+)[\s*]*/, ""
  */
 const DIRECTIVE: Readonly<Record<Marker, RegExp>> = {
   "eslint-disable": /^eslint-disable(?!\w)/,
-  "eslint-config": /^eslint\s+[^\s:]+\s*:/,
+  "eslint-config": /^eslint\s+[^\s:]+\s*:\s*["']?(?:(?:off|warn|error|[012])(?!\w)|\[)/,
   "@ts-ignore": /^@ts-ignore(?![\w-])/,
   "@ts-expect-error": /^@ts-expect-error(?![\w-])/,
   "@ts-nocheck": /^@ts-nocheck(?![\w-])/,
@@ -36,6 +52,7 @@ const DIRECTIVE: Readonly<Record<Marker, RegExp>> = {
   "stryker-disable": /^Stryker\s+disable(?!\w)/,
   "jscpd:ignore-start": /^jscpd:ignore-start(?![\w-])/,
   "jscpd:ignore-end": /^jscpd:ignore-end(?![\w-])/,
+  "node:coverage": /^node:coverage(?![\w-])/,
   "tslint:disable": /^tslint:disable(?!\w)/,
   "deno-lint-ignore": /^deno-lint-ignore(?!\w)/,
 };
@@ -44,7 +61,12 @@ const DIRECTIVE: Readonly<Record<Marker, RegExp>> = {
 const markersIn = (c: Comment): ReadonlyArray<Marker> => {
   const text = body(c);
   const block = c.text.startsWith("/*");
-  return MARKERS.filter((m) => DIRECTIVE[m].test(text) && (block || m !== "eslint-config"));
+  const last = block ? lastLine(c) : "";
+  return MARKERS.filter(
+    (m) =>
+      (DIRECTIVE[m].test(text) && (block || m !== "eslint-config")) ||
+      (TS_LAST_LINE.includes(m) && DIRECTIVE[m].test(last)),
+  );
 };
 
 /** Comments in the trivia that starts at `pos`: the rest of the line, then the following lines. */
@@ -88,6 +110,7 @@ const isExported = (n: ts.Node): boolean =>
 
 /** A JSDoc block with nothing but whitespace and `*`s in it. */
 const isEmptyDoc = (text: string): boolean =>
+  text.length < 5 ||
   text
     .slice(3)
     .replace(/\*\/$/, "")
