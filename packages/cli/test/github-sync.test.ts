@@ -64,6 +64,20 @@ describe("CLI-03 trellis github sync", () => {
     expect(fake.calls.slice(before)).toEqual([]);
   });
 
+  it("does not write CODEOWNERS behind an active ruleset; warns with a PR hint and exits 1", async () => {
+    const files = await project();
+    const fake = recordedFake("acme/acme", { appPermissions: requiredAppPermissions });
+    await run(files, ["github", "sync"], fake);
+    await Effect.runPromise(fake.host.writeFile("CODEOWNERS", "* @someone\n", "hand edit"));
+    const before = fake.calls.length;
+    const out = await run(files, ["github", "sync"], fake);
+    expect(out.exitCode).toBe(1);
+    expect(out.stdout).toContain("warning: codeowners CODEOWNERS");
+    expect(out.stdout).toContain("trellis init");
+    expect(out.stdout).toContain("PR");
+    expect(fake.calls.slice(before).map((c) => c.op)).not.toContain("writeFile");
+  });
+
   it("warns about app permissions it cannot fix and exits 1", async () => {
     const out = await run(
       await project(),

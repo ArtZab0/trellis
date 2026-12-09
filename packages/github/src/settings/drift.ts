@@ -68,18 +68,32 @@ const labelDrift = (host: CodeHostShape, want: DesiredSettings) =>
     ),
   );
 
+/** An active ruleset already guards the default branch, so a direct commit would be rejected. */
+const branchProtected = (host: CodeHostShape, want: DesiredSettings) =>
+  host
+    .listRulesets()
+    .pipe(
+      Effect.map((rulesets) =>
+        rulesets.some((r) => r.name === want.ruleset.name && r.enforcement === "active"),
+      ),
+    );
+
 const codeownersDrift = (host: CodeHostShape, want: DesiredSettings) =>
-  host.readFile("CODEOWNERS").pipe(
+  Effect.all([host.readFile("CODEOWNERS"), branchProtected(host, want)]).pipe(
     Effect.map(
-      (file): ReadonlyArray<Drift> =>
+      ([file, protectedBranch]): ReadonlyArray<Drift> =>
         Option.isSome(file) && file.value === want.codeowners
           ? []
           : [
               {
                 kind: "codeowners",
                 subject: "CODEOWNERS",
-                detail: Option.isSome(file) ? "does not match the constitution" : "missing",
-                fixable: true,
+                detail: `${Option.isSome(file) ? "does not match the constitution" : "missing"}${
+                  protectedBranch
+                    ? "; the default branch is protected, so regenerate it with `trellis init` and merge it through a PR"
+                    : ""
+                }`,
+                fixable: !protectedBranch,
               },
             ],
     ),
@@ -140,9 +154,11 @@ export const applySettings = (
   Effect.gen(function* () {
     const results: Array<readonly [string, "created" | "updated" | "unchanged"]> = [];
     // CODEOWNERS goes first: once the ruleset requires pull requests on the default branch, a
-    // direct commit to it is rejected.
-    const message = "Update CODEOWNERS from .trellis/constitution.yaml (trellis github sync)";
-    results.push(["CODEOWNERS", yield* host.writeFile("CODEOWNERS", want.codeowners, message)]);
+    // direct commit to it is rejected. If that ruleset is already active, leave it as drift.
+    if (!(yield* branchProtected(host, want))) {
+      const message = "Update CODEOWNERS from .trellis/constitution.yaml (trellis github sync)";
+      results.push(["CODEOWNERS", yield* host.writeFile("CODEOWNERS", want.codeowners, message)]);
+    }
     for (const label of want.labels) {
       results.push([`label ${label.name}`, yield* host.upsertLabel(label)]);
     }
