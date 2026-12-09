@@ -26,6 +26,7 @@ const pkg: RulePackage = {
 const loaded: LoadedRule = {
   dir,
   pkg,
+  message: { headline: "Headline.", fix: "do the fix.", body: "" },
   configText: Option.none(),
   baseline: Option.none(),
   fixtures: {
@@ -84,7 +85,11 @@ describe("testRule", () => {
     ]);
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.failures).toEqual([
-      { file: "fixtures/good/a.ts", expected: "no-violation", violations: [good] },
+      {
+        file: "fixtures/good/a.ts",
+        expected: "no-violation",
+        violations: [{ ...good, message: "Headline. (no) Fix: do the fix." }],
+      },
     ]);
   });
 

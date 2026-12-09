@@ -70,6 +70,7 @@ const memRule = (id: string, engineId: "trellis" | "eslint", config: string): Lo
     fixtures: { bad: "fixtures/bad", good: "fixtures/good" },
     config: "config",
   },
+  message: { headline: "Headline.", fix: "do the fix.", body: "" },
   configText: Option.some(config),
   baseline: Option.none(),
   fixtures: { bad: [], good: [] },
@@ -174,16 +175,14 @@ describe("trellis engine boundaries", () => {
     expect(places(out)).toEqual([[1, text.indexOf("=>") + 1]]);
   });
 
-  it("skips other files silently and reports under the rule id with a placeholder message", async () => {
+  it("skips other files silently and reports under the rule id with an empty detail", async () => {
     const rule = memRule("max-p", "trellis", cfg("params", 1));
     const out = await inMemory(trellisEngine, rule, {
       "/a.js": "function f(a, b) {}",
       "/b.json": "{}",
       "/c.mts": "function f(a, b) {}",
     });
-    expect(out.map((v) => [v.rule, v.file, v.message])).toEqual([
-      ["max-p", "/c.mts", "see message.md of rule max-p"],
-    ]);
+    expect(out.map((v) => [v.rule, v.file, v.message])).toEqual([["max-p", "/c.mts", ""]]);
   });
 });
 

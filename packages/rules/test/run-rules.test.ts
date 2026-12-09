@@ -28,6 +28,7 @@ const loaded = (
 ): LoadedRule => ({
   dir: `/rules/${id}`,
   pkg: { ...pkg(id, engine), scope },
+  message: { headline: "Headline.", fix: "do the fix.", body: "" },
   configText: Option.none(),
   baseline: Option.none(),
   fixtures: { bad: [], good: [] },

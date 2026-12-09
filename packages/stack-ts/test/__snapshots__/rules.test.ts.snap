@@ -1,0 +1,49 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-any 1`] = `
+[
+  "Do not use \`any\`. Fix: use a precise type, or \`unknown\` plus an Effect Schema decode.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-default-export 1`] = `
+[
+  "Do not use a default export. Fix: use a named export, e.g. \`export const x = ...\` instead of \`export default x\`.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-enum 1`] = `
+[
+  "Do not declare an \`enum\`. Fix: replace \`enum E { A, B }\` with \`type E = "A" | "B"\`.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-inheritance 1`] = `
+[
+  "Do not use class inheritance. Fix: compose instead of \`extends Base\`; for errors and tags extend a factory call such as \`Data.TaggedError("X")<{...}>\`.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-non-null-assertion 1`] = `
+[
+  "Do not use the non-null assertion \`!\` or definite assignment \`x!: T\`. Fix: model absence with \`Option\` and handle both cases, or narrow with a check; initialise fields in the constructor.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-null 1`] = `
+[
+  "Do not use \`null\`. Fix: use \`Option.none()\` / \`Option.some(x)\`, or \`undefined\` for an optional field.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-throw 1`] = `
+[
+  "Do not \`throw\`. Fix: return a typed error with \`Effect.fail(new XError(...))\`, where XError extends \`Data.TaggedError\`.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-type-assertion 1`] = `
+[
+  "Do not use \`as T\` or \`<T>x\` type assertions (\`as const\` is allowed). Fix: parse the value with an Effect Schema, or narrow it with a type guard.",
+]
+`;

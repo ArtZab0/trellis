@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { engines, loadRules, runRules, testRule } from "@trellis/rules";
@@ -73,6 +73,29 @@ describe("stack-ts rule packages", () => {
     const flagged = await flaggedBy("no-enum", { "src/x.d.ts": "declare enum E { A }\n" });
     expect(flagged).toEqual(["src/x.d.ts"]);
   });
+
+  for (const id of ids) {
+    it(`RULES-06 renders the violation messages for ${id}`, async () => {
+      const loaded = await Effect.runPromise(loadAll);
+      const rule = loaded.rules.find((r) => r.pkg.id === id);
+      expect(rule).toBeDefined();
+      if (rule === undefined) return;
+      // The bad fixtures are copied under <root>/src so the rule's own scope applies, as in a project.
+      const root = mkdtempSync(join(tmpdir(), "stack-ts-messages-"));
+      const files = rule.fixtures.bad.map((f, i) => {
+        const dest = join("src", `f${String(i)}`, basename(f));
+        mkdirSync(join(root, "src", `f${String(i)}`), { recursive: true });
+        copyFileSync(join(rule.dir, f), join(root, dest));
+        return dest;
+      });
+      const report = await Effect.runPromise(
+        runRules([rule], files, { root }).pipe(Effect.provide(layer)),
+      );
+      const messages = [...new Set(report.violations.map((v) => v.message))].sort();
+      expect(messages.length).toBeGreaterThan(0);
+      expect(messages).toMatchSnapshot();
+    });
+  }
 
   for (const id of ids) {
     it(`testRule passes for ${id}`, async () => {

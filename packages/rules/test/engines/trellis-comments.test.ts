@@ -17,6 +17,7 @@ const rule = (id: string, config: string): LoadedRule => ({
     fixtures: { bad: "fixtures/bad", good: "fixtures/good" },
     config: "config",
   },
+  message: { headline: "Headline.", fix: "do the fix.", body: "" },
   configText: Option.some(config),
   baseline: Option.none(),
   fixtures: { bad: [], good: [] },
@@ -113,7 +114,7 @@ describe("suppressions check", () => {
     expect(await flagged('const s = "\u{1F600}"; // @ts-ignore\n')).toEqual([[1, 17]]);
   });
 
-  it("uses the rule id and the placeholder message", async () => {
+  it("uses the rule id and an empty detail", async () => {
     const fs = { ...diskFs, readFileString: () => Effect.succeed("// @ts-ignore\n") };
     const eng = await Effect.runPromise(
       trellisEngine.pipe(Effect.provideService(FileSystem.FileSystem, fs)),
@@ -121,9 +122,7 @@ describe("suppressions check", () => {
     const out = await Effect.runPromise(
       eng.run([rule("no-sup", '{"check":"suppressions"}')], ["/a.ts"], { root: "/" }),
     );
-    expect(out.map((v) => [v.rule, v.message])).toEqual([
-      ["no-sup", "see message.md of rule no-sup"],
-    ]);
+    expect(out.map((v) => [v.rule, v.message])).toEqual([["no-sup", ""]]);
   });
 });
 
@@ -216,7 +215,7 @@ describe("comments check: violations", () => {
     );
     const out = await Effect.runPromise(eng.run([check("comments")], ["/a.ts"], { root: "/" }));
     expect(out[0]?.message).toContain("must reference an ADR");
-    expect(out[1]?.message).toBe("see message.md of rule r");
+    expect(out[1]?.message).toBe("");
   });
 });
 

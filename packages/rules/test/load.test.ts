@@ -209,11 +209,71 @@ describe("loadRulePackage", () => {
     expect(e.path).toMatch(/no-message\/message\.md$/);
   });
 
+  it("RULES-06 parses message.md into headline, fix and body", async () => {
+    const dir = withMessage(
+      "Do not use\n`any`.\n\nWhy: it hides bugs.\n\nFix: use `unknown`,\nthen decode.\n\nSee ADR-0002.\n",
+    );
+    const r = await run(loadRulePackage(dir));
+    if (r._tag !== "Success") throw new Error("expected a loaded rule");
+    expect(r.success.message).toEqual({
+      headline: "Do not use `any`.",
+      fix: "use `unknown`, then decode.",
+      body: "Why: it hides bugs.\n\nSee ADR-0002.",
+    });
+  });
+
+  it.each([
+    ["no Fix: paragraph", "Do not do that.\n"],
+    ["an empty Fix:", "Do not do that.\n\nFix:\n"],
+    ["no headline before Fix:", "Fix: do this.\n"],
+    ["an empty file", ""],
+  ])("RULES-06 message.md with %s is missing-fix", async (_name, text) => {
+    const e = await failure(run(loadRulePackage(withMessage(text))));
+    expect(e).toMatchObject({ reason: "missing-fix", rule: "no-throw" });
+    expect(e.path).toMatch(/no-throw\/message\.md$/);
+    expect(e.fix).toContain("Fix:");
+  });
+
+  it.each([
+    ["CRLF line endings", "Do not use\r\n`any`.\r\n\r\nFix: use `unknown`.\r\n"],
+    ["a bold Fix:", "# Do not use `any`.\n\n**Fix:** use `unknown`.\n"],
+    ["a bold Fix: with the colon outside", "## Do not use `any`.\n\n**Fix**: use `unknown`.\n"],
+  ])("RULES-06 parses %s", async (_name, text) => {
+    const r = await run(loadRulePackage(withMessage(text)));
+    if (r._tag !== "Success") throw new Error("expected a loaded rule");
+    expect(r.success.message.headline).toBe("Do not use `any`.");
+    expect(r.success.message.fix).toBe("use `unknown`.");
+  });
+
+  it.each([
+    [
+      "two Fix: paragraphs",
+      "Headline.\n\nFix: one.\n\nFix: two.\n",
+      "more than one Fix: paragraph",
+    ],
+    ["a Fix: first paragraph", "Fix: do this.\n\nMore.\n", "headline is missing"],
+    ["a list-item near miss", "Headline.\n\n- Fix: do this.\n", '"- Fix: do this."'],
+    ["a quote near miss", "Headline.\n\n> Fix: do this.\n", '"> Fix: do this."'],
+    ["a spaced near miss", "Headline.\n\nFix : do this.\n", '"Fix : do this."'],
+  ])("RULES-06 message.md with %s names the problem", async (_name, text, said) => {
+    const e = await failure(run(loadRulePackage(withMessage(text))));
+    expect(e).toMatchObject({ reason: "missing-fix" });
+    expect(e.message).toContain(said);
+  });
+
   it("a directory name different from the id is a load error", async () => {
     const e = await failure(load("broken/wrong-dir"));
     expect(e).toMatchObject({ reason: "id-mismatch", rule: "other-id" });
   });
 });
+
+/** Copy of `no-throw` whose message.md holds `text`. */
+const withMessage = (text: string): string => {
+  const dir = join(mkdtempSync(join(tmpdir(), "trellis-rules-")), "no-throw");
+  cpSync(join(fixtures, "valid/no-throw"), dir, { recursive: true });
+  writeFileSync(join(dir, "message.md"), text);
+  return dir;
+};
 
 /** Copy of `no-throw` whose manifest points `config` at `config.json` holding `text` (if given). */
 const withConfig = (text: string | undefined, engine = "eslint"): string => {

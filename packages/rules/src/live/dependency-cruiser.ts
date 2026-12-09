@@ -151,8 +151,7 @@ const toViolations = (
         file,
         line: at.line,
         col: at.col,
-        // Placeholder until RULES-06 loads the message text.
-        message: `see ${rule.pkg.message} of rule ${rule.pkg.id}: ${v.from} imports ${v.to}`,
+        message: `${v.from} imports ${v.to}`,
       },
     ];
   });

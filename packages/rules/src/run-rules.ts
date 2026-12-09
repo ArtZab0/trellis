@@ -1,5 +1,6 @@
 import { Data, Effect, Path } from "effect";
 import { minimatch } from "minimatch";
+import { renderMessage } from "./message.js";
 import { EngineNotRegistered } from "./test-rule.js";
 import { EngineError, Engines, type LoadedRule, type Violation } from "./types.js";
 
@@ -145,7 +146,9 @@ export const runRules = (
       for (const v of seen) {
         const owner = group.find((r) => r.pkg.id === v.rule);
         if (owner === undefined) return yield* unknownRule(id, v);
-        if (matches(owner, rel(v.file))) found.push({ ...v, file: rel(v.file) });
+        if (matches(owner, rel(v.file))) {
+          found.push({ ...v, file: rel(v.file), message: renderMessage(owner.message, v.message) });
+        }
       }
     }
     return {

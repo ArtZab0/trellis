@@ -25,7 +25,7 @@ const found = (rule: string, file: string, line: number, col: number): Violation
   file,
   line,
   col,
-  message: `see message.md of rule ${rule}`,
+  message: "",
 });
 
 /** Findings of one rule in one file. */
@@ -38,7 +38,7 @@ const findings = (
   if (c.check === "comments" || c.check === "suppressions") {
     return commentFindings(facts.source, c).map((f) => ({
       ...found(id, file, f.line, f.col),
-      message: `see message.md of rule ${id}${f.suffix}`,
+      message: f.suffix.replace(/^:\s*/, ""),
     }));
   }
   if (c.check === "file-lines") {

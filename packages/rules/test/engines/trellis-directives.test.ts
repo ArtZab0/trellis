@@ -17,6 +17,7 @@ const rule = (config: object): LoadedRule => ({
     fixtures: { bad: "fixtures/bad", good: "fixtures/good" },
     config: "config",
   },
+  message: { headline: "Headline.", fix: "do the fix.", body: "" },
   configText: Option.some(JSON.stringify(config)),
   baseline: Option.none(),
   fixtures: { bad: [], good: [] },

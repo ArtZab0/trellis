@@ -29,6 +29,7 @@ const rule = (baseline?: Baseline): LoadedRule => {
   return {
     dir: `${ROOT}/rules/${RULE}`,
     pkg,
+    message: { headline: "Headline.", fix: "do the fix.", body: "" },
     configText: Option.none(),
     baseline: Option.fromNullishOr(baseline),
     fixtures: { bad: [], good: [] },

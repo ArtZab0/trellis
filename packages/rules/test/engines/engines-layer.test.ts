@@ -47,6 +47,27 @@ describe("engines layer", () => {
     expect(ids).toEqual(["ast-grep", "dependency-cruiser", "eslint", "trellis"]);
   });
 
+  it("RULES-06 renders one message per engine from message.md plus the engine's detail", async () => {
+    const root = project();
+    const files = ["any", "date", "params", "dep"].map((n) => join(root, "src", `${n}.ts`));
+    const report = await run(
+      Effect.gen(function* () {
+        const rules = yield* Effect.forEach(IDS, (id) => loadRulePackage(join(samples, id)));
+        return yield* runRules(rules, files, { root });
+      }),
+    );
+    expect(report.violations.map((v) => `${v.rule}: ${v.message}`)).toMatchInlineSnapshot(`
+      [
+        "no-explicit-any: Do not use \`any\`; use \`unknown\` and parse at the boundary. Fix: replace \`any\` with \`unknown\` and decode it with an Effect Schema.",
+        "no-explicit-any: Do not use \`any\`; use \`unknown\` and parse at the boundary. Fix: replace \`any\` with \`unknown\` and decode it with an Effect Schema.",
+        "no-new-date: Do not call \`new Date()\`. Read time through the Clock service. Only \`live/\` code may use the real clock. Fix: inject the \`Clock\` service and read the time from it.",
+        "no-new-date: Do not call \`new Date()\`. Read time through the Clock service. Only \`live/\` code may use the real clock. Fix: inject the \`Clock\` service and read the time from it.",
+        "no-src-imports-test: Production code in src/ must not import from test/. Move shared code out of test/ into src/. (src/dep.ts imports test/helper.ts) Fix: move the shared code from \`test/\` into \`src/\` and import it from there.",
+        "max-params: Too many parameters; take one options object. Fix: pass one options object instead of several positional parameters.",
+      ]
+    `);
+  });
+
   it("runRules over the four sample packages reports violations from every engine", async () => {
     const root = project();
     const files = ["any", "date", "params", "dep"].map((n) => join(root, "src", `${n}.ts`));

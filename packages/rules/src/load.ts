@@ -2,6 +2,7 @@ import type { RulePackage } from "@trellis/schema";
 import { loadContract, ruleContract } from "@trellis/core";
 import { Effect, FileSystem, Option, Result } from "effect";
 import { checkBaseline } from "./baseline-load.js";
+import { parseMessage } from "./message.js";
 import {
   Engines,
   type LoadedRule,
@@ -135,7 +136,7 @@ const checkConfig = (
 
 /**
  * Loads `<dir>/rule.yaml` and its fixtures. The directory name must equal the rule `id`, the
- * `message` file must exist, and both `fixtures.bad` and `fixtures.good` must hold files.
+ * `message` file must exist and parse (`missing-fix` without a headline and a `Fix:` paragraph), and both `fixtures.bad` and `fixtures.good` must hold files.
  * If `config` is set, that file must exist and decode through the engine's `decodeConfig`
  * (`invalid-config`). If `baseline` is set, that file must load and pass `checkBaseline`
  * (`invalid-baseline`). Fixture paths are relative to `dir`, sorted.
@@ -167,11 +168,34 @@ export const loadRulePackage = (
         `rule ${pkg.id}: message file ${messagePath} does not exist`,
       );
     }
+    const text = yield* fs
+      .readFileString(messagePath)
+      .pipe(
+        Effect.catch((e) =>
+          fail(
+            "missing-message",
+            pkg.id,
+            messagePath,
+            `Make ${messagePath} readable.`,
+            `rule ${pkg.id}: cannot read message file ${messagePath}: ${e.message}`,
+          ),
+        ),
+      );
+    const parsed = parseMessage(text);
+    if (Result.isFailure(parsed)) {
+      return yield* fail(
+        "missing-fix",
+        pkg.id,
+        messagePath,
+        `Start ${messagePath} with a one-paragraph headline, then one paragraph that starts with "Fix:" and gives the root-cause fix.`,
+        `rule ${pkg.id}: message file ${messagePath} is unusable: ${parsed.failure.problem}`,
+      );
+    }
     const configText = yield* checkConfig(dir, pkg);
     const baseline = yield* checkBaseline(dir, pkg);
     const bad = yield* fixtureFiles(dir, pkg.id, "bad", pkg.fixtures.bad);
     const good = yield* fixtureFiles(dir, pkg.id, "good", pkg.fixtures.good);
-    return { dir, pkg, configText, baseline, fixtures: { bad, good } };
+    return { dir, pkg, message: parsed.success, configText, baseline, fixtures: { bad, good } };
   });
 
 /** Subdirectories of `root` that hold a `rule.yaml`, sorted. A missing `root` counts as empty. */
