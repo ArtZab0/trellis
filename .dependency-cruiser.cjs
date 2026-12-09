@@ -37,6 +37,20 @@ module.exports = {
       from: { pathNot: "^apps/" },
       to: { path: "^apps/" },
     },
+    {
+      name: "live-imports-only-from-live",
+      comment:
+        "Another package's live/ code may be imported only from src/live/ or from tests (docs/ARCHITECTURE.md)",
+      severity: "error",
+      from: {
+        path: "^(packages|apps|packs|tooling)/([^/]+)/",
+        pathNot: ["/src/live/", "(^|/)test/", "\\.test\\.tsx?$"],
+      },
+      to: {
+        path: ["@trellis/[^/]+/live/", "^packages/[^/]+/(src|dist)/live/"],
+        pathNot: "^packages/$2/",
+      },
+    },
   ],
   options: {
     doNotFollow: { path: "(^|/)(node_modules|dist)/" },

@@ -30,4 +30,13 @@ describe("M0-03", () => {
     expect(result.status).toBe(1);
     expect(result.output).toContain("rules-allowed-imports");
   });
+  it("importing another package's live/ code from outside src/live/ fails", () => {
+    const result = cruise("live-import-outside-live");
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("live-imports-only-from-live");
+  });
+
+  it("importing another package's live/ code from src/live/ passes", () => {
+    expect(cruise("live-import-from-live").status).toBe(0);
+  });
 });

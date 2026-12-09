@@ -145,6 +145,10 @@ const defectMessage = (defect: unknown): string => {
  * `trellis check`: runs the project's rules (`rules.dirs` of `.trellis/trellis.yaml`, default
  * `rules`) over every file under `--root` except `rules.exclude`. Fails on a violation not in a
  * baseline, or when a locked rule is not loaded.
+ *
+ * With `--json` the answer is `{ ok, report, missingLockedRules, baselined, files, exclude,
+ * warnings }`. `report` is `serializeReport` of the run, its `violations` being the ones not
+ * covered by a baseline.
  */
 export const checkCommand = defineCommand({
   name: "check",
