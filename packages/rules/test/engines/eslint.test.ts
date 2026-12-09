@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect, FileSystem, Option, Path, PlatformError } from "effect";
 import { describe, expect, it } from "vitest";
-import { makeEslintEngine } from "../../src/engines/eslint.js";
+import { eslintEngine } from "../../src/engines/eslint.js";
 import {
   Engines,
   loadRulePackage,
@@ -43,7 +43,9 @@ const diskFs = FileSystem.makeNoop({
       : Effect.fail(notFound("readDirectory", path)),
 });
 
-const engine = makeEslintEngine(diskFs);
+const engine = await Effect.runPromise(
+  eslintEngine.pipe(Effect.provideService(FileSystem.FileSystem, diskFs)),
+);
 
 const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Engines | Path.Path>) =>
   Effect.runPromise(

@@ -24,4 +24,4 @@ export {
   runRules,
   serializeReport,
 } from "./run-rules.js";
-export { makeEslintEngine } from "./engines/eslint.js";
+export { eslintEngine } from "./engines/eslint.js";

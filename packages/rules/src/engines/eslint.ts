@@ -1,5 +1,5 @@
 import { ESLint, Linter } from "eslint";
-import { Effect, type FileSystem, Schema } from "effect";
+import { Effect, FileSystem, Schema } from "effect";
 import tseslint from "typescript-eslint";
 import {
   type Engine,
@@ -89,9 +89,15 @@ const failure = (message: string) => new EngineError({ engine: ID, message });
 const linterFor = (rules: Rules): ESLint =>
   new ESLint({ cwd: "/", overrideConfigFile: true, overrideConfig: [baseConfig(rules)] });
 
+type Texts = ReadonlyArray<{ readonly file: string; readonly text: string }>;
+interface Configured {
+  readonly id: string;
+  readonly rules: Rules;
+}
+
 const lintFile = (
   eslint: ESLint,
-  rule: string,
+  owner: ReadonlyMap<string, string>,
   file: string,
   text: string,
 ): Effect.Effect<ReadonlyArray<Violation>, EngineError> =>
@@ -102,8 +108,9 @@ const lintFile = (
     Effect.flatMap((results) =>
       Effect.forEach(
         results.flatMap((r) => r.messages),
-        (m) =>
-          m.ruleId === null
+        (m) => {
+          const rule = m.ruleId === null ? undefined : owner.get(m.ruleId);
+          return rule === undefined
             ? Effect.fail(failure(`ESLint could not lint ${file}: ${m.message}`))
             : Effect.succeed<Violation>({
                 rule,
@@ -111,42 +118,67 @@ const lintFile = (
                 line: m.line,
                 col: m.column,
                 message: m.message,
-              }),
+              });
+        },
       ),
     ),
   );
 
-const runRule = (
-  rule: LoadedRule,
-  texts: ReadonlyArray<{ readonly file: string; readonly text: string }>,
-): Effect.Effect<ReadonlyArray<Violation>, EngineError> =>
+/** Splits rules into batches whose ESLint rule ids are disjoint, so each batch is one ESLint run. */
+const batches = (
+  configured: ReadonlyArray<Configured>,
+): ReadonlyArray<ReadonlyArray<Configured>> => {
+  const out: Configured[][] = [];
+  for (const c of configured) {
+    const fits = out.find((b) =>
+      b.every((o) => Object.keys(c.rules).every((k) => !(k in o.rules))),
+    );
+    if (fits === undefined) out.push([c]);
+    else fits.push(c);
+  }
+  return out;
+};
+
+const runBatch = (batch: ReadonlyArray<Configured>, texts: Texts) => {
+  const owner = new Map(batch.flatMap((c) => Object.keys(c.rules).map((k) => [k, c.id] as const)));
+  const eslint = linterFor(batch.reduce<Rules>((all, c) => ({ ...all, ...c.rules }), {}));
+  return Effect.forEach(texts, ({ file, text }) => lintFile(eslint, owner, file, text));
+};
+
+const configure = (rule: LoadedRule): Effect.Effect<Configured, EngineError> =>
   Effect.gen(function* () {
     if (rule.configText._tag === "None") {
       return yield* failure(`rule ${rule.pkg.id} has no config for the eslint engine`);
     }
-    const parsed = yield* parseConfig(rule.configText.value).pipe(
+    const rules = yield* parseConfig(rule.configText.value).pipe(
       Effect.mapError((e) => failure(`rule ${rule.pkg.id}: config ${e.message}`)),
     );
-    const eslint = linterFor(parsed);
-    const found = yield* Effect.forEach(texts, ({ file, text }) =>
-      lintFile(eslint, rule.pkg.id, file, text),
-    );
-    return found.flat();
+    return { id: rule.pkg.id, rules };
   });
 
-/** The `eslint` engine (ADR-0018). Files are read through `fs`; ESLint only ever sees text. */
-export const makeEslintEngine = (fs: FileSystem.FileSystem): Engine => ({
-  id: ID,
-  decodeConfig,
-  run: (rules, files) =>
-    Effect.gen(function* () {
-      const texts = yield* Effect.forEach(files, (file) =>
-        fs.readFileString(file).pipe(
-          Effect.map((text) => ({ file, text })),
-          Effect.mapError((e) => failure(`cannot read ${file}: ${e.message}`)),
-        ),
-      );
-      const perRule = yield* Effect.forEach(rules, (rule) => runRule(rule, texts));
-      return perRule.flat();
-    }),
-});
+/**
+ * The `eslint` engine (ADR-0018). Files are read through the FileSystem service; ESLint only
+ * ever sees text. Each file is read once, and linted once per batch of rules (one batch unless
+ * two rules configure the same ESLint rule id).
+ */
+export const eslintEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> = Effect.gen(
+  function* () {
+    const fs = yield* FileSystem.FileSystem;
+    return {
+      id: ID,
+      decodeConfig,
+      run: (rules, files) =>
+        Effect.gen(function* () {
+          const texts = yield* Effect.forEach(files, (file) =>
+            fs.readFileString(file).pipe(
+              Effect.map((text) => ({ file, text })),
+              Effect.mapError((e) => failure(`cannot read ${file}: ${e.message}`)),
+            ),
+          );
+          const configured = yield* Effect.forEach(rules, configure);
+          const found = yield* Effect.forEach(batches(configured), (b) => runBatch(b, texts));
+          return found.flat(2);
+        }),
+    };
+  },
+);
