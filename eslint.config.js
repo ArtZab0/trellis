@@ -3,7 +3,14 @@ import tseslint from "typescript-eslint";
 
 export default defineConfig(
   {
-    ignores: ["**/dist/**", "**/node_modules/**", "**/.turbo/**", "**/fixtures/**", "*.config.js"],
+    ignores: [
+      "**/dist/**",
+      "**/node_modules/**",
+      "**/.turbo/**",
+      "**/fixtures/**",
+      "**/vendor/**",
+      "*.config.js",
+    ],
   },
   tseslint.configs.strictTypeChecked,
   {

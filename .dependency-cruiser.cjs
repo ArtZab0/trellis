@@ -54,7 +54,7 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: "(^|/)(node_modules|dist)/" },
-    exclude: { path: "(^|/)fixtures/" },
+    exclude: { path: "(^|/)(fixtures|vendor)/" },
     tsPreCompilationDeps: true,
     enhancedResolveOptions: {
       exportsFields: ["exports"],

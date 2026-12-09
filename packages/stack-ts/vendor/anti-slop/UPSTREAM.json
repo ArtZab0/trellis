@@ -1,0 +1,53 @@
+{
+  "repo": "https://github.com/dmmulroy/anti-slop",
+  "commit": "63dbb09f73438e550a6991dc6d778f979ffbf183",
+  "fetched": "2026-12-09",
+  "copied": [
+    "src/ (all files except *.test.ts)",
+    "LICENSE"
+  ],
+  "omitted": [
+    "src/**/*.test.ts (24 upstream test files; not copied)"
+  ],
+  "files": [
+    "LICENSE",
+    "src/effect/index.ts",
+    "src/effect/rules/no-manual-effect-error-tag.ts",
+    "src/effect/rules/no-manual-tag-comparison.ts",
+    "src/effect/rules/no-manual-tagged-construction.ts",
+    "src/effect/rules/no-service-constructor-imports.ts",
+    "src/effect/rules/prefer-effect-match.ts",
+    "src/effect/shared/tagged-values.ts",
+    "src/index.ts",
+    "src/rules/no-array-filter-map.ts",
+    "src/rules/no-chained-type-assertions.ts",
+    "src/rules/no-conditional-empty-object-spread.ts",
+    "src/rules/no-known-value-widening.ts",
+    "src/rules/no-module-mocking.ts",
+    "src/rules/no-object-parameters.ts",
+    "src/rules/no-reduce-accumulator-copy.ts",
+    "src/rules/no-reflect-apply.ts",
+    "src/rules/no-reflect-get.ts",
+    "src/rules/no-runtime-typeof.ts",
+    "src/rules/no-shape-in-symbol-names.ts",
+    "src/rules/no-unknown-parameters.ts",
+    "src/rules/no-unknown-returns.ts",
+    "src/rules/no-unknown-type-aliases.ts",
+    "src/rules/no-unsafe-dictionary-type.ts",
+    "src/rules/no-widen-then-assert.ts",
+    "src/rules/require-readable-spacing.ts",
+    "src/rules/require-safety-comment-for-type-assertion.ts",
+    "src/shared/array-method.ts",
+    "src/shared/dictionary-types.ts",
+    "src/shared/function-parameters.ts",
+    "src/shared/lexical-type-parameters.ts",
+    "src/shared/reflect-method.ts",
+    "src/shared/scope.ts",
+    "src/shared/type-alias-resolution.ts",
+    "src/vendor/eslint-stylistic/LICENSE",
+    "src/vendor/eslint-stylistic/UPSTREAM.md",
+    "src/vendor/eslint-stylistic/padding-line-ast.ts",
+    "src/vendor/eslint-stylistic/padding-line-between-statements.ts",
+    "src/vendor/eslint-stylistic/padding-line-options.d.ts"
+  ]
+}

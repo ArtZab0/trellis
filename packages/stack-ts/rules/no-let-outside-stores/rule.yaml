@@ -4,7 +4,7 @@ kind: api-ban
 engine: eslint
 scope:
   include: ["**/src/**/*.{ts,tsx,mts,cts}"]
-  exclude: ["**/*.{test,spec}.{ts,tsx,mts,cts}", "**/*.store.{ts,tsx}"]
+  exclude: ["**/*.{test,spec}.{ts,tsx,mts,cts}", "**/*.store.{ts,tsx}", "**/vendor/**"]
 tier: 1
 message: message.md
 config: config.json
