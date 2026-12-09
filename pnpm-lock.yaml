@@ -45,6 +45,9 @@ importers:
       '@trellis/core':
         specifier: workspace:*
         version: link:../core
+      '@trellis/gate':
+        specifier: workspace:*
+        version: link:../gate
       '@trellis/github':
         specifier: workspace:*
         version: link:../github
@@ -85,7 +88,11 @@ importers:
 
   packages/drive: {}
 
-  packages/dst: {}
+  packages/dst:
+    dependencies:
+      effect:
+        specifier: 4.1.4
+        version: 4.1.4
 
   packages/evals: {}
 
@@ -93,7 +100,21 @@ importers:
 
   packages/features: {}
 
-  packages/gate: {}
+  packages/gate:
+    dependencies:
+      '@trellis/dst':
+        specifier: workspace:*
+        version: link:../dst
+      '@trellis/schema':
+        specifier: workspace:*
+        version: link:../schema
+      effect:
+        specifier: 4.1.4
+        version: 4.1.4
+    devDependencies:
+      fast-check:
+        specifier: 4.10.2
+        version: 4.10.2
 
   packages/github:
     dependencies:

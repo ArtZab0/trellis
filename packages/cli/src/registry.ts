@@ -1,3 +1,4 @@
+import type { GateRun, Stage } from "@trellis/gate";
 import type { CodeHostShape } from "@trellis/github";
 import type { OxlintPlugin } from "@trellis/rules";
 import { Data, Effect, type FileSystem, Result, Schema, SchemaIssue } from "effect";
@@ -29,6 +30,17 @@ export interface Context {
    * passes the stack's vendored plugins from `live/`; with none, oxlint rules fail to configure.
    */
   readonly plugins?: ReadonlyArray<OxlintPlugin>;
+  /** The gate pipeline and project facts for `gate`; the bin fills it from `live/`, tests pass fake stages. */
+  readonly gate?: GateWiring;
+}
+
+/** What a gate run records about the project: its subject, input digests and issue time. */
+export type GateFacts = Pick<GateRun, "subject" | "inputs" | "issuedAt">;
+
+/** What `trellis gate` runs and where it learns about the project. */
+export interface GateWiring {
+  readonly stages: ReadonlyArray<Stage>;
+  readonly facts: Effect.Effect<GateFacts, ConfigError, FileSystem.FileSystem>;
 }
 
 /** Opens the code host of a command's context, or a config error when none is wired. */

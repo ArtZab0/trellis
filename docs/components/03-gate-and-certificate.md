@@ -7,9 +7,9 @@ Run every merge-blocking check as a pure function of pinned inputs and issue a s
 - A **stage** is `{ name: StageName, inputs: (project, diff) => Digest[], run: Effect<StageResult, never, GateServices> }`.
 - `GateServices` provides only: read-only FileSystem over the checkout, a simulated Clock, seeded Random, process execution of pinned tools inside the image, and **no network**. The live layer enforces this; tests use an in-memory layer.
 - Stages run in a fixed order; independent stages may run in parallel, but results are merged in declared order.
-- Stage list (CONTRACTS §9 `StageName`). M3 ships: `classify`, `static` (typecheck), `stack-rules`, `unit`, `build`, `policy`. M4 adds `spec-lints`, `spec-consistency`, `traceability`, `properties`. M5 adds `machines`, `dst`, `mutation`, `perf`. M6 adds `verify-runs`.
+- Stage list (CONTRACTS §9 `StageName`). M3 ships: `classify`, `static` (typecheck), `stack-rules`, `trend`, `unit`, `build`, `policy`. M4 adds `spec-lints`, `spec-consistency`, `traceability`, `properties`. M5 adds `machines`, `dst`, `mutation`, `perf`. M6 adds `verify-runs`.
 - Output: `GateReport` always; `Certificate` only when all stages pass. `reproHash` = sha256 of canonical JSON (sorted keys) excluding `issuedAt` and signatures.
-- CLI: `trellis gate [--stage <name>] [--base <sha>] [--json]`. CI: `.github/workflows/trellis-gate.yml` (reusable), runs in the pinned image, signs with Sigstore (ADR-0005), uploads the report and posts the `trellis/gate` check.
+- CLI: `trellis gate [--stage <name>] [--seed <n>] [--base <sha>] [--json]`. CI: `.github/workflows/trellis-gate.yml` (reusable), runs in the pinned image, signs with Sigstore (ADR-0005), uploads the report and posts the `trellis/gate` check.
 - **The gate code used is always taken from the default branch**, not from the PR (ADR-0008).
 
 ## Check provenance (ADR-0011, M3)

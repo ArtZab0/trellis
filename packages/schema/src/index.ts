@@ -15,7 +15,14 @@ export { TrellisConfig } from "./config.js";
 
 export { type Canonicalizable, canonicalJson, reproHash, sha256 } from "./canonical.js";
 
-export { Certificate, GateReport } from "./certificate.js";
+export {
+  Certificate,
+  Finding,
+  GateReport,
+  GateReportShape,
+  SkipReason,
+  StageFailure,
+} from "./certificate.js";
 
 export { Constitution } from "./constitution.js";
 

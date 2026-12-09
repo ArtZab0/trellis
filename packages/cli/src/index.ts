@@ -8,6 +8,8 @@ export {
   type Command,
   ConfigError,
   type Context,
+  type GateFacts,
+  type GateWiring,
   defineCommand,
   type Output,
   type Report,
