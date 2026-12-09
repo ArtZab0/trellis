@@ -9,7 +9,8 @@
       "!**/dist",
       "!**/.turbo",
       "!**/fixtures",
-      "!schemas"
+      "!schemas",
+      "!!**/.claude"
     ]
   },
   "formatter": {
