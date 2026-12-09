@@ -14,14 +14,38 @@ interface Comment {
   readonly text: string;
 }
 
-const MARKER_PATTERNS: ReadonlyArray<readonly [Marker, RegExp]> = MARKERS.map((m) => [
-  m,
-  new RegExp(`(?<![\\w-])${m.replaceAll("-", "\\-")}(?!\\w)`),
-]);
+/** The comment without its opening `//`, `///`, `/*` or `/**` and the leading whitespace and `*`s. */
+const body = (c: Comment): string => c.text.replace(/^(?:\/\/+|\/\*+)[\s*]*/, "");
 
-/** The suppression markers a comment contains. `eslint-enable` is not one. */
-const markersIn = (text: string): ReadonlyArray<Marker> =>
-  MARKER_PATTERNS.filter(([, re]) => re.test(text)).map(([m]) => m);
+/**
+ * How each marker is recognized: as a directive, i.e. at the start of the comment body, the way
+ * ESLint, TypeScript, biome and the others read them. Prose that mentions a marker is no directive.
+ */
+const DIRECTIVE: Readonly<Record<Marker, RegExp>> = {
+  "eslint-disable": /^eslint-disable(?!\w)/,
+  "eslint-config": /^eslint\s+[^\s:]+\s*:/,
+  "@ts-ignore": /^@ts-ignore(?![\w-])/,
+  "@ts-expect-error": /^@ts-expect-error(?![\w-])/,
+  "@ts-nocheck": /^@ts-nocheck(?![\w-])/,
+  "biome-ignore": /^biome-ignore(?!\w)/,
+  "oxlint-disable": /^oxlint-disable(?!\w)/,
+  "trellis-ignore": /^trellis-ignore(?!\w)/,
+  "istanbul-ignore": /^istanbul\s+ignore(?!\w)/,
+  "c8-ignore": /^c8\s+ignore(?!\w)/,
+  "v8-ignore": /^v8\s+ignore(?!\w)/,
+  "stryker-disable": /^Stryker\s+disable(?!\w)/,
+  "jscpd:ignore-start": /^jscpd:ignore-start(?![\w-])/,
+  "jscpd:ignore-end": /^jscpd:ignore-end(?![\w-])/,
+  "tslint:disable": /^tslint:disable(?!\w)/,
+  "deno-lint-ignore": /^deno-lint-ignore(?!\w)/,
+};
+
+/** The suppression markers a comment is a directive for. `eslint-enable` and `eslint-env` are not. */
+const markersIn = (c: Comment): ReadonlyArray<Marker> => {
+  const text = body(c);
+  const block = c.text.startsWith("/*");
+  return MARKERS.filter((m) => DIRECTIVE[m].test(text) && (block || m !== "eslint-config"));
+};
 
 /** Comments in the trivia that starts at `pos`: the rest of the line, then the following lines. */
 const commentsAt = (text: string, pos: number): ReadonlyArray<Comment> => {
@@ -62,13 +86,21 @@ const isExported = (n: ts.Node): boolean =>
   (ts.canHaveModifiers(n) &&
     (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
 
+/** A JSDoc block with nothing but whitespace and `*`s in it. */
+const isEmptyDoc = (text: string): boolean =>
+  text
+    .slice(3)
+    .replace(/\*\/$/, "")
+    .split("\n")
+    .every((l) => l.replace(/^\s*\*+/, "").trim() === "");
+
 /** Adds the JSDoc block directly before `node` (the last comment in front of it) to `docs`. */
 const attach = (sf: ts.SourceFile, node: ts.Node, docs: Set<number>): void => {
   const start = node.getStart(sf);
   const last = commentsAt(sf.text, node.getFullStart())
     .filter((c) => c.end <= start)
     .at(-1);
-  if (last?.text.startsWith("/**") === true && last.text.length > 4) docs.add(last.pos);
+  if (last?.text.startsWith("/**") === true && !isEmptyDoc(last.text)) docs.add(last.pos);
 };
 
 /** Members of a type: each may carry a doc comment; nested object types are walked too. */
@@ -93,7 +125,21 @@ const members = (
   }
 };
 
-const documentExported = (sf: ts.SourceFile, node: ts.Node, docs: Set<number>): void => {
+const isAmbientModule = (n: ts.Node): boolean =>
+  ts.isModuleDeclaration(n) &&
+  (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.DeclareKeyword);
+
+/**
+ * Documents `node`, its members and, for a namespace, its statements. In an ambient module
+ * (`declare module`, `declare namespace`, `declare global`) everything is public API (`open`);
+ * in a plain `export namespace` only the statements that are themselves exported are.
+ */
+const documentExported = (
+  sf: ts.SourceFile,
+  node: ts.Node,
+  docs: Set<number>,
+  open: boolean,
+): void => {
   attach(sf, node, docs);
   if (ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node)) {
     members(sf, node.members, docs);
@@ -101,29 +147,28 @@ const documentExported = (sf: ts.SourceFile, node: ts.Node, docs: Set<number>): 
     members(sf, node.members, docs);
   } else if (ts.isTypeAliasDeclaration(node)) {
     typeMembers(sf, node.type, docs);
-  } else if (
-    ts.isModuleDeclaration(node) &&
-    node.body !== undefined &&
-    ts.isModuleBlock(node.body)
-  ) {
-    node.body.statements.forEach((s) => {
-      documentExported(sf, s, docs);
-    });
+  } else if (ts.isModuleDeclaration(node) && node.body !== undefined) {
+    const inner = open || isAmbientModule(node);
+    if (ts.isModuleDeclaration(node.body)) documentExported(sf, node.body, docs, inner);
+    else if (ts.isModuleBlock(node.body)) {
+      for (const s of node.body.statements) {
+        if (inner || isExported(s)) documentExported(sf, s, docs, inner);
+      }
+    }
   }
 };
 
 /** Starts of the JSDoc blocks that document an exported declaration or one of its members. */
 const publicDocs = (sf: ts.SourceFile): ReadonlySet<number> => {
   const docs = new Set<number>();
-  for (const s of sf.statements) if (isExported(s)) documentExported(sf, s, docs);
+  for (const s of sf.statements) {
+    if (isExported(s) || isAmbientModule(s)) documentExported(sf, s, docs, false);
+  }
   return docs;
 };
 
-/** The comment without its opening `//`, `///`, `/*` or `/**` and the whitespace after it. */
-const body = (c: Comment): string => c.text.replace(/^(?:\/\/\/?|\/\*\*?)\s*/, "");
-
 const TRIPLE_SLASH = /^\/\/\/\s*<[^>]+\/>/;
-const LICENSE = /SPDX-License-Identifier|Copyright/;
+const LICENSE = /^(?:Copyright\b|\(c\)|SPDX-License-Identifier:)/i;
 const ADR_REF = /ADR-\d{4}|docs\/adr\//;
 
 const WHY_SUFFIX =
@@ -137,9 +182,9 @@ const commentVerdict = (
   firstCode: number,
 ): string | undefined => {
   const text = body(c);
-  if (markersIn(c.text).length > 0) return undefined;
+  if (markersIn(c).length > 0) return undefined;
   if (TRIPLE_SLASH.test(c.text)) return undefined;
-  if (c.end <= firstCode && LICENSE.test(c.text)) return undefined;
+  if (c.end <= firstCode && LICENSE.test(text)) return undefined;
   if (docs.has(c.pos)) return undefined;
   if (allow.some((p) => text.startsWith(p))) return undefined;
   if (text.startsWith("WHY:")) return ADR_REF.test(c.text) ? undefined : WHY_SUFFIX;
@@ -164,7 +209,7 @@ export const commentFindings = (
   };
   return all.flatMap((c): ReadonlyArray<CommentFinding> => {
     if (check.check === "suppressions") {
-      const hit = markersIn(c.text).some((m) => !check.allow.some((a) => a === m));
+      const hit = markersIn(c).some((m) => !check.allow.some((a) => a === m));
       return hit ? [at(c, "")] : [];
     }
     const verdict = commentVerdict(c, check.allow, docs, firstCode);

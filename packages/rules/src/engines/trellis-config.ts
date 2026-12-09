@@ -5,12 +5,21 @@ import { EngineConfigError } from "../types.js";
 /** The suppression markers the `suppressions` check knows, and the names `allow` may list. */
 export const MARKERS = [
   "eslint-disable",
+  "eslint-config",
   "@ts-ignore",
   "@ts-expect-error",
   "@ts-nocheck",
   "biome-ignore",
   "oxlint-disable",
   "trellis-ignore",
+  "istanbul-ignore",
+  "c8-ignore",
+  "v8-ignore",
+  "stryker-disable",
+  "jscpd:ignore-start",
+  "jscpd:ignore-end",
+  "tslint:disable",
+  "deno-lint-ignore",
 ] as const;
 
 export type Marker = (typeof MARKERS)[number];
