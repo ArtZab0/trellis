@@ -12,6 +12,7 @@ export const codeHostContract = (
   options: { readonly appPermissions: boolean } = { appPermissions: true },
 ): void => {
   const run = <A, E>(effect: Effect.Effect<A, E>): Promise<A> => Effect.runPromise(effect);
+
   const ruleset: Ruleset = {
     name: "trellis-contract",
     enforcement: "active",
@@ -21,6 +22,7 @@ export const codeHostContract = (
     requireCodeOwnerReview: true,
     mergeQueue: false,
   };
+
   const label: Label = { name: "trellis-contract", color: "0e8a16", description: "contract test" };
 
   describe(`CodeHost contract: ${name}`, () => {
@@ -65,6 +67,7 @@ export const codeHostContract = (
       it("appPermissions reports an access level per permission", async () => {
         const permissions = await run(makeHost().appPermissions());
         expect(Object.keys(permissions).length).toBeGreaterThan(0);
+
         for (const access of Object.values(permissions)) {
           expect(["read", "write", "admin"]).toContain(access);
         }

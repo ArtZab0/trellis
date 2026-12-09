@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hashLocation } from "@trellis/rules";
+import { stackTsOxlintPlugins } from "@trellis/stack-ts/live/plugins";
 import { Effect, FileSystem, Schema } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { commands, type Output, runCli } from "../src/index.js";
@@ -18,6 +19,7 @@ const RULE = "no-new-date";
 const LINE = "export const a = new Date();";
 
 const dirs: string[] = [];
+
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
@@ -50,6 +52,7 @@ const addDateRule = (root: string, baseline?: string): void => {
   put(root, `${rule}/config.yaml`, "language: TypeScript\nrule:\n  pattern: new Date($$$ARGS)\n");
   put(root, `${rule}/fixtures/bad/a.ts`, "export const now = new Date();\n");
   put(root, `${rule}/fixtures/good/a.ts`, "export const n = 1;\n");
+
   if (baseline !== undefined) put(root, `${rule}/baseline.json`, baseline);
 };
 
@@ -58,17 +61,20 @@ const project = (config: string = "rules:\n  exclude: [rules/**]\n"): string => 
   const root = mkdtempSync(join(tmpdir(), "trellis-check-"));
   dirs.push(root);
   put(root, ".trellis/trellis.yaml", `${configYaml}${config}`);
+
   for (const id of ["no-suppressions", "no-focused-tests"]) {
     cpSync(join(stackRules, id), join(root, "rules", id), { recursive: true });
   }
+
   addDateRule(root);
   put(root, "src/a.ts", "export const a = 1;\n");
+
   return root;
 };
 
 const check = (root: string, extra: ReadonlyArray<string> = []): Promise<Output> =>
   Effect.runPromise(
-    runCli(commands, ["check", ...extra], { cwd: root }).pipe(
+    runCli(commands, ["check", ...extra], { cwd: root, plugins: stackTsOxlintPlugins }).pipe(
       Effect.provideService(FileSystem.FileSystem, nodeFileSystem),
     ),
   );
@@ -101,6 +107,7 @@ describe("trellis check", () => {
 
   it("orders non-ASCII paths by code unit and is stable across runs", async () => {
     const root = project();
+
     for (const name of ["é", "z", "ä", "Z"]) put(root, `src/${name}.ts`, `${LINE}\n`);
     const out = await check(root);
     const files = out.stdout.split("\n").flatMap((l) => l.match(/^(src\/\S+?\.ts):/)?.[1] ?? []);
@@ -116,6 +123,7 @@ describe("trellis check", () => {
     const out = await check(root, ["--json"]);
     expect(out.exitCode).toBe(1);
     const ids = ["no-focused-tests", "no-new-date", "no-suppressions"];
+
     const expected = {
       ok: false,
       report: {
@@ -129,6 +137,7 @@ describe("trellis check", () => {
       exclude: ["rules/**"],
       warnings: [],
     };
+
     expect(out.stdout).toBe(`${JSON.stringify(expected)}\n`);
     expect(await check(root, ["--json"])).toEqual(out);
   });
@@ -187,6 +196,7 @@ describe("trellis check", () => {
 
   it("does not count a violation covered by a baseline", async () => {
     const root = project();
+
     const baseline = `${JSON.stringify({
       version: 1,
       rule: RULE,
@@ -198,6 +208,7 @@ describe("trellis check", () => {
         },
       ],
     })}\n`;
+
     addDateRule(root, baseline);
     put(root, "src/b.ts", `${LINE}\n`);
     const out = await check(root);
@@ -268,7 +279,41 @@ describe("trellis check", () => {
     expect(out.stdout).toMatch(/^src\/f\.ts:2:\d+ no-array-filter-map \S/);
   });
 
+  it("fails loudly (exit 2) when an oxlint rule has no plugins registered", async () => {
+    const root = project();
+    cpSync(join(stackRules, "no-array-filter-map"), join(root, "rules/no-array-filter-map"), {
+      recursive: true,
+    });
+    const out = await Effect.runPromise(
+      runCli(commands, ["check"], { cwd: root }).pipe(
+        Effect.provideService(FileSystem.FileSystem, nodeFileSystem),
+      ),
+    );
+    expect(out.exitCode).toBe(2);
+    expect(out.stderr).toContain("not registered");
+  });
+
   it("rejects unknown flags", async () => {
     expect((await check(project(), ["--nope"])).exitCode).toBe(2);
   });
+
+  // RULES-07: the repo's own config and stack rules fail on a planted suppression.
+  it("fails on a planted suppression under the repo's real config", async () => {
+    const root = mkdtempSync(join(tmpdir(), "trellis-check-"));
+    dirs.push(root);
+    cpSync(join(here, "../../../.trellis/trellis.yaml"), join(root, ".trellis/trellis.yaml"));
+    cpSync(stackRules, join(root, "packages/stack-ts/rules"), { recursive: true });
+    put(root, "packages/demo/src/a.ts", "export const a = 1;\n");
+    const clean = await check(root);
+    expect(clean.stdout).toMatch(/No violations; 0 baselined; \d+ rule\(s\)/);
+    expect(clean.exitCode).toBe(0);
+    put(
+      root,
+      "packages/demo/src/a.ts",
+      "// eslint-disable-next-line no-console\nexport const a = 1;\n",
+    );
+    const planted = await check(root);
+    expect(planted.exitCode).toBe(1);
+    expect(planted.stdout).toMatch(/^packages\/demo\/src\/a\.ts:1:\d+ no-suppressions \S/);
+  }, 60_000);
 });

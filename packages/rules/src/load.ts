@@ -38,20 +38,27 @@ const listFiles = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const here = rel === "" ? dir : `${dir}/${rel}`;
+
     const names = yield* fs
       .readDirectory(here)
       .pipe(Effect.catch((e) => unreadable(id, here, e.message)));
+
     const nested = yield* Effect.forEach([...names].sort(), (name) =>
       Effect.gen(function* () {
         const entryRel = rel === "" ? name : `${rel}/${name}`;
+
         const info = yield* fs
           .stat(`${dir}/${entryRel}`)
           .pipe(Effect.catch((e) => unreadable(id, `${dir}/${entryRel}`, e.message)));
+
         if (info.type === "File") return [entryRel];
+
         if (info.type === "Directory") return yield* listFiles(dir, id, entryRel);
+
         return [];
       }),
     );
+
     return nested.flat().sort();
   });
 
@@ -64,22 +71,27 @@ const fixtureFiles = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = `${dir}/${rel}`;
+
     const present = yield* fs
       .exists(path)
       .pipe(Effect.catch((e) => unreadable(id, path, e.message)));
+
     if (!present) {
       return yield* fail("missing-fixtures", id, path, {
         fix: `Create ${path} and add at least one fixture file under it.`,
         message: `rule ${id}: the ${label} fixtures directory ${path} does not exist`,
       });
     }
+
     const files = yield* listFiles(path, id);
+
     if (files.length === 0) {
       return yield* fail("empty-fixtures", id, path, {
         fix: `Add at least one fixture file under ${path}.`,
         message: `rule ${id}: the ${label} fixtures directory ${path} has no files`,
       });
     }
+
     return files.map((file) => `${rel.replace(/\/+$/, "")}/${file}`);
   });
 
@@ -96,7 +108,9 @@ const checkConfig = (
     const path = `${dir}/${pkg.config}`;
     const create = `Create ${path}, or point config at an existing file.`;
     const present = yield* fs.exists(path).pipe(Effect.orElseSucceed(() => false));
+
     if (!present) return yield* invalidConfig(pkg.id, path, "does not exist", create);
+
     const text = yield* fs
       .readFileString(path)
       .pipe(
@@ -104,7 +118,9 @@ const checkConfig = (
           invalidConfig(pkg.id, path, `cannot be read: ${e.message}`, `Make ${path} readable.`),
         ),
       );
+
     const engine = (yield* Engines).get(pkg.engine);
+
     if (engine === undefined) return Option.some(text);
     yield* engine
       .decodeConfig(text)
@@ -118,6 +134,7 @@ const checkConfig = (
           ),
         ),
       );
+
     return Option.some(text);
   });
 
@@ -135,20 +152,24 @@ export const loadRulePackage = (
     const fs = yield* FileSystem.FileSystem;
     const pkg = yield* loadContract(ruleContract, `${dir}/rule.yaml`);
     const name = base(dir);
+
     if (pkg.id !== name) {
       return yield* fail("id-mismatch", pkg.id, dir, {
         fix: `Rename the directory to ${pkg.id} or change id in ${dir}/rule.yaml to ${name}.`,
         message: `rule ${pkg.id}: directory name ${name} does not match the id`,
       });
     }
+
     const messagePath = `${dir}/${pkg.message}`;
     const hasMessage = yield* fs.exists(messagePath).pipe(Effect.orElseSucceed(() => false));
+
     if (!hasMessage) {
       return yield* fail("missing-message", pkg.id, messagePath, {
         fix: `Create ${messagePath}, or point message at an existing file.`,
         message: `rule ${pkg.id}: message file ${messagePath} does not exist`,
       });
     }
+
     const text = yield* fs.readFileString(messagePath).pipe(
       Effect.catch((e) =>
         fail("missing-message", pkg.id, messagePath, {
@@ -157,19 +178,24 @@ export const loadRulePackage = (
         }),
       ),
     );
+
     const parsed = parseMessage(text);
+
     if (Result.isFailure(parsed)) {
       return yield* fail("missing-fix", pkg.id, messagePath, {
         fix: `Start ${messagePath} with a one-paragraph headline, then one paragraph that starts with "Fix:" and gives the root-cause fix.`,
         message: `rule ${pkg.id}: message file ${messagePath} is unusable: ${parsed.failure.problem}`,
       });
     }
+
     const configText = yield* checkConfig(dir, pkg);
     const weakened = lockViolation(pkg, dir, configText);
+
     if (weakened !== undefined) return yield* weakened;
     const baseline = yield* checkBaseline(dir, pkg);
     const bad = yield* fixtureFiles(dir, pkg.id, "bad", pkg.fixtures.bad);
     const good = yield* fixtureFiles(dir, pkg.id, "good", pkg.fixtures.good);
+
     return { dir, pkg, message: parsed.success, configText, baseline, fixtures: { bad, good } };
   });
 
@@ -177,16 +203,20 @@ const ruleDirs = (root: string): Effect.Effect<ReadonlyArray<string>, never, Fs>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const present = yield* fs.exists(root).pipe(Effect.orElseSucceed(() => false));
+
     if (!present) return [];
+
     const names = yield* fs
       .readDirectory(root)
       .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+
     const dirs = yield* Effect.forEach([...names].sort(), (name) =>
       fs.exists(`${root}/${name}/rule.yaml`).pipe(
         Effect.orElseSucceed(() => false),
         Effect.map((has) => (has ? [`${root}/${name}`] : [])),
       ),
     );
+
     return dirs.flat();
   });
 
@@ -202,11 +232,14 @@ export const loadRules = (
 ): Effect.Effect<LoadedRules, never, Fs | Engines> =>
   Effect.gen(function* () {
     const found = yield* Effect.forEach(dirs, ruleDirs);
+
     const results = yield* Effect.forEach(found.flat(), (dir) =>
       Effect.result(loadRulePackage(dir)),
     );
+
     const loaded = results.flatMap((r) => (Result.isSuccess(r) ? [r.success] : []));
     const dupes = findDuplicates(found.flat());
+
     return {
       rules: loaded.filter((r) => !dupes.ids.has(r.pkg.id)),
       errors: [

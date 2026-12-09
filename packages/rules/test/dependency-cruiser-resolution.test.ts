@@ -49,6 +49,7 @@ const diskFs = FileSystem.makeNoop({
 const engine = Effect.runSync(
   dependencyCruiserEngine.pipe(Effect.provideService(FileSystem.FileSystem, diskFs)),
 );
+
 const layer = Layer.mergeAll(
   Layer.succeed(FileSystem.FileSystem, diskFs),
   Layer.succeed(Engines, new Map([[engine.id, engine]])),
@@ -72,6 +73,7 @@ const run = (root: string, files: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       const rule = yield* loadRulePackage(ruleDir);
       const report = yield* runRules([rule], files, { root });
+
       return report.violations.map((v) => v.message);
     }).pipe(Effect.provide(layer)),
   );
@@ -123,13 +125,15 @@ describe("dependency-cruiser resolution (no-unresolvable-import)", () => {
 
   it("reports nothing on real repo files importing effect and @trellis/*", async () => {
     const repo = join(fileURLToPath(new URL(".", import.meta.url)), "../../..");
+
     const files = [
       "packages/rules/src/index.ts",
       "packages/rules/src/run-rules.ts",
       "packages/core/src/index.ts",
-      "packages/stack-ts/src/index.ts",
+      "packages/stack-ts/src/live/plugins.ts",
       "packages/stack-ts/test/rules.test.ts",
     ];
+
     expect(await run(repo, files)).toEqual([]);
   });
 });

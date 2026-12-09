@@ -18,6 +18,7 @@ export const nodeHostLookup = Layer.succeed(HostLookup, {
   originUrl: (cwd) => run("git", ["remote", "get-url", "origin"], cwd),
   envToken: Effect.sync(() => {
     const token = process.env["GITHUB_TOKEN"]?.trim();
+
     return token === undefined || token === "" ? Option.none() : Option.some(token);
   }),
   ghToken: run("gh", ["auth", "token"], undefined),

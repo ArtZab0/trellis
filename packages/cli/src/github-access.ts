@@ -27,12 +27,14 @@ const REMOTE = /^(?:[a-z+]+:\/\/(?:[^@/]+@)?[^/:]+(?::\d+)?\/|[^@/:]+@[^:/]+:)(.
 const parseSlug = (text: string): Option.Option<RepoRef> => {
   const match = SLUG.exec(text.replace(/\.git$/, ""));
   const [, owner, name] = match ?? [];
+
   return owner === undefined || name === undefined ? Option.none() : Option.some({ owner, name });
 };
 
 /** Reads `owner/name` out of an https or ssh remote URL. */
 export const parseRemote = (url: string): Option.Option<RepoRef> => {
   const path = REMOTE.exec(url.trim())?.[1];
+
   return path === undefined ? Option.none() : parseSlug(path);
 };
 
@@ -44,15 +46,20 @@ export const resolveRepo = (
   Effect.gen(function* () {
     if (flag !== undefined) {
       const parsed = parseSlug(flag);
+
       if (Option.isSome(parsed)) return parsed.value;
+
       return yield* new ConfigError({
         message: `--repo must look like owner/name, got "${flag}".`,
       });
     }
+
     const lookup = yield* HostLookup;
     const origin = yield* lookup.originUrl(cwd);
     const parsed = Option.flatMap(origin, parseRemote);
+
     if (Option.isSome(parsed)) return parsed.value;
+
     return yield* new ConfigError({
       message:
         "Cannot tell which GitHub repository to use: pass --repo owner/name, or run inside a git checkout whose origin remote points at GitHub.",
@@ -64,9 +71,12 @@ export const resolveToken = (): Effect.Effect<string, ConfigError, HostLookup> =
   Effect.gen(function* () {
     const lookup = yield* HostLookup;
     const fromEnv = yield* lookup.envToken;
+
     if (Option.isSome(fromEnv)) return fromEnv.value;
     const fromGh = yield* lookup.ghToken;
+
     if (Option.isSome(fromGh)) return fromGh.value;
+
     return yield* new ConfigError({
       message:
         "No GitHub token found: set the GITHUB_TOKEN environment variable, or log in with `gh auth login` so `gh auth token` works.",

@@ -1,4 +1,5 @@
 import type { CodeHostShape } from "@trellis/github";
+import type { OxlintPlugin } from "@trellis/rules";
 import { Data, Effect, type FileSystem, Result, Schema, SchemaIssue } from "effect";
 import { type Flags, parseArgv } from "./args.js";
 
@@ -23,6 +24,11 @@ export interface Context {
    * call it; the bin builds the live one in `live/`, tests pass a `recordedFake` host.
    */
   readonly connect?: (repo: string | undefined) => Effect.Effect<CodeHostShape, ConfigError>;
+  /**
+   * The oxlint JS plugins the rule engine registers for `check` and `rules rebaseline`. The bin
+   * passes the stack's vendored plugins from `live/`; with none, oxlint rules fail to configure.
+   */
+  readonly plugins?: ReadonlyArray<OxlintPlugin>;
 }
 
 /** Opens the code host of a command's context, or a config error when none is wired. */
@@ -53,8 +59,10 @@ export const defineCommand = <A>(spec: {
   summary: spec.summary,
   run: (flags, context) => {
     const decoded = Schema.decodeUnknownResult(spec.args, { onExcessProperty: "error" })(flags);
+
     if (Result.isSuccess(decoded)) return spec.run(decoded.success, context);
     const detail = SchemaIssue.makeFormatterDefault()(decoded.failure.issue);
+
     return Effect.fail(new UsageError({ message: `trellis ${spec.name}: ${detail}` }));
   },
 });
@@ -91,6 +99,7 @@ const findCommand = (
 ): Command | undefined =>
   commands.find((c) => {
     const name = c.name.split(" ");
+
     return name.every((w, i) => words[i] === w);
   });
 
@@ -101,9 +110,11 @@ const unknownMessage = (
 ): string => {
   if (command === undefined) return help(commands);
   const near = commands.filter((c) => c.name.split(" ")[0] === command && c.name.includes(" "));
+
   if (near.length === 0) return `Unknown command "${command}".\n\n${help(commands)}`;
   const typed = [command, ...positionals.slice(0, 1)].join(" ");
   const kind = positionals.length === 0 ? "Incomplete" : "Unknown";
+
   return `${kind} command "${typed}". Did you mean:\n${near.map((c) => `  trellis ${c.name}`).join("\n")}\n\n${help(commands)}`;
 };
 
@@ -117,11 +128,13 @@ export const runCli = (
   const { json = false, ...rest } = flags;
   const asJson = json === true;
   const found = findCommand(commands, [command ?? "", ...positionals]);
+
   if (found === undefined) {
     return Effect.succeed(
       failed(new UsageError({ message: unknownMessage(commands, command, positionals) }), asJson),
     );
   }
+
   return found.run(rest, context).pipe(
     Effect.map((report) => render(report, asJson)),
     Effect.catch((error) => Effect.succeed(failed(error, asJson))),

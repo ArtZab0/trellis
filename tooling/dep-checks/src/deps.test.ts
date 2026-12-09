@@ -11,6 +11,7 @@ const cruise = (fixture: string): { status: number | null; output: string } => {
     ["-c", join(root, ".dependency-cruiser.cjs"), "-T", "err", "packages"],
     { cwd: join(root, "tooling/dep-checks/fixtures", fixture), encoding: "utf8" },
   );
+
   return { status: result.status, output: result.stdout + result.stderr };
 };
 

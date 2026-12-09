@@ -22,6 +22,7 @@ const decodeJson = <A, I>(schema: Schema.Codec<A, I>, name: string): A =>
   Schema.decodeUnknownSync(Schema.fromJsonString(schema))(readFileSync(join(dir, name), "utf8"));
 
 const manifest = decodeJson(Schema.Record(Schema.String, Schema.String), "MANIFEST.sha256.json");
+
 const upstream = decodeJson(
   Schema.Struct({
     repo: Schema.String,

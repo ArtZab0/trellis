@@ -25,9 +25,11 @@ describe("generated files are committed and current (run pnpm gen if these fail)
 
   it("schemas/ holds no stale schema files", () => {
     const wanted = schemas.map(({ path }) => relative(schemasDir, path)).sort();
+
     const present = readdirSync(schemasDir)
       .filter((name) => name.endsWith(".schema.json"))
       .sort();
+
     expect(present).toEqual(wanted);
   });
 });

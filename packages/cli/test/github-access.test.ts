@@ -14,6 +14,7 @@ const ok = <A>(
   effect: Effect.Effect<A, ConfigError, HostLookup>,
   found: Parameters<typeof lookup>[0],
 ) => Effect.runPromise(effect.pipe(Effect.provide(lookup(found))));
+
 const err = <A>(
   effect: Effect.Effect<A, ConfigError, HostLookup>,
   found: Parameters<typeof lookup>[0],
@@ -24,6 +25,7 @@ describe("repo resolution", () => {
     const got = await ok(resolveRepo("a/b", "/w"), {
       origin: "https://github.com/x/y.git",
     });
+
     expect(got).toEqual({ owner: "a", name: "b" });
   });
 
@@ -31,6 +33,7 @@ describe("repo resolution", () => {
     const got = await ok(resolveRepo(undefined, "/w"), {
       origin: "https://github.com/x/y.git",
     });
+
     expect(got).toEqual({ owner: "x", name: "y" });
   });
 

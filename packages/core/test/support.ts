@@ -15,6 +15,7 @@ export const check = <A>(contract: Contract<A>, property: (value: A) => void): P
       Arbitrary.schema(contract.schema),
       (value) => {
         property(value);
+
         return true;
       },
       RUNS,
@@ -24,6 +25,6 @@ export const check = <A>(contract: Contract<A>, property: (value: A) => void): P
 /** CORE-01: `parse(print(x))` equals `x` for generated values of `contract`. */
 export const roundTrips = <A>(contract: Contract<A>): Promise<string> =>
   check(contract, (value) => {
-    const parsed = parseContract(contract, "generated.yaml", printContract(value));
+    const parsed = parseContract(contract, "generated.yaml", printContract(contract, value));
     expect(Result.isSuccess(parsed) ? parsed.success : parsed.failure).toEqual(value);
   });

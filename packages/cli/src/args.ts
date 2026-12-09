@@ -18,23 +18,30 @@ export const parseArgv = (argv: ReadonlyArray<string>): Argv => {
     flags: Flags,
   ): Argv => {
     const [token, next, ...tail] = rest;
+
     if (token === undefined) {
       const [command, ...others] = positionals;
+
       return { command, positionals: others, flags };
     }
+
     if (!isFlag(token)) return step(rest.slice(1), [...positionals, token], flags);
     const body = token.slice(2);
     const eq = body.indexOf("=");
+
     if (eq >= 0) {
       return step(rest.slice(1), positionals, {
         ...flags,
         [body.slice(0, eq)]: body.slice(eq + 1),
       });
     }
+
     if (next !== undefined && !isFlag(next)) {
       return step(tail, positionals, { ...flags, [body]: next });
     }
+
     return step(rest.slice(1), positionals, { ...flags, [body]: true });
   };
+
   return step(argv, [], {});
 };

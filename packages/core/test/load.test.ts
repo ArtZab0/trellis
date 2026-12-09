@@ -13,6 +13,7 @@ import {
 const here = fileURLToPath(new URL(".", import.meta.url));
 const fixtures = join(here, "fixtures");
 const read = (path: string): string => readFileSync(path, "utf8");
+
 import { roundTrips } from "./support.js";
 
 const contractFor = (name: string): Contract<unknown> =>
@@ -35,6 +36,7 @@ describe("valid files load", () => {
       "trellis.yaml",
       read(join(fixtures, "valid/trellis.yaml")),
     );
+
     expect(Result.isSuccess(parsed)).toBe(true);
     expect(Result.isSuccess(parsed) && parsed.success.mode).toBe("maintenance");
   });
@@ -57,6 +59,7 @@ describe("CORE-02 invalid files produce a LoadError with file, line and a one-li
   it.each(invalid)("CORE-02 %s", (name) => {
     const parsed = parseContract(contractFor(name), name, read(join(fixtures, "invalid", name)));
     expect(Result.isFailure(parsed)).toBe(true);
+
     if (Result.isFailure(parsed)) {
       const { _tag, file, line, column, path, message, fix } = parsed.failure;
       expect(file).toBe(name);
@@ -82,6 +85,7 @@ describe("CORE-03 unknown version is rejected with an upgrade hint", () => {
 
 describe("M2-08 the optional rules block of trellis.yaml", () => {
   const base = read(join(fixtures, "valid/trellis.yaml"));
+
   const withRules = (block: string) =>
     parseContract(configContract, "trellis.yaml", `${base}rules:\n${block}\n`);
 
@@ -89,6 +93,7 @@ describe("M2-08 the optional rules block of trellis.yaml", () => {
     const parsed = withRules(
       '  dirs: [packages/stack-ts/rules, rules]\n  exclude: ["**/fixtures/**", "vendor/**"]',
     );
+
     expect(Result.isSuccess(parsed) && parsed.success.rules).toEqual({
       dirs: ["packages/stack-ts/rules", "rules"],
       exclude: ["**/fixtures/**", "vendor/**"],

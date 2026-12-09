@@ -3,6 +3,7 @@ import { codeHostContract } from "../contract.js";
 
 const repo = process.env["TRELLIS_SCRATCH_REPO"] ?? "";
 const token = process.env["TRELLIS_SCRATCH_TOKEN"] ?? "";
+
 if (repo === "" || token === "") {
   throw new Error(
     "Set TRELLIS_SCRATCH_REPO (owner/name) and TRELLIS_SCRATCH_TOKEN to run the live suite.",

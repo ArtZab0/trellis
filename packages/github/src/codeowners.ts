@@ -6,6 +6,7 @@ export const generatedHeader =
 
 const pattern = (glob: string): string => {
   const rooted = glob.startsWith("/") || glob.startsWith("**") ? glob : `/${glob}`;
+
   return rooted.endsWith("/**") ? rooted.slice(0, -2) : rooted;
 };
 
@@ -16,10 +17,12 @@ const pattern = (glob: string): string => {
 export const codeownersFor = (constitution: Constitution): string => {
   const owners = constitution.humans.join(" ");
   const protectedPaths = [...constitution.paths.tier3, ...constitution.paths.tier2];
+
   const lines = [
     generatedHeader,
     `* ${owners}`,
     ...protectedPaths.map((glob) => `${pattern(glob)} ${owners}`),
   ];
+
   return `${lines.join("\n")}\n`;
 };

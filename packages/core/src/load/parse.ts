@@ -1,5 +1,5 @@
 import { Predicate, Result, Schema } from "effect";
-import { isMap, LineCounter, parseDocument, stringify } from "yaml";
+import { isMap, isNode, LineCounter, parseDocument, stringify } from "yaml";
 import { InvalidContract, InvalidYaml, type LoadError, UnsupportedVersion } from "./errors.js";
 import { fixOf, messageOf, type Problem, problems, renderPath } from "./issues.js";
 
@@ -9,13 +9,6 @@ export interface Contract<A> {
   readonly version: number;
   readonly schema: Schema.Codec<A, unknown>;
 }
-
-const rangeStart = (node: unknown): number | undefined => {
-  if (typeof node !== "object" || Predicate.isNull(node)) return undefined;
-  if (!("range" in node) || !Array.isArray(node.range)) return undefined;
-  const start: unknown = node.range[0];
-  return typeof start === "number" ? start : undefined;
-};
 
 type ParsedDocument = ReturnType<typeof parseDocument>;
 
@@ -30,21 +23,27 @@ const position = (
   path: ReadonlyArray<PropertyKey>,
 ): Position => {
   const depths = Array.from({ length: path.length + 1 }, (_, i) => path.length - i);
+
   for (const depth of depths) {
     const node: unknown = depth === 0 ? doc.contents : doc.getIn(path.slice(0, depth), true);
-    const start = rangeStart(node);
+    const start = isNode(node) ? node.range?.[0] : undefined;
+
     if (start !== undefined) {
       const { line, col } = lines.linePos(start);
+
       return { line, column: col };
     }
   }
+
   return { line: 1, column: 1 };
 };
 
 const syntaxFailure = (file: string, doc: ParsedDocument): LoadError | undefined => {
   const syntax = doc.errors[0];
+
   if (syntax === undefined) return undefined;
   const at = syntax.linePos?.[0] ?? { line: 1, col: 1 };
+
   return new InvalidYaml({
     file,
     line: at.line,
@@ -75,7 +74,9 @@ const versionFailure = (
   contract: { readonly name: string; readonly version: number },
 ): LoadError | undefined => {
   const declared: unknown = doc.get("version");
-  if (typeof declared !== "number" || declared === contract.version) return undefined;
+
+  if (!Predicate.isNumber(declared) || declared === contract.version) return undefined;
+
   return new UnsupportedVersion({
     file,
     ...position(doc, lines, ["version"]),
@@ -91,6 +92,7 @@ const contractFailure = (
   located: ReadonlyArray<{ readonly problem: Problem; readonly at: Position }>,
 ): LoadError => {
   const first = located[0];
+
   return new InvalidContract({
     file,
     line: first?.at.line ?? 1,
@@ -112,21 +114,28 @@ export const parseContract = <A>(
 ): Result.Result<A, LoadError> => {
   const lines = new LineCounter();
   const doc = parseDocument(text, { lineCounter: lines, uniqueKeys: true });
+
   const early =
     syntaxFailure(file, doc) ??
     (isMap(doc.contents) ? undefined : notMappingFailure(file, contract.name)) ??
     versionFailure(file, doc, lines, contract);
+
   if (early !== undefined) return Result.fail(early);
+
   const decoded = Schema.decodeUnknownResult(contract.schema, {
     errors: "all",
     onExcessProperty: "error",
   })(doc.toJS());
+
   if (Result.isSuccess(decoded)) return Result.succeed(decoded.success);
+
   const located = problems(decoded.failure.issue)
     .map((problem) => ({ problem, at: position(doc, lines, problem.path) }))
     .sort((a, b) => a.at.line - b.at.line || a.at.column - b.at.column);
+
   return Result.fail(contractFailure(file, contract.name, located));
 };
 
 /** Prints a decoded contract value as YAML that {@link parseContract} reads back unchanged. */
-export const printContract = (value: unknown): string => stringify(value);
+export const printContract = <A>(contract: Contract<A>, value: A): string =>
+  stringify(Schema.encodeSync(contract.schema)(value));

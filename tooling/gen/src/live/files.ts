@@ -11,5 +11,6 @@ export const schemasDir = join(root, "schemas");
 /** Every derived file of this repo, read from its constitution on disk. */
 export const derivedFiles = (): ReadonlyArray<Derived> => {
   const file = join(root, ".trellis/constitution.yaml");
+
   return deriveFiles(root, { file, text: readFileSync(file, "utf8") });
 };

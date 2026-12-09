@@ -24,15 +24,21 @@ const isList = (value: Canonicalizable): value is ReadonlyArray<Canonicalizable>
  * order, `-0` printed as `0`. Equal values always print to the same string.
  */
 export const canonicalJson = (value: Canonicalizable): string => {
-  if (typeof value === "number") return JSON.stringify(Object.is(value, -0) ? 0 : value);
-  if (Predicate.isNull(value) || typeof value !== "object") return JSON.stringify(value);
+  if (Predicate.isNumber(value)) return JSON.stringify(Object.is(value, -0) ? 0 : value);
+
+  if (Predicate.isNull(value) || Predicate.isString(value) || Predicate.isBoolean(value))
+    return JSON.stringify(value);
+
   if (isList(value)) return `[${value.map(canonicalJson).join(",")}]`;
+
   const entries = Object.keys(value)
     .sort()
     .flatMap((key) => {
       const item = value[key];
+
       return item === undefined ? [] : [`${JSON.stringify(key)}:${canonicalJson(item)}`];
     });
+
   return `{${entries.join(",")}}`;
 };
 

@@ -70,6 +70,7 @@ const diskFs = FileSystem.makeNoop({
 const depcruise: Engine = Effect.runSync(
   dependencyCruiserEngine.pipe(Effect.provideService(FileSystem.FileSystem, diskFs)),
 );
+
 const engines = new Map([[depcruise.id, depcruise]]);
 
 const provide = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Engines | Path.Path>) =>
@@ -85,16 +86,19 @@ const loadRule = (dir: string) => Effect.runPromise(provide(loadRulePackage(dir)
 const shuffled = <A>(xs: ReadonlyArray<A>, seed: number): A[] => {
   const out = [...xs];
   let state = seed;
+
   for (let i = out.length - 1; i > 0; i--) {
     state = (state * 1103515245 + 12345) % 2147483648;
     const j = state % (i + 1);
     const a = out[i];
     const b = out[j];
+
     if (a !== undefined && b !== undefined) {
       out[i] = b;
       out[j] = a;
     }
   }
+
   return out;
 };
 
@@ -103,15 +107,18 @@ const withConfig = (config: string): string => {
   const dir = join(mkdtempSync(join(tmpdir(), "trellis-depcruise-")), "no-src-imports-test");
   cpSync(ruleDir, dir, { recursive: true });
   writeFileSync(join(dir, "config.json"), config);
+
   return dir;
 };
 
 const project = (files: Record<string, string>): string => {
   const dir = mkdtempSync(join(tmpdir(), "trellis-depcruise-"));
+
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
+
   return dir;
 };
 
@@ -147,12 +154,16 @@ describe("dependency-cruiser engine", () => {
       "src/d.ts": "export const x = 1;\n",
       "test/b.ts": "export const b = 1;\n",
     });
+
     const rule = await loadRule(ruleDir);
+
     const at = async (name: string) => {
       const file = join(dir, name);
       const found = await Effect.runPromise(depcruise.run([rule], [file], { root: dir }));
+
       return found.map((v) => [v.line, v.col]);
     };
+
     expect(await at("src/a.ts")).toEqual([[3, 15]]);
     expect(await at("src/e.ts")).toEqual([[1, 24]]);
     expect(await at("src/f.cjs")).toEqual([[3, 21]]);
@@ -166,6 +177,7 @@ describe("dependency-cruiser engine", () => {
       "src/d.ts": "export const d = 1;\n",
       "test/b.ts": "export const b = 1;\n",
     });
+
     const rule = await loadRule(ruleDir);
     const files = ["src/a.ts", "src/c.ts", "src/d.ts", "test/b.ts"].map((f) => join(dir, f));
     const found = await Effect.runPromise(depcruise.run([rule], files, { root: dir }));
@@ -175,9 +187,11 @@ describe("dependency-cruiser engine", () => {
   it("skips files that are not JS or TS", async () => {
     const dir = project({ "src/a.md": "# hi\n", "src/data.json": "{}" });
     const rule = await loadRule(ruleDir);
+
     const found = await Effect.runPromise(
       depcruise.run([rule], [join(dir, "src/a.md"), join(dir, "src/data.json")], { root: dir }),
     );
+
     expect(found).toEqual([]);
   });
 
@@ -194,10 +208,12 @@ describe("dependency-cruiser engine", () => {
       "[]",
       "{ not json",
     ];
+
     for (const config of bad) {
       const dir = withConfig(config);
       const result = await Effect.runPromise(provide(loadRulePackage(dir)).pipe(Effect.result));
       expect(result._tag, config).toBe("Failure");
+
       if (result._tag !== "Failure") continue;
       expect(result.failure, config).toBeInstanceOf(RuleLoadError);
       expect(result.failure, config).toMatchObject({
@@ -209,19 +225,24 @@ describe("dependency-cruiser engine", () => {
 
   it("RULES-02 gives byte-identical reports across 5 shuffled runs", async () => {
     const rule = await loadRule(ruleDir);
+
     const files = [
       "fixtures/bad/src/a.ts",
       "fixtures/good/src/ok.ts",
       "fixtures/good/src/util.ts",
       "fixtures/good/test/helper.ts",
     ].map((f) => join(ruleDir, f));
+
     const reports: string[] = [];
+
     for (let seed = 1; seed <= 5; seed++) {
       const report = await Effect.runPromise(
         provide(runRules([rule], shuffled(files, seed), { root: ruleDir })),
       );
+
       reports.push(serializeReport(report));
     }
+
     expect(new Set(reports).size).toBe(1);
     expect(reports[0]).toContain('"file": "fixtures/bad/src/a.ts"');
     expect(reports[0]).not.toContain('"file": "fixtures/good');

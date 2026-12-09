@@ -10,6 +10,7 @@ import { nodeFileSystem } from "../../src/live/fs.js";
 
 const repo = process.env["TRELLIS_SCRATCH_REPO"] ?? "";
 const token = process.env["TRELLIS_SCRATCH_TOKEN"] ?? "";
+
 if (repo === "" || token === "") {
   throw new Error(
     "Set TRELLIS_SCRATCH_REPO (owner/name) and TRELLIS_SCRATCH_TOKEN to run the live suite.",
@@ -17,12 +18,15 @@ if (repo === "" || token === "") {
 }
 
 const appJwt = process.env["TRELLIS_APP_JWT"] || undefined;
+
 const host: CodeHostShape = githubCodeHost({
   repo,
   token,
   ...(appJwt === undefined ? {} : { appJwt }),
 });
+
 const dir = mkdtempSync(join(tmpdir(), "trellis-live-"));
+
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
@@ -39,7 +43,9 @@ const run = async (argv: ReadonlyArray<string>): Promise<Output> => {
       Effect.provideService(FileSystem.FileSystem, nodeFileSystem),
     ),
   );
+
   answers.set(out, said(argv, out));
+
   return out;
 };
 
@@ -52,14 +58,19 @@ const why = (out: Output): string => answers.get(out) ?? said([], out);
 const settled = (out: Output): void => {
   if (appJwt !== undefined) {
     expect(out.exitCode, why(out)).toBe(0);
+
     return;
   }
+
   expect(out.exitCode, why(out)).toBe(1);
+
   // Drift and warning lines only; sync's own `created` / `updated` report lines are not drift.
   const lines = out.stdout
     .split("\n")
     .filter((l) => /^(warning: )?[a-z]+(-[a-z]+)*[ :]/.test(l) && !/^(created|updated) /.test(l));
+
   expect(lines.length, why(out)).toBeGreaterThan(0);
+
   for (const line of lines) expect(line, why(out)).toMatch(/^(warning: )?app-permissions\b/);
   expect(out.stdout, why(out)).not.toMatch(
     /^(warning: )?(ruleset|required-check|label|codeowners)\b/m,
@@ -78,6 +89,7 @@ describe(`live doctor and sync (${repo})`, () => {
       const rulesets = await Effect.runPromise(host.listRulesets());
       const found = rulesets.find((r) => r.name === "trellis");
       expect(found).toBeDefined();
+
       if (found === undefined) return;
       await Effect.runPromise(
         host.upsertRuleset({ ...found, requiredApprovals: found.requiredApprovals + 1 }),

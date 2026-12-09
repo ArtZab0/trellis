@@ -1,5 +1,5 @@
 import { TrellisCheckConfig } from "@trellis/schema";
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { parseJsonText } from "../json-text.js";
 import { EngineConfigError } from "../types.js";
 
@@ -50,14 +50,17 @@ const isMarker = (name: string): name is Marker => MARKERS.some((m) => m === nam
 const decodeJson = (text: string) =>
   Effect.gen(function* () {
     const json = yield* parseJsonText(text);
+
     const decoded = Schema.decodeUnknownResult(TrellisCheckConfig, { onExcessProperty: "error" })(
       json,
     );
-    if (decoded._tag === "Failure") {
+
+    if (Result.isFailure(decoded)) {
       return yield* configError(
         `must be { "check": ..., "max": <n>, "allow": [...], "capped": [...] } with no other keys: ${String(decoded.failure)}`,
       );
     }
+
     return decoded.success;
   });
 
@@ -65,16 +68,21 @@ type Decoded = TrellisCheckConfig;
 
 const markdownCheck = (c: Decoded): Effect.Effect<Check, EngineConfigError> => {
   const { max, allow, capped } = c;
+
   if (max === undefined || allow === undefined || capped === undefined) {
     return configError(`check "markdown" requires "max", "allow" and "capped"`);
   }
+
   if (allow.length === 0) return configError(`check "markdown" requires a non-empty "allow"`);
+
   return Effect.succeed({ check: "markdown", max, allow, capped });
 };
 
 const sizeCheck = (check: SizeCheckName, c: Decoded): Effect.Effect<Check, EngineConfigError> => {
   if (c.allow !== undefined) return configError(`check "${check}" does not take "allow"`);
+
   if (c.max === undefined) return configError(`check "${check}" requires "max"`);
+
   return Effect.succeed({ check, max: c.max });
 };
 
@@ -89,7 +97,9 @@ const markerList = (
 
 const textCheck = (c: Decoded): Effect.Effect<Check, EngineConfigError> => {
   if (c.max !== undefined) return configError(`check "${c.check}" does not take "max"`);
+
   if (c.check === "comments") return Effect.succeed({ check: "comments", allow: c.allow ?? [] });
+
   return markerList(c.allow ?? []).pipe(
     Effect.map((allow): Check => ({ check: "suppressions", allow })),
   );
@@ -105,8 +115,11 @@ const textCheck = (c: Decoded): Effect.Effect<Check, EngineConfigError> => {
 export const parseConfig = (text: string): Effect.Effect<Check, EngineConfigError> =>
   Effect.gen(function* () {
     const c = yield* decodeJson(text);
+
     if (c.check === "markdown") return yield* markdownCheck(c);
+
     if (c.capped !== undefined)
       return yield* configError(`check "${c.check}" does not take "capped"`);
+
     return isSizeCheck(c.check) ? yield* sizeCheck(c.check, c) : yield* textCheck(c);
   });

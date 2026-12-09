@@ -2,18 +2,22 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Effect, FileSystem } from "effect";
+import { Effect, FileSystem, Option, Result } from "effect";
 import {
   type Finding,
   type OxlintPlugin,
-  type OxlintRules,
   parseOxlintConfig,
   type Parsed,
   parseOxlintOutput,
-  pluginScopes,
-  scopeOf,
 } from "../engines/oxlint-config.js";
 import { type Engine, type EngineError, type LoadedRule, type Violation } from "../types.js";
+import {
+  batches,
+  type Configured,
+  configText,
+  type Sources,
+  toViolations,
+} from "./oxlint-batch.js";
 import { describeCause, exec, failure, sanitize } from "./oxlint-process.js";
 
 export type { OxlintPlugin } from "../engines/oxlint-config.js";
@@ -38,81 +42,6 @@ const TIMEOUT_MS = 120_000;
 const defaultBinary = (): string =>
   fileURLToPath(new URL("../../node_modules/.bin/oxlint", import.meta.url));
 
-interface Configured {
-  readonly id: string;
-  readonly rules: OxlintRules;
-}
-
-const batches = (
-  configured: ReadonlyArray<Configured>,
-): ReadonlyArray<ReadonlyArray<Configured>> => {
-  const out: Configured[][] = [];
-  for (const c of configured) {
-    const fits = out.find((b) =>
-      b.every((o) => Object.keys(c.rules).every((k) => !(k in o.rules))),
-    );
-    if (fits === undefined) out.push([c]);
-    else fits.push(c);
-  }
-  return out;
-};
-
-const configText = (batch: ReadonlyArray<Configured>, options: OxlintOptions): string => {
-  const rules = batch.reduce<Record<string, ReadonlyArray<unknown>>>(
-    (all, c) => ({ ...all, ...c.rules }),
-    {},
-  );
-  const used = new Set(Object.keys(rules).map(scopeOf));
-  const jsPlugins = options.plugins.filter((p) => used.has(p.name)).map((p) => p.entry);
-  const plugins = pluginScopes(Object.keys(rules));
-  return JSON.stringify({
-    categories: { correctness: "off" },
-    ...(plugins.length === 0 ? {} : { plugins }),
-    jsPlugins,
-    rules,
-  });
-};
-
-const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/;
-
-// WHY: oxlint counts columns in UTF-8 bytes; ESLint and editors count UTF-16 units, so we convert (ADR-0019).
-const utf16Col = (text: string, line: number, byteCol: number): number => {
-  const lineText = text.split(LINE_BREAK)[line - 1] ?? "";
-  return (
-    Buffer.from(lineText, "utf8")
-      .subarray(0, byteCol - 1)
-      .toString("utf8").length + 1
-  );
-};
-
-interface Sources {
-  readonly inputs: ReadonlyMap<string, string>;
-  readonly texts: ReadonlyMap<string, string>;
-  readonly root: string;
-}
-
-const toViolations = (
-  findings: ReadonlyArray<Finding>,
-  owner: ReadonlyMap<string, string>,
-  { inputs, texts, root }: Sources,
-): ReadonlyArray<Violation> =>
-  findings.flatMap((f) => {
-    const rule = owner.get(f.ruleKey);
-    const abs = resolve(root, f.filename);
-    const file = inputs.get(abs);
-    return rule === undefined || file === undefined
-      ? []
-      : [
-          {
-            rule,
-            file,
-            line: f.line,
-            col: utf16Col(texts.get(abs) ?? "", f.line, f.col),
-            message: "",
-          },
-        ];
-  });
-
 interface Expect {
   readonly files: number;
   readonly rules: number;
@@ -129,6 +58,7 @@ const runChunk = (
 ): Effect.Effect<ReadonlyArray<Finding>, EngineError> =>
   Effect.gen(function* () {
     const { files, expected, root } = chunk;
+
     const { stdout, stderr } = yield* exec(
       options.binary ?? defaultBinary(),
       [
@@ -145,12 +75,16 @@ const runChunk = (
       root,
       options.timeoutMs ?? TIMEOUT_MS,
     );
+
     const parsed = parseOxlintOutput(stdout);
-    if (parsed._tag === "bad") {
+
+    if (Result.isFailure(parsed)) {
       const extra = stderr.trim() === "" ? "" : ` (${stderr.trim()})`;
-      return yield* failure(sanitize(`oxlint failed: ${parsed.message}${extra}`, root));
+
+      return yield* failure(sanitize(`oxlint failed: ${parsed.failure}${extra}`, root));
     }
-    return yield* checkCounts(parsed, expected, stderr, root);
+
+    return yield* checkCounts(parsed.success, expected, stderr, root);
   });
 
 // WHY: oxlint must lint every file and enable every configured rule, or a rule would run silently off (ADR-0019).
@@ -170,6 +104,7 @@ const checkCounts = (
       ),
     );
   }
+
   if (parsed.rules < expected.rules) {
     return Effect.fail(
       failure(
@@ -177,6 +112,7 @@ const checkCounts = (
       ),
     );
   }
+
   return Effect.succeed(parsed.findings);
 };
 
@@ -190,7 +126,8 @@ const runBatch = (
       try: async () => {
         const dir = await mkdtemp(join(tmpdir(), "trellis-oxlint-"));
         const path = join(dir, "oxlintrc.json");
-        await writeFile(path, configText(batch, options));
+        await writeFile(path, configText(batch, options.plugins));
+
         return { dir, path };
       },
       catch: (e) => failure(`cannot write the oxlint config: ${describeCause(e)}`),
@@ -200,10 +137,13 @@ const runBatch = (
         const owner = new Map(
           batch.flatMap((c) => Object.keys(c.rules).map((k) => [k, c.id] as const)),
         );
+
         const abs = [...sources.inputs.keys()];
+
         const chunks = Array.from({ length: Math.ceil(abs.length / CHUNK) }, (_, i) =>
           abs.slice(i * CHUNK, (i + 1) * CHUNK),
         );
+
         const found = yield* Effect.forEach(chunks, (files) =>
           runChunk(options, path, {
             files,
@@ -211,6 +151,7 @@ const runBatch = (
             root: sources.root,
           }),
         );
+
         return toViolations(found.flat(), owner, sources);
       }),
     ({ dir }) => Effect.promise(() => rm(dir, { recursive: true, force: true })),
@@ -230,12 +171,14 @@ const configure = (
   options: OxlintOptions,
 ): Effect.Effect<Configured, EngineError> =>
   Effect.gen(function* () {
-    if (rule.configText._tag === "None") {
+    if (Option.isNone(rule.configText)) {
       return yield* failure(`rule ${rule.pkg.id} has no config for the oxlint engine`);
     }
+
     const rules = yield* parseOxlintConfig(rule.configText.value, options.plugins).pipe(
       Effect.mapError((e) => failure(`rule ${rule.pkg.id}: config ${e.message}`)),
     );
+
     return { id: rule.pkg.id, rules };
   });
 
@@ -253,6 +196,7 @@ export const oxlintEngine = (
 ): Effect.Effect<Engine, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
+
     const engine: Engine = {
       id: ID,
       decodeConfig: (text) => Effect.asVoid(parseOxlintConfig(text, options.plugins)),
@@ -260,9 +204,11 @@ export const oxlintEngine = (
         Effect.gen(function* () {
           const root = resolve(ctx.root);
           const supported = files.filter((f) => SUPPORTED.test(f));
+
           if (rules.length === 0 || supported.length === 0) return [];
           const inputs = new Map(supported.map((f) => [resolve(root, f), f] as const));
           const texts = new Map<string, string>();
+
           for (const [abs, file] of inputs) {
             texts.set(
               abs,
@@ -271,12 +217,16 @@ export const oxlintEngine = (
                 .pipe(Effect.mapError((e) => failure(`cannot read ${file}: ${e.message}`))),
             );
           }
+
           const configured = yield* Effect.forEach(rules, (r) => configure(r, options));
+
           const found = yield* Effect.forEach(batches(configured), (b) =>
             runBatch(options, b, { inputs, texts, root }),
           );
+
           return found.flat().sort(byPosition);
         }),
     };
+
     return engine;
   });

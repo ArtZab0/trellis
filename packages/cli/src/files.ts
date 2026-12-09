@@ -25,15 +25,20 @@ const entryFiles = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = `${root}/${entry}`;
+
     const isLink = yield* fs.readLink(path).pipe(
       Effect.as(true),
       Effect.orElseSucceed(() => false),
     );
+
     if (isLink) return [];
+
     const info = yield* fs
       .stat(path)
       .pipe(Effect.mapError((e) => config(`cannot read ${path}: ${e.message}`)));
+
     if (info.type === "File") return [entry];
+
     return info.type === "Directory" ? yield* listFiles(root, entry) : [];
   });
 
@@ -49,12 +54,15 @@ export const listFiles = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const here = rel === "" ? root : `${root}/${rel}`;
+
     const names = yield* fs
       .readDirectory(here)
       .pipe(Effect.mapError((e) => config(`cannot list ${here}: ${e.message}`)));
+
     const nested = yield* Effect.forEach(
       [...names].filter((n) => !skipped.has(n)).sort(cmp),
       (name) => entryFiles(root, rel === "" ? name : `${rel}/${name}`),
     );
+
     return nested.flat();
   });

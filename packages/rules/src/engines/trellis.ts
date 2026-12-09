@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Result } from "effect";
+import { Effect, FileSystem, Option, Result } from "effect";
 import {
   type Engine,
   EngineConfigError,
@@ -42,13 +42,17 @@ const findings = (
       message: f.suffix.replace(/^:\s*/, ""),
     }));
   }
+
   if (c.check === "file-lines") {
     return facts.fileLines > c.max ? [found(id, file, 1, 1)] : [];
   }
+
   return facts.measured
     .filter((m) => {
       if (c.check === "function-lines") return m.params !== undefined && m.lines > c.max;
+
       if (c.check === "params") return m.params !== undefined && m.params > c.max;
+
       return m.complexity > c.max;
     })
     .map((m) => found(id, file, m.line, m.col));
@@ -58,13 +62,79 @@ const configure = (
   rule: LoadedRule,
 ): Effect.Effect<{ readonly id: string; readonly check: Check }, EngineError> =>
   Effect.gen(function* () {
-    if (rule.configText._tag === "None") {
+    if (Option.isNone(rule.configText)) {
       return yield* failure(`rule ${rule.pkg.id} has no config for the trellis engine`);
     }
+
     const parsed = yield* parseConfig(rule.configText.value).pipe(
       Effect.mapError((e) => failure(`rule ${rule.pkg.id}: config ${e.message}`)),
     );
+
     return { id: rule.pkg.id, check: parsed };
+  });
+
+const readText = (fs: FileSystem.FileSystem, file: string) =>
+  fs
+    .readFileString(file)
+    .pipe(Effect.mapError((e) => failure(`cannot read ${file}: ${e.message}`)));
+
+const readFacts = (fs: FileSystem.FileSystem, files: ReadonlyArray<string>) =>
+  Effect.forEach(
+    files.filter((f) => SUPPORTED.test(f)),
+    (file) =>
+      readText(fs, file).pipe(
+        Effect.flatMap((text) =>
+          Result.match(analyze(file, text), {
+            onFailure: (m) => Effect.fail(failure(`syntax error in ${file}: ${m}`)),
+            onSuccess: (facts) => Effect.succeed({ file, facts }),
+          }),
+        ),
+      ),
+  );
+
+const readSizes = (fs: FileSystem.FileSystem, files: ReadonlyArray<string>) =>
+  Effect.forEach(
+    files.filter((f) => MARKDOWN.test(f)),
+    (file) =>
+      readText(fs, file).pipe(
+        Effect.map((text) => ({ file, bytes: new TextEncoder().encode(text).length })),
+      ),
+  );
+
+const runChecks = (
+  fs: FileSystem.FileSystem,
+  rules: ReadonlyArray<LoadedRule>,
+  files: ReadonlyArray<string>,
+  root: string,
+): Effect.Effect<ReadonlyArray<Violation>, EngineError> =>
+  Effect.gen(function* () {
+    const configured = yield* Effect.forEach(rules, configure);
+    const facts = yield* readFacts(fs, files);
+
+    const mdRules = configured.flatMap((r) =>
+      r.check.check === "markdown" ? [{ id: r.id, check: r.check }] : [],
+    );
+
+    const sizes = mdRules.length > 0 ? yield* readSizes(fs, files) : [];
+
+    const markdown = yield* Effect.forEach(mdRules, (r) =>
+      Effect.forEach(sizes, (s) =>
+        markdownFindings(r.id, r.check, { root, file: s.file, bytes: s.bytes }).pipe(
+          Effect.mapError(failure),
+        ),
+      ),
+    );
+
+    return [
+      ...configured.flatMap((r) => {
+        const { check } = r;
+
+        return check.check === "markdown"
+          ? []
+          : facts.flatMap((f) => findings(r.id, check, f.file, f.facts));
+      }),
+      ...markdown.flat(2),
+    ];
   });
 
 /**
@@ -96,56 +166,12 @@ const configure = (
 export const trellisEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> = Effect.gen(
   function* () {
     const fs = yield* FileSystem.FileSystem;
+
     return {
       id: ID,
       fixtureRoot: "fixtures",
       decodeConfig,
-      run: (rules, files, ctx) =>
-        Effect.gen(function* () {
-          const markdownSizes = (wanted: boolean) =>
-            Effect.forEach(wanted ? files.filter((f) => MARKDOWN.test(f)) : [], (file) =>
-              fs.readFileString(file).pipe(
-                Effect.mapError((e) => failure(`cannot read ${file}: ${e.message}`)),
-                Effect.map((text) => ({ file, bytes: new TextEncoder().encode(text).length })),
-              ),
-            );
-          const configured = yield* Effect.forEach(rules, configure);
-          const facts = yield* Effect.forEach(
-            files.filter((f) => SUPPORTED.test(f)),
-            (file) =>
-              fs.readFileString(file).pipe(
-                Effect.mapError((e) => failure(`cannot read ${file}: ${e.message}`)),
-                Effect.flatMap((text) =>
-                  Result.match(analyze(file, text), {
-                    onFailure: (m) => Effect.fail(failure(`syntax error in ${file}: ${m}`)),
-                    onSuccess: (facts) => Effect.succeed({ file, facts }),
-                  }),
-                ),
-              ),
-          );
-          const mdRules = configured.flatMap((r) =>
-            r.check.check === "markdown" ? [{ id: r.id, check: r.check }] : [],
-          );
-          const sizes = yield* markdownSizes(mdRules.length > 0);
-          const markdown = yield* Effect.forEach(mdRules, (r) =>
-            Effect.forEach(sizes, (s) =>
-              markdownFindings(r.id, r.check, {
-                root: ctx.root,
-                file: s.file,
-                bytes: s.bytes,
-              }).pipe(Effect.mapError(failure)),
-            ),
-          );
-          return [
-            ...configured.flatMap((r) => {
-              const { check } = r;
-              return check.check === "markdown"
-                ? []
-                : facts.flatMap((f) => findings(r.id, check, f.file, f.facts));
-            }),
-            ...markdown.flat(2),
-          ];
-        }),
+      run: (rules, files, ctx) => runChecks(fs, rules, files, ctx.root),
     };
   },
 );

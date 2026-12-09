@@ -14,11 +14,7 @@ export interface LockedSpec {
 
 const include: ReadonlyArray<string> = ["**/*.{ts,tsx,mts,cts}"];
 
-/**
- * Locked rules (RULES-05, ADR-0002 M2-06 amendment), by id. A change to a locked rule updates
- * this record in the same reviewed commit.
- */
-export const lockedSpecs: Readonly<Record<string, LockedSpec>> = {
+const specs = {
   "no-suppressions": {
     engine: "trellis",
     kind: "structure",
@@ -33,11 +29,17 @@ export const lockedSpecs: Readonly<Record<string, LockedSpec>> = {
     include,
     configSha256: "sha256:12122fbd7f2a56eb9930a05c15af98d585068f629ff7d2aed172953ae3aaf3bd",
   },
-};
+} satisfies Readonly<Record<string, LockedSpec>>;
 
-export const lockedRuleIds: ReadonlyArray<string> = Object.keys(lockedSpecs);
+/**
+ * Locked rules (RULES-05, ADR-0002 M2-06 amendment), by id. A change to a locked rule updates
+ * `specs` in the same reviewed commit.
+ */
+export const lockedSpecs: ReadonlyMap<string, LockedSpec> = new Map(Object.entries(specs));
 
-export const isLocked = (id: string): boolean => Object.hasOwn(lockedSpecs, id);
+export const lockedRuleIds: ReadonlyArray<string> = [...lockedSpecs.keys()];
+
+export const isLocked = (id: string): boolean => lockedSpecs.has(id);
 
 const locked = (pkg: RulePackage, path: string, what: string, fix: string) =>
   new RuleLoadError({
@@ -50,7 +52,8 @@ const locked = (pkg: RulePackage, path: string, what: string, fix: string) =>
 
 const differs = (pkg: RulePackage, dir: string, spec: LockedSpec): RuleLoadError | undefined => {
   const path = `${dir}/rule.yaml`;
-  const same = (field: string, got: unknown, want: unknown) =>
+
+  const same = (field: string, got: string | number, want: string | number) =>
     got === want
       ? undefined
       : locked(
@@ -59,7 +62,9 @@ const differs = (pkg: RulePackage, dir: string, spec: LockedSpec): RuleLoadError
           `${field} is ${JSON.stringify(got)}, not ${JSON.stringify(want)}`,
           `Set ${field} to ${JSON.stringify(want)} in rule.yaml.`,
         );
+
   const inc = JSON.stringify(pkg.scope.include);
+
   return (
     same("engine", pkg.engine, spec.engine) ??
     same("kind", pkg.kind, spec.kind) ??
@@ -74,17 +79,23 @@ export const lockViolation = (
   dir: string,
   configText: Option.Option<string>,
 ): RuleLoadError | undefined => {
-  const spec = lockedSpecs[pkg.id];
+  const spec = lockedSpecs.get(pkg.id);
+
   if (spec === undefined) return undefined;
   const path = `${dir}/rule.yaml`;
+
   if (pkg.scope.exclude !== undefined) {
     return locked(pkg, path, "it sets scope.exclude", "Remove scope.exclude from rule.yaml.");
   }
+
   if (pkg.baseline !== undefined) {
     return locked(pkg, path, `it sets baseline ${pkg.baseline}`, "Remove baseline from rule.yaml.");
   }
+
   const other = differs(pkg, dir, spec);
+
   if (other !== undefined) return other;
+
   if (Option.isNone(configText)) {
     return locked(
       pkg,
@@ -93,8 +104,11 @@ export const lockViolation = (
       `Set config in rule.yaml to the canonical config for ${pkg.id}.`,
     );
   }
+
   const hash = configHash(configText.value);
+
   if (Option.isSome(hash) && hash.value === spec.configSha256) return undefined;
+
   return locked(
     pkg,
     `${dir}/${pkg.config ?? ""}`,

@@ -12,7 +12,7 @@ export interface GitHubOptions {
 /** The result of one successful API call. */
 export interface ApiResponse {
   readonly status: number;
-  readonly json: unknown;
+  readonly json: Schema.Json | undefined;
 }
 
 /** One REST request: what it is for, where it goes and what it carries. */
@@ -24,11 +24,13 @@ export interface ApiRequest {
   readonly auth: string;
 }
 
+const parseJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
+
 /** Sends one request; a 404 on GET is a normal response, any other status of 400 or more fails. */
 export const send = (req: ApiRequest): Effect.Effect<ApiResponse, CodeHostError> =>
   Effect.tryPromise({
     try: async () => {
-      const init: RequestInit = {
+      const base: RequestInit = {
         method: req.method,
         headers: {
           accept: "application/vnd.github+json",
@@ -36,11 +38,15 @@ export const send = (req: ApiRequest): Effect.Effect<ApiResponse, CodeHostError>
           "x-github-api-version": "2022-11-28",
           "user-agent": "trellis-cli",
         },
-        ...(req.body === undefined ? {} : { body: JSON.stringify(req.body) }),
       };
+
+      const init: RequestInit =
+        req.body === undefined ? base : { ...base, body: JSON.stringify(req.body) };
+
       const response = await fetch(req.url, init);
       const text = await response.text();
-      const json: unknown = text === "" ? undefined : JSON.parse(text);
+      const json = text === "" ? undefined : parseJson(text);
+
       return { status: response.status, json };
     },
     catch: (cause) => new CodeHostError({ operation: req.operation, message: String(cause) }),
@@ -61,7 +67,7 @@ export const send = (req: ApiRequest): Effect.Effect<ApiResponse, CodeHostError>
 /** Decodes a response body with `schema`; a mismatch becomes a `CodeHostError` for `operation`. */
 export const decode =
   <A>(operation: string, schema: Schema.Codec<A, unknown>) =>
-  (json: unknown): Effect.Effect<A, CodeHostError> =>
+  (json: Schema.Json | undefined): Effect.Effect<A, CodeHostError> =>
     Schema.decodeUnknownEffect(schema)(json).pipe(
       Effect.mapError((issue) => new CodeHostError({ operation, message: String(issue) })),
     );

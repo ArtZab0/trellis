@@ -1,7 +1,7 @@
 import { Lang, type NapiConfig, parse } from "@ast-grep/napi";
-import { Effect, FileSystem, Option, Result, Schema } from "effect";
+import { Effect, FileSystem, Option, Predicate, Result, Schema } from "effect";
 import { parse as parseYaml } from "yaml";
-import { isRecord } from "../is-record.js";
+import { isJsonObject } from "../json-object.js";
 import {
   type Engine,
   EngineConfigError,
@@ -11,11 +11,14 @@ import {
 } from "../types.js";
 
 type AstRule = NonNullable<NapiConfig["rule"]>;
+
 type AstRules = NonNullable<NapiConfig["constraints"]>;
 
-const RuleObject = Schema.declare((u: unknown): u is AstRule => isRecord(u));
+const RuleObject = Schema.declare((u: unknown): u is AstRule => Predicate.isObject(u));
+
 const RuleMap = Schema.declare(
-  (u: unknown): u is AstRules => isRecord(u) && Object.values(u).every(isRecord),
+  (u: unknown): u is AstRules =>
+    Predicate.isObject(u) && Object.values(u).every(Predicate.isObject),
 );
 
 // WHY: the rule's inner shape is ast-grep's own language; only `language`, `rule`, `constraints` and `utils` are allowed (ADR-0018).
@@ -25,17 +28,35 @@ const AstGrepConfig = Schema.Struct({
   constraints: Schema.optionalKey(RuleMap),
   utils: Schema.optionalKey(RuleMap),
 });
+
 type AstGrepConfig = typeof AstGrepConfig.Type;
 
 const configError = (message: string) => new EngineConfigError({ message });
+
 const describeCause = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
 
-const readConfig = (text: string): Result.Result<AstGrepConfig, EngineConfigError> =>
+interface ReadConfig {
+  readonly config: AstGrepConfig;
+  readonly patterns: ReadonlyArray<string>;
+}
+
+const decodeJson = Schema.decodeUnknownResult(Schema.Json);
+
+const readJson = (text: string): Result.Result<Schema.Json, EngineConfigError> =>
   Result.try({
-    try: (): unknown => parseYaml(text),
+    try: () => decodeJson(parseYaml(text)),
     catch: (cause) => configError(`not valid YAML: ${describeCause(cause)}`),
   }).pipe(
+    Result.flatMap((decoded) =>
+      Result.mapError(decoded, (e) =>
+        configError(`rule.yaml is not plain JSON-compatible data: ${e.message}`),
+      ),
+    ),
+  );
+
+const readConfig = (text: string): Result.Result<ReadConfig, EngineConfigError> =>
+  readJson(text).pipe(
     Result.flatMap((raw) =>
       Result.mapError(
         Schema.decodeUnknownResult(AstGrepConfig)(raw, { onExcessProperty: "error" }),
@@ -43,30 +64,40 @@ const readConfig = (text: string): Result.Result<AstGrepConfig, EngineConfigErro
           configError(
             `not a valid ast-grep rule (allowed keys: language, rule, constraints, utils): ${e.message}`,
           ),
-      ),
+      ).pipe(Result.map((config) => ({ config, patterns: patternsIn(raw) }))),
     ),
   );
 
-const toNapi = (c: AstGrepConfig): NapiConfig => ({
-  rule: c.rule,
-  ...(c.constraints === undefined ? {} : { constraints: c.constraints }),
-  ...(c.utils === undefined ? {} : { utils: c.utils }),
-});
+const toNapi = (c: AstGrepConfig): NapiConfig => {
+  const napi: NapiConfig = { rule: c.rule };
 
-type Language = NonNullable<AstGrepConfig["language"]>;
-const langs: Readonly<Record<Language, Lang>> = { TypeScript: Lang.TypeScript, Tsx: Lang.Tsx };
+  if (c.constraints !== undefined) napi.constraints = c.constraints;
 
-const patternsIn = (value: unknown): ReadonlyArray<string> => {
-  if (Array.isArray(value)) return value.flatMap(patternsIn);
-  if (!isRecord(value)) return [];
-  return Object.entries(value).flatMap(([key, v]) => {
-    if (key !== "pattern") return patternsIn(v);
-    if (typeof v === "string") return [v];
-    return isRecord(v) && typeof v["context"] === "string" ? [v["context"]] : [];
-  });
+  if (c.utils !== undefined) napi.utils = c.utils;
+
+  return napi;
 };
 
+type Language = NonNullable<AstGrepConfig["language"]>;
+
+const langs: Readonly<Record<Language, Lang>> = { TypeScript: Lang.TypeScript, Tsx: Lang.Tsx };
+
+function patternsIn(value: Schema.Json): ReadonlyArray<string> {
+  if (Array.isArray(value)) return value.flatMap(patternsIn);
+
+  if (!isJsonObject(value)) return [];
+
+  return Object.entries(value).flatMap(([key, v]) => {
+    if (key !== "pattern") return patternsIn(v);
+
+    if (Predicate.isString(v)) return [v];
+
+    return isJsonObject(v) && Predicate.isString(v["context"]) ? [v["context"]] : [];
+  });
+}
+
 const errorNode: NapiConfig = { rule: { kind: "ERROR" } };
+
 const parsesCleanly = (lang: Lang, pattern: string): boolean =>
   Option.isNone(Option.fromNullishOr(parse(lang, pattern).root().find(errorNode)));
 
@@ -75,6 +106,7 @@ const checkPattern = (c: AstGrepConfig, pattern: string): Result.Result<void, En
     try: () => {
       const candidates =
         c.language === undefined ? [Lang.TypeScript, Lang.Tsx] : [langs[c.language]];
+
       return candidates.some((lang) => parsesCleanly(lang, pattern));
     },
     catch: (cause) => configError(`cannot check pattern ${pattern}: ${describeCause(cause)}`),
@@ -97,19 +129,22 @@ const trial = (c: AstGrepConfig): Result.Result<void, EngineConfigError> =>
     catch: (cause) => configError(`ast-grep rejects the rule: ${describeCause(cause)}`),
   });
 
-const checkPatterns = (c: AstGrepConfig): Result.Result<void, EngineConfigError> =>
-  patternsIn([c.rule, c.utils, c.constraints]).reduce<Result.Result<void, EngineConfigError>>(
-    (acc, p) => Result.flatMap(acc, () => checkPattern(c, p)),
+const checkPatterns = ({ config, patterns }: ReadConfig): Result.Result<void, EngineConfigError> =>
+  patterns.reduce<Result.Result<void, EngineConfigError>>(
+    (acc, p) => Result.flatMap(acc, () => checkPattern(config, p)),
     Result.void,
   );
 
 const decodeConfig = (text: string): Effect.Effect<void, EngineConfigError> =>
   Effect.fromResult(
-    readConfig(text).pipe(Result.flatMap((c) => Result.flatMap(trial(c), () => checkPatterns(c)))),
+    readConfig(text).pipe(
+      Result.flatMap((r) => Result.flatMap(trial(r.config), () => checkPatterns(r))),
+    ),
   );
 
 const langOfFile = (file: string): Option.Option<Language> => {
   if (/\.(?:ts|mts|cts)$/.test(file)) return Option.some("TypeScript");
+
   return file.endsWith(".tsx") ? Option.some("Tsx") : Option.none();
 };
 
@@ -127,7 +162,7 @@ const prepare = (rule: LoadedRule): Result.Result<Prepared, EngineError> =>
     onSome: (text) =>
       readConfig(text).pipe(
         Result.mapError((e) => engineError(`rule ${rule.pkg.id}: ${e.message}`)),
-        Result.map((c) => ({
+        Result.map(({ config: c }) => ({
           rule,
           language: Option.fromNullishOr(c.language),
           config: toNapi(c),
@@ -147,11 +182,13 @@ const scan = (
   Effect.try({
     try: () => {
       const root = parse(langs[language], text).root();
+
       return prepared
         .filter((p) => appliesTo(p, language))
         .flatMap((p) =>
           root.findAll(p.config).map((node) => {
             const { start } = node.range();
+
             return {
               rule: p.rule.pkg.id,
               file,
@@ -172,6 +209,7 @@ const scan = (
 export const astGrepEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> = Effect.gen(
   function* () {
     const fs = yield* FileSystem.FileSystem;
+
     const engine: Engine = {
       id: "ast-grep",
       decodeConfig,
@@ -179,17 +217,23 @@ export const astGrepEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> 
         Effect.gen(function* () {
           const prepared = yield* Effect.forEach(rules, (rule) => Effect.fromResult(prepare(rule)));
           const out: Violation[] = [];
+
           for (const file of files) {
             const language = langOfFile(file);
+
             if (Option.isNone(language)) continue;
+
             const text = yield* fs
               .readFileString(file)
               .pipe(Effect.mapError((e) => engineError(`cannot read ${file}: ${e.message}`)));
+
             out.push(...(yield* scan(prepared, file, language.value, text)));
           }
+
           return out;
         }),
     };
+
     return engine;
   },
 );

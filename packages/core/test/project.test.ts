@@ -39,6 +39,7 @@ describe("M1-06 loadProject on fixture repos", () => {
   it("full: returns a typed Project with every contract file", async () => {
     const result = await load("full");
     expect(result._tag).toBe("Success");
+
     if (result._tag === "Success") {
       const project = result.success;
       expect(project.config.project.name).toBe("trellis");
@@ -59,12 +60,14 @@ describe("M1-06 loadProject on fixture repos", () => {
   it("broken: fails with every file's LoadError, in path order", async () => {
     const result = await load("broken");
     expect(result._tag).toBe("Failure");
+
     if (result._tag === "Failure") {
       const found = result.failure.errors.map((e) => [
         e._tag,
         e.file.slice(projects.length + 1),
         e.path,
       ]);
+
       expect(found).toEqual([
         ["InvalidContract", "broken/.trellis/constitution.yaml", "extra"],
         ["InvalidContract", "broken/features/a/bad-tier.yaml", "tier"],

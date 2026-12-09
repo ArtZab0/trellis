@@ -5,9 +5,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+    "./live/plugins": {
+      "types": "./dist/live/plugins.d.ts",
+      "default": "./dist/live/plugins.js"
     }
   },
   "scripts": {

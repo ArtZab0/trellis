@@ -1,7 +1,11 @@
 export { parseMessage, renderMessage } from "./message.js";
+
 export { type LockedSpec, lockedRuleIds, lockedSpecs } from "./locks.js";
+
 export { canonicalConfig, configHash } from "./canonical.js";
+
 export { loadRulePackage, type LoadedRules, loadRules } from "./load.js";
+
 export {
   type Engine,
   type RunContext,
@@ -15,13 +19,16 @@ export {
   type RulePackageError,
   type Violation,
 } from "./types.js";
+
 export {
   EngineNotRegistered,
   type FixtureFailure,
   type RuleTestResult,
   testRule,
 } from "./test-rule.js";
+
 export { astGrepEngine } from "./engines/ast-grep.js";
+
 export {
   FileOutsideRoot,
   type RuleCoverage,
@@ -30,10 +37,15 @@ export {
   runRules,
   serializeReport,
 } from "./run-rules.js";
+
 export { eslintEngine } from "./engines/eslint.js";
+
 export { trellisEngine } from "./engines/trellis.js";
+
 export { engines, makeEngines } from "./engines.js";
+
 export type { OxlintPlugin } from "./engines/oxlint-config.js";
+
 export {
   applyBaselines,
   BaselineWouldGrow,

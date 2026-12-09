@@ -37,12 +37,15 @@ export interface GeneratedFile {
 const render = (stem: string, schema: Schema.Top): GeneratedFile => {
   const document = Schema.toJsonSchemaDocument(schema, { onExcessProperty: "error" });
   const definitions = Object.keys(document.definitions).length > 0;
-  const json = {
+
+  const base = {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     title: stem,
     ...document.schema,
-    ...(definitions ? { $defs: document.definitions } : {}),
   };
+
+  const json = definitions ? { ...base, $defs: document.definitions } : base;
+
   return { file: `${stem}.schema.json`, text: `${JSON.stringify(json, undefined, 2)}\n` };
 };
 

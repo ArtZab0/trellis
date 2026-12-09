@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import { EngineError } from "../types.js";
 
 const ID = "oxlint";
@@ -7,6 +7,7 @@ export const MAX_BUFFER = 256 * 1024 * 1024;
 export const MESSAGE_CAP = 300;
 
 export const failure = (message: string) => new EngineError({ engine: ID, message });
+
 export const describeCause = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
 
@@ -34,13 +35,14 @@ export const exec = (binary: string, args: ReadonlyArray<string>, cwd: string, t
       },
       (error, stdout, stderr) => {
         const e: { code?: unknown; killed?: boolean } = error ?? {};
+
         if (e.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
           resume(
             Effect.fail(failure("oxlint printed more than 256 MiB; lint fewer files at once")),
           );
         } else if (e.killed === true) {
           resume(Effect.fail(failure(`oxlint timed out after ${String(timeoutMs)} ms`)));
-        } else if (typeof e.code === "string") {
+        } else if (Predicate.isString(e.code)) {
           resume(Effect.fail(failure(`cannot run ${binary}: ${describeCause(error)}`)));
         } else {
           resume(Effect.succeed({ stdout, stderr }));

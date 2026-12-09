@@ -109,11 +109,14 @@ const isStatusChecks = (rule: AnyRule): rule is typeof StatusChecksRule.Type =>
 export const fromGitHub = (github: GitHubRuleset): Ruleset => {
   const pullRequest = github.rules.findLast(isPullRequest);
   const statusChecks = github.rules.findLast(isStatusChecks);
+
   const requiredChecks: ReadonlyArray<string> =
     statusChecks?.parameters.required_status_checks.map((c) => c.context) ?? [];
+
   const mergeQueue = github.rules.some((rule) => rule.type === "merge_queue");
   const requiredApprovals = pullRequest?.parameters.required_approving_review_count ?? 0;
   const requireCodeOwnerReview = pullRequest?.parameters.require_code_owner_review ?? false;
+
   return {
     name: github.name,
     enforcement: github.enforcement,

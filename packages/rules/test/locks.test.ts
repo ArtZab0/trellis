@@ -68,8 +68,9 @@ const include = '["**/*.{ts,tsx,mts,cts}"]';
 const canon = (id: string) => readFileSync(join(fixtures, "locked", id, "config.json"), "utf8");
 
 const baseYaml = (id: string): string => {
-  const spec = lockedSpecs[id];
+  const spec = lockedSpecs.get(id);
   const [engine, kind] = spec === undefined ? ["eslint", "api-ban"] : [spec.engine, spec.kind];
+
   return `version: 1\nid: ${id}\nkind: ${kind}\nengine: ${engine}\nscope: { include: ${include} }\ntier: 1\nmessage: message.md\nfixtures: { bad: fixtures/bad, good: fixtures/good }\n`;
 };
 
@@ -85,11 +86,15 @@ const root = (id: string, o: Opts = {}) => {
   const parent = mkdtempSync(join(tmpdir(), "trellis-locks-"));
   const dir = join(parent, id);
   cpSync(join(fixtures, "valid/no-throw"), dir, { recursive: true });
+
   const config =
-    o.config === undefined ? canon(id in lockedSpecs ? id : "no-suppressions") : o.config;
+    o.config === undefined ? canon(lockedSpecs.has(id) ? id : "no-suppressions") : o.config;
+
   const yaml = `${baseYaml(id)}${config === null ? "" : "config: config.json\n"}`;
   writeFileSync(join(dir, "rule.yaml"), (o.yaml ?? ((y) => y))(yaml));
+
   if (config !== null) writeFileSync(join(dir, "config.json"), config);
+
   return parent;
 };
 
@@ -97,9 +102,12 @@ const loadOne = (parent: string, id: string) => run(loadRulePackage(join(parent,
 
 const failure = async (result: ReturnType<typeof loadOne>): Promise<RuleLoadError> => {
   const r = await result;
+
   if (r._tag !== "Failure") throw new Error("expected a load failure");
   const e = r.failure;
+
   if (e._tag !== "RuleLoadError") throw new Error("expected RuleLoadError");
+
   return e;
 };
 
@@ -108,6 +116,7 @@ const lockedFailure = async (id: string, o: Opts, text: string) => {
   expect(e).toMatchObject({ reason: "locked-rule", rule: id });
   expect(e.message).toContain(text);
   expect(e.fix).not.toBe("");
+
   return e;
 };
 
@@ -120,7 +129,7 @@ describe("locked rules (RULES-05)", () => {
 
   it("the recorded hashes are those of the canonical config fixtures", () => {
     for (const id of lockedRuleIds) {
-      expect(configHash(canon(id))).toEqual(Option.some(lockedSpecs[id]?.configSha256));
+      expect(configHash(canon(id))).toEqual(Option.some(lockedSpecs.get(id)?.configSha256));
     }
   });
 
@@ -167,6 +176,7 @@ describe("locked rules (RULES-05)", () => {
   it("a scope.exclude is locked-rule", async () => {
     const yaml = (y: string) =>
       y.replace(/scope: .*/, `scope: { include: ${include}, exclude: ["a/**"] }`);
+
     await lockedFailure("no-focused-tests", { yaml }, "scope.exclude");
   });
 
@@ -198,6 +208,7 @@ describe("locked rules (RULES-05)", () => {
   it("an unlocked rule is not constrained", async () => {
     const yaml = (y: string) =>
       y.replace(/scope: .*/, 'scope: { include: ["src/**/*.ts"], exclude: ["a/**"] }');
+
     const p = root("no-throw", { yaml, config: '{"allow":1}' });
     expect((await loadOne(p, "no-throw"))._tag).toBe("Success");
   });
@@ -205,11 +216,14 @@ describe("locked rules (RULES-05)", () => {
   it("a second package using a locked id is locked-rule, naming both sorted paths", async () => {
     const a = root("no-suppressions");
     const b = root("no-suppressions");
+
     const [first, second] = [join(a, "no-suppressions"), join(b, "no-suppressions")].sort() as [
       string,
       string,
     ];
+
     const r = await run(loadRules([b, a]));
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.rules).toEqual([]);
     expect(r.success.errors).toHaveLength(1);
@@ -224,6 +238,7 @@ describe("loadRules duplicate ids", () => {
     const b = root("no-throw");
     const [first, second] = [join(a, "no-throw"), join(b, "no-throw")].sort() as [string, string];
     const r = await run(loadRules([b, a]));
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.rules).toEqual([]);
     expect(r.success.errors).toHaveLength(1);
@@ -236,6 +251,7 @@ describe("loadRules duplicate ids", () => {
     const b = root("no-throw");
     writeFileSync(join(b, "no-throw", "message.md"), "");
     const r = await run(loadRules([a, b]));
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.rules).toEqual([]);
     const reasons = r.success.errors.map((e) => (e._tag === "RuleLoadError" ? e.reason : e._tag));
@@ -245,6 +261,7 @@ describe("loadRules duplicate ids", () => {
 
   it("distinct ids across dirs load fine", async () => {
     const r = await run(loadRules([root("no-throw"), root("no-suppressions")]));
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.rules).toHaveLength(2);
     expect(r.success.errors).toEqual([]);

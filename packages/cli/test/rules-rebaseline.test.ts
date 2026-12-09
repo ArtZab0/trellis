@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hashLocation } from "@trellis/rules";
+import { stackTsOxlintPlugins } from "@trellis/stack-ts/live/plugins";
 import { Effect, FileSystem } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { commands, type Output, runCli } from "../src/index.js";
@@ -20,6 +21,7 @@ import { nodeFileSystem } from "../src/live/fs.js";
 const stackRules = join(dirname(fileURLToPath(import.meta.url)), "../../stack-ts/rules");
 
 const RULE = "no-new-date";
+
 const LINES = [
   "export const a = new Date();",
   "export const b = new Date(1);",
@@ -48,6 +50,7 @@ const baselineFor = (
   )}\n`;
 
 const dirs: string[] = [];
+
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
@@ -85,6 +88,7 @@ const addRule = (root: string, id: string, include: string, baseline?: string): 
   put(root, `${rule}/config.yaml`, "language: TypeScript\nrule:\n  pattern: new Date($$$ARGS)\n");
   put(root, `${rule}/fixtures/bad/a.ts`, "export const now = new Date();\n");
   put(root, `${rule}/fixtures/good/a.ts`, "export const n = 1;\n");
+
   if (baseline !== undefined) put(root, `${rule}/baseline.json`, baseline);
 };
 
@@ -94,14 +98,16 @@ const project = (): string => {
   dirs.push(root);
   addRule(root, RULE, "src/**/*.ts", baselineFor(LINES));
   put(root, "src/a.ts", `${LINES.join("\n")}\n`);
+
   return root;
 };
 
 const rebaseline = (root: string, extra: ReadonlyArray<string> = []): Promise<Output> =>
   Effect.runPromise(
-    runCli(commands, ["rules", "rebaseline", ...extra], { cwd: root }).pipe(
-      Effect.provideService(FileSystem.FileSystem, nodeFileSystem),
-    ),
+    runCli(commands, ["rules", "rebaseline", ...extra], {
+      cwd: root,
+      plugins: stackTsOxlintPlugins,
+    }).pipe(Effect.provideService(FileSystem.FileSystem, nodeFileSystem)),
   );
 
 const baselinePath = (root: string): string => join(root, "rules", RULE, "baseline.json");
@@ -128,10 +134,12 @@ describe("trellis rules rebaseline", () => {
     writeFileSync(manifest, `${readFileSync(manifest, "utf8")}baseline: baseline.json\n`);
     const lineText = "export const e = xs.filter((x) => x > 0).map((x) => x);";
     put(root, "src/f.ts", `const xs = [1];\n${lineText}\n`);
+
     const location = (file: string, text: string) => ({
       file,
       hash: hashLocation({ rule: id, file, lineText: text, occurrence: 0 }),
     });
+
     const locations = [location("src/f.ts", lineText), location("src/gone.ts", "gone")];
     put(
       root,
@@ -192,9 +200,11 @@ describe("trellis rules rebaseline", () => {
 
   it("skips tool directories at any depth", async () => {
     const root = project();
+
     for (const d of ["node_modules", "dist", ".git", ".turbo", ".claude", "coverage", ".vitest"]) {
       put(root, `src/deep/${d}/x.ts`, "export const x = new Date();\n");
     }
+
     const out = await rebaseline(root);
     expect(out.exitCode).toBe(0);
     expect(out.stdout).toContain("Nothing to rebaseline");
@@ -203,19 +213,24 @@ describe("trellis rules rebaseline", () => {
   it("takes --root, and resolves it against the cwd", async () => {
     const root = project();
     put(root, "src/a.ts", `${LINES.slice(0, 2).join("\n")}\n`);
+
     const out = await Effect.runPromise(
       runCli(commands, ["rules", "rebaseline", "--root", basename(root)], {
         cwd: dirname(root),
+        plugins: stackTsOxlintPlugins,
       }).pipe(Effect.provideService(FileSystem.FileSystem, nodeFileSystem)),
     );
+
     expect(out.stdout).toBe(`${RULE}: 3 → 2\n`);
   });
 
   it("handles two baselines in a stable order and leaves a rule without one alone", async () => {
     const root = project();
     const other = ["export const z = new Date();", "export const y = new Date(1);"];
+
     const otherBaseline = (lines: ReadonlyArray<string>) =>
       baselineFor(lines).replaceAll(RULE, "a-other").replaceAll("src/a.ts", "src/b.ts");
+
     addRule(root, "a-other", "src/b.ts", otherBaseline([]));
     put(root, "src/b.ts", "export const z = 1;\nexport const y = 2;\n");
     addRule(root, "no-baseline", "src/none/**/*.ts");
@@ -238,11 +253,14 @@ describe("nodeFileSystem", () => {
   it("stat tells files from directories, readLink spots symbolic links", async () => {
     const root = project();
     symlinkSync(join(root, "src"), join(root, "link"));
+
     const run = <A, E>(e: Effect.Effect<A, E, FileSystem.FileSystem>) =>
       Effect.runPromise(e.pipe(Effect.provideService(FileSystem.FileSystem, nodeFileSystem)));
+
     const types = await run(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
+
         return [
           (yield* fs.stat(join(root, "src/a.ts"))).type,
           (yield* fs.stat(join(root, "src"))).type,
@@ -252,6 +270,7 @@ describe("nodeFileSystem", () => {
         ] as const;
       }),
     );
+
     expect(types[0]).toBe("File");
     expect(types[1]).toBe("Directory");
     expect(types[2]).toBe(join(root, "src"));

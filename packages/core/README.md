@@ -17,4 +17,4 @@ const program = loadContract(constitutionContract, ".trellis/constitution.yaml")
 
 `LoadError` is one of `ReadFailed`, `InvalidYaml`, `InvalidContract`, `UnsupportedVersion`, each
 with `{ file, line, column, path, message, fix }`. Lines and columns are 1-based.
-`printContract(value)` writes YAML that `parseContract` reads back unchanged (CORE-01).
+`printContract(contract, value)` writes YAML that `parseContract` reads back unchanged (CORE-01).

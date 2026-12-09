@@ -14,10 +14,13 @@ export interface ConstitutionSource {
 
 const codeowners = (root: string, source: ConstitutionSource): Derived => {
   const parsed = parseContract(constitutionContract, source.file, source.text);
+
   if (Result.isFailure(parsed)) {
     const { line, message, fix } = parsed.failure;
+
     return Result.fail(`${source.file}:${String(line)}: ${message}. ${fix}`);
   }
+
   return Result.succeed({ path: `${root}/CODEOWNERS`, text: codeownersFor(parsed.success) });
 };
 

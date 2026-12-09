@@ -33,15 +33,19 @@ const check = (name: "comments" | "suppressions", allow?: ReadonlyArray<string>)
 /** Findings of `r` in one in-memory file, as [line, col] pairs. */
 const spots = async (r: LoadedRule, text: string, file = "/a.ts") => {
   const fs = { ...diskFs, readFileString: () => Effect.succeed(text) };
+
   const eng = await Effect.runPromise(
     trellisEngine.pipe(Effect.provideService(FileSystem.FileSystem, fs)),
   );
+
   const out = await Effect.runPromise(eng.run([r], [file], { root: "/" }));
+
   return out.map((v) => [v.line, v.col]);
 };
 
 const flagged = (text: string, allow?: ReadonlyArray<string>) =>
   spots(check("suppressions", allow), text);
+
 const comments = (text: string, allow?: ReadonlyArray<string>) =>
   spots(check("comments", allow), text);
 
@@ -70,6 +74,7 @@ describe("suppressions check", () => {
       "const t = `// eslint-disable`;",
       "",
     ].join("\n");
+
     expect(await flagged(text)).toEqual([]);
   });
 
@@ -86,6 +91,7 @@ describe("suppressions check", () => {
       "}",
       "",
     ].join("\n");
+
     expect(await flagged(text)).toEqual([
       [1, 12],
       [1, 42],
@@ -116,12 +122,15 @@ describe("suppressions check", () => {
 
   it("uses the rule id and an empty detail", async () => {
     const fs = { ...diskFs, readFileString: () => Effect.succeed("// @ts-ignore\n") };
+
     const eng = await Effect.runPromise(
       trellisEngine.pipe(Effect.provideService(FileSystem.FileSystem, fs)),
     );
+
     const out = await Effect.runPromise(
       eng.run([rule("no-sup", '{"check":"suppressions"}')], ["/a.ts"], { root: "/" }),
     );
+
     expect(out.map((v) => [v.rule, v.message])).toEqual([["no-sup", ""]]);
   });
 });
@@ -210,9 +219,11 @@ describe("comments check: violations", () => {
 
   it("says which form is allowed for a WHY comment without an ADR", async () => {
     const fs = { ...diskFs, readFileString: () => Effect.succeed("// WHY: x\n// other\n") };
+
     const eng = await Effect.runPromise(
       trellisEngine.pipe(Effect.provideService(FileSystem.FileSystem, fs)),
     );
+
     const out = await Effect.runPromise(eng.run([check("comments")], ["/a.ts"], { root: "/" }));
     expect(out[0]?.message).toContain("must reference an ADR");
     expect(out[1]?.message).toBe("");

@@ -11,7 +11,7 @@
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "test": "turbo run test",
-    "verify": "biome format . && turbo run build typecheck lint test && pnpm deps",
+    "verify": "biome format . && turbo run build typecheck lint test && pnpm deps && pnpm trellis check",
     "format": "biome format --write .",
     "format:check": "biome format .",
     "deps": "depcruise -c .dependency-cruiser.cjs -T err packages/*/src packages/*/test apps/*/src packs/*/src tooling/*/src",

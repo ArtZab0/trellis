@@ -25,12 +25,15 @@ const rule = (config: object): LoadedRule => ({
 
 const spots = async (check: "comments" | "suppressions", text: string, allow?: string[]) => {
   const fs = { ...diskFs, readFileString: () => Effect.succeed(text) };
+
   const eng = await Effect.runPromise(
     trellisEngine.pipe(Effect.provideService(FileSystem.FileSystem, fs)),
   );
+
   const out = await Effect.runPromise(
     eng.run([rule(allow === undefined ? { check } : { check, allow })], ["/a.ts"], { root: "/" }),
   );
+
   return out.map((v) => [v.line, v.col]);
 };
 
@@ -75,6 +78,7 @@ describe("markers are directives, not words", () => {
       "export {};",
       "",
     ].join("\n");
+
     expect(await spots("suppressions", text)).toEqual([]);
   });
 
@@ -130,6 +134,7 @@ describe("exported scope", () => {
       "}",
       "",
     ].join("\n");
+
     expect(await spots("comments", text)).toEqual([[4, 3]]);
   });
 

@@ -39,6 +39,7 @@ export class ProjectLoadFailed extends Data.TaggedError("ProjectLoadFailed")<{
 }> {}
 
 type Fs = FileSystem.FileSystem;
+
 type Loaded<A> = Effect.Effect<ReadonlyArray<Result.Result<A, LoadError>>, never, Fs>;
 
 const isYaml = (name: string): boolean => name.endsWith(".yaml") || name.endsWith(".yml");
@@ -50,10 +51,13 @@ const listFiles = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const present = yield* fs.exists(dir).pipe(Effect.orElseSucceed(() => false));
+
     if (!present) return [];
+
     const names = yield* fs
       .readDirectory(dir, { recursive: true })
       .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+
     return names
       .map((name) => name.replaceAll("\\", "/"))
       .filter(keep)
@@ -89,21 +93,28 @@ export const loadProject = (root: string): Effect.Effect<Project, ProjectLoadFai
   Effect.gen(function* () {
     const at = (path: string): string => `${root}/${path}`;
     const config = yield* Effect.result(loadContract(configContract, at(".trellis/trellis.yaml")));
+
     const constitution = yield* Effect.result(
       loadContract(constitutionContract, at(".trellis/constitution.yaml")),
     );
+
     const features = yield* loadAll(featureContract, yield* listFiles(at("features"), isYaml));
     const ruleFiles = yield* listFiles(at("rules"), (name) => /^[^/]+\/rule\.ya?ml$/.test(name));
     const rules = yield* loadAll(ruleContract, ruleFiles);
+
     const loadedRules = ruleFiles.flatMap((file, i) => {
       const result = rules[i];
+
       if (result === undefined || Result.isFailure(result)) return [];
       const pair: readonly [string, RulePackage] = [file, result.success];
+
       return [pair];
     });
+
     const baselines = yield* loadBaselines(loadedRules);
     const specs = yield* loadAll(specContract, yield* listFiles(at("spec"), isYaml));
     const tasks = yield* loadAll(taskContract, yield* listFiles(at("tasks"), isYaml));
+
     const errors = [
       ...failures([config, constitution]),
       ...failures(features),
@@ -112,9 +123,11 @@ export const loadProject = (root: string): Effect.Effect<Project, ProjectLoadFai
       ...failures(specs),
       ...failures(tasks),
     ];
+
     if (Result.isFailure(config) || Result.isFailure(constitution) || errors.length > 0) {
       return yield* new ProjectLoadFailed({ errors });
     }
+
     return {
       root,
       config: config.success,

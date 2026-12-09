@@ -38,6 +38,7 @@ type Outcome<A> =
 
 const ok = <A>(r: Outcome<A>): A => {
   if (r._tag === "Failure") throw new Error(`expected success: ${String(r.failure)}`);
+
   return r.success;
 };
 
@@ -52,7 +53,9 @@ const SAMPLES = [
 
 const loadSample = async (id: string): Promise<LoadedRule> => {
   const r = await run(loadRulePackage(join(fixtures, "engines", id)));
+
   if (r._tag !== "Success") throw new Error(`expected ${id} to load: ${String(r.failure)}`);
+
   return r.success;
 };
 
@@ -85,6 +88,7 @@ const inMemory = async (
 ) => {
   const fs = { ...diskFs, readFileString: (p: string) => Effect.succeed(files[p] ?? "") };
   const eng = await make(eff, fs);
+
   return ok(
     await Effect.runPromise(Effect.result(eng.run([rule], Object.keys(files), { root: "/" }))),
   );
@@ -104,8 +108,10 @@ describe("trellis engine boundaries", () => {
 
   it("file-lines counts physical lines, with or without a trailing newline", async () => {
     const rule = memRule("r", "trellis", cfg("file-lines", 3));
+
     const at = async (text: string) =>
       (await inMemory(trellisEngine, rule, { "/a.ts": text })).length;
+
     expect(await at("a\nb\nc\n")).toBe(0);
     expect(await at("a\nb\nc")).toBe(0);
     expect(await at("a\nb\nc\nd")).toBe(1);
@@ -125,6 +131,7 @@ describe("trellis engine boundaries", () => {
 
   it("function-lines covers methods, accessors, constructors and arrows", async () => {
     const rule = memRule("r", "trellis", cfg("function-lines", 1));
+
     const text = [
       "class A {",
       "  constructor() {",
@@ -142,6 +149,7 @@ describe("trellis engine boundaries", () => {
       "};",
       "",
     ].join("\n");
+
     const out = await inMemory(trellisEngine, rule, { "/a.ts": text });
     expect(places(out)).toEqual([
       [2, 3],
@@ -153,8 +161,10 @@ describe("trellis engine boundaries", () => {
 
   it("params passes at exactly max, fails at max + 1, and ignores this", async () => {
     const rule = memRule("r", "trellis", cfg("params", 2));
+
     const at = async (sig: string) =>
       (await inMemory(trellisEngine, rule, { "/a.ts": `function f(${sig}) {}\n` })).length;
+
     expect(await at("a: 1, b: 2")).toBe(0);
     expect(await at("this: X, a: 1, b: 2")).toBe(0);
     expect(await at("a: 1, b: 2, c: 3")).toBe(1);
@@ -177,11 +187,13 @@ describe("trellis engine boundaries", () => {
 
   it("skips other files silently and reports under the rule id with an empty detail", async () => {
     const rule = memRule("max-p", "trellis", cfg("params", 1));
+
     const out = await inMemory(trellisEngine, rule, {
       "/a.js": "function f(a, b) {}",
       "/b.json": "{}",
       "/c.mts": "function f(a, b) {}",
     });
+
     expect(out.map((v) => [v.rule, v.file, v.message])).toEqual([["max-p", "/c.mts", ""]]);
   });
 });
@@ -191,9 +203,11 @@ describe("trellis engine syntax errors", () => {
     const rule = memRule("r", "trellis", cfg("params", 2));
     const fs = { ...diskFs, readFileString: () => Effect.succeed("export const = ;\n") };
     const eng = await make(trellisEngine, fs);
+
     const r = await Effect.runPromise(
       Effect.result(eng.run([rule], ["/virtual/broken.ts"], { root: "/" })),
     );
+
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure).toMatchObject({ _tag: "EngineError", engine: "trellis" });
     expect(r.failure.message).toContain("/virtual/broken.ts");
@@ -230,6 +244,7 @@ describe("trellis engine decodeConfig", () => {
     "%s fails to load with invalid-config",
     async (id) => {
       const r = await run(loadRulePackage(join(fixtures, "engines-broken", id)));
+
       if (r._tag !== "Failure") throw new Error("expected failure");
       expect(r.failure).toMatchObject({ _tag: "RuleLoadError", reason: "invalid-config" });
     },
@@ -245,12 +260,15 @@ describe("complexity agrees with ESLint's complexity rule", () => {
       const eslint = await make(eslintEngine);
       const es = memRule("es", "eslint", JSON.stringify({ rules: { complexity: ["error", max] } }));
       const tr = memRule("tr", "trellis", cfg("complexity", max));
+
       const spots = async (eng: Engine, rule: LoadedRule) =>
         ok(await Effect.runPromise(Effect.result(eng.run([rule], [shared], { root: "/" }))))
           .map((v) => [v.line, v.col])
           .sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0) || (a[1] ?? 0) - (b[1] ?? 0));
+
       const expected = await spots(eslint, es);
       expect(await spots(engine, tr)).toEqual(expected);
+
       if (max === 1) expect(expected.length).toBeGreaterThan(8);
     },
   );
@@ -259,21 +277,27 @@ describe("complexity agrees with ESLint's complexity rule", () => {
 describe("trellis engine determinism", () => {
   it("RULES-02: 5 runs with shuffled file order give byte-identical report JSON", async () => {
     const rules = await Promise.all(SAMPLES.map(loadSample));
+
     const files = rules.flatMap((r) =>
       ["bad", "good"].map((k) => join(r.dir, "fixtures", k, "a.ts")),
     );
+
     const out: string[] = [];
+
     for (let i = 0; i < 5; i++) {
       const sorted = [...files].sort();
       const shuffled = i % 2 === 0 ? sorted : [...sorted].reverse();
       const rs = i % 2 === 0 ? rules : [...rules].reverse();
+
       const r = await run(
         runRules(rs, shuffled, { root: join(fixtures, "engines") }).pipe(
           Effect.map(serializeReport),
         ),
       );
+
       out.push(ok(r));
     }
+
     expect(new Set(out).size).toBe(1);
     expect(out[0]).toContain('"rule": "max-params"');
   });

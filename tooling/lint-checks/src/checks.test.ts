@@ -16,12 +16,14 @@ const run = (
     cwd: root,
     encoding: "utf8",
   });
+
   return { status: result.status, output: result.stdout + result.stderr };
 };
 
 const biomeFormat = (name: string): { status: number | null; output: string } => {
   const dir = mkdtempSync(join(tmpdir(), "trellis-biome-"));
   copyFileSync(join(fixtures, name), join(dir, name));
+
   return run("biome", ["format", `--config-path=${join(root, "biome.json")}`, join(dir, name)]);
 };
 

@@ -26,6 +26,7 @@ const rule = (baseline?: Baseline): LoadedRule => {
     message: "message.md",
     fixtures: { bad: "fixtures/bad", good: "fixtures/good" },
   };
+
   return {
     dir: `${ROOT}/rules/${RULE}`,
     pkg,
@@ -142,13 +143,16 @@ describe("locate", () => {
       covered: ALL,
       violations: [{ rule: RULE, file: "a.ts", line: 5, col: 1, message: "m" }],
     };
+
     const r = Effect.runSync(
       locate(report, ROOT).pipe(
         Effect.provideService(FileSystem.FileSystem, memFs(new Map([[`${ROOT}/a.ts`, "x\ny"]]))),
         Effect.result,
       ),
     );
+
     expect(r._tag).toBe("Failure");
+
     if (r._tag === "Failure") {
       expect(r.failure).toMatchObject({ _tag: "LineOutOfRange", file: "a.ts", line: 5, lines: 2 });
     }
@@ -161,7 +165,9 @@ describe("locate", () => {
         Effect.result,
       ),
     );
+
     expect(r._tag).toBe("Failure");
+
     if (r._tag === "Failure") expect(r.failure.file).toBe(`${ROOT}/gone.ts`);
   });
 });
@@ -177,12 +183,14 @@ describe("applyBaselines", () => {
 
   it("reports fixed hashes and still passes", () => {
     const full = locateRepo(repo);
+
     const [r] = applyBaselines(
       locateRepo({ "a.ts": "BAD one\n" }),
       [rule(baselineFor(full))],
       ALL,
       BOTH,
     );
+
     expect(r).toMatchObject({ baselineCount: 2, count: 1, verdict: "pass" });
     expect(r?.fixed).toEqual([full[1]?.hash]);
   });
@@ -277,6 +285,7 @@ describe("rebaseline", () => {
     const old = baselineFor(locateRepo({ "a.ts": "BAD one\n" }));
     const r = run(locateRepo({ "a.ts": "BAD one\nBAD two\n" }), rule(old));
     expect(r._tag).toBe("Failure");
+
     if (r._tag === "Failure") {
       expect(r.failure._tag).toBe("BaselineWouldGrow");
       expect(r.failure.violations.map((v) => v.line)).toEqual([2]);
