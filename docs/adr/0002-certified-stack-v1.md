@@ -38,3 +38,7 @@ same code run under production, test and deterministic simulation unchanged.
   - **Ambient I/O** outside `src/live/**` means: `node:`/Node built-in imports, `fetch`, `Date.now()`, a `new Date()` with no arguments, `Math.random`, and `process.env`.
   - **Schema at the boundary** is enforced syntactically for now: no `JSON.parse` and no `process.env` outside `src/live/**`. Code uses `Schema.parseJson`/`Schema.decode*`. HTTP handler and DB-row checks come with the first such code.
   - **Suppressions** (`no-suppressions`, `no-focused-tests`) apply to every TS file, tests included. Weakening either package (an `allow`, a `scope.exclude`, a narrowed `scope.include`, a baseline, or another package reusing its id) is a load error (RULES-05).
+  - **Locks (RULES-05) are by canonical content:** a locked rule's engine, kind, tier, include and canonical config hash are fixed in `@trellis/rules`. Any difference is a load error, and changing a locked rule updates that record in the same reviewed commit. A missing locked rule is caught by `trellis check` (M2-08).
+  - **`var` is banned with `let`**, under the same store-module exception.
+  - **Ambient I/O includes the whole `process` global** outside `src/live/**`. Type-only imports of Node built-ins are allowed, since they do no I/O.
+  - `Schema.parseJson` in the text above means Effect v4's `Schema.fromJsonString`.

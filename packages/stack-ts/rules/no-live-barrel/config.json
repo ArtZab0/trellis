@@ -1,0 +1,15 @@
+{
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "ExportNamedDeclaration[source.value=/(^|[\\/#])live(\\/|\\.[cm]?[jt]sx?$|$)/]",
+        "message": "do not re-export from live/"
+      },
+      {
+        "selector": "ExportAllDeclaration[source.value=/(^|[\\/#])live(\\/|\\.[cm]?[jt]sx?$|$)/]",
+        "message": "do not re-export from live/"
+      }
+    ]
+  }
+}

@@ -86,7 +86,9 @@ export type RuleLoadReason =
   | "missing-fix"
   | "id-mismatch"
   | "invalid-config"
-  | "invalid-baseline";
+  | "invalid-baseline"
+  | "locked-rule"
+  | "duplicate-id";
 
 /** A rule package is structurally wrong. Names the rule, the path and the fix. */
 export class RuleLoadError extends Data.TaggedError("RuleLoadError")<{

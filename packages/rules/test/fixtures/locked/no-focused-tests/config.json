@@ -1,0 +1,23 @@
+{
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "MemberExpression[property.name=/^(only|skip|todo|skipIf|runIf|fixme)$/]:has(Identifier[name=/^(describe|it|test|suite|bench)$/])",
+        "message": "a test is focused, skipped or todo"
+      },
+      {
+        "selector": "MemberExpression[property.value=/^(only|skip|todo|skipIf|runIf|fixme)$/]:has(Identifier[name=/^(describe|it|test|suite|bench)$/])",
+        "message": "a test is focused, skipped or todo"
+      },
+      {
+        "selector": "MemberExpression[property.type=\"TemplateLiteral\"][property.quasis.0.value.cooked=/^(only|skip|todo|skipIf|runIf|fixme)$/]:has(Identifier[name=/^(describe|it|test|suite|bench)$/])",
+        "message": "a test is focused, skipped or todo"
+      },
+      {
+        "selector": "Identifier[name=/^(xit|xdescribe|xtest|fit|fdescribe)$/]",
+        "message": "a test is focused or skipped"
+      }
+    ]
+  }
+}

@@ -1,4 +1,6 @@
 export { parseMessage, renderMessage } from "./message.js";
+export { type LockedSpec, lockedRuleIds, lockedSpecs } from "./locks.js";
+export { canonicalConfig, configHash } from "./canonical.js";
 export { loadRulePackage, type LoadedRules, loadRules } from "./load.js";
 export {
   type Engine,

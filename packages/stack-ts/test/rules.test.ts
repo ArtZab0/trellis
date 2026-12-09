@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
-import { engines, loadRules, runRules, testRule } from "@trellis/rules";
+import { engines, loadRules, lockedRuleIds, runRules, testRule } from "@trellis/rules";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { diskFs } from "./disk-fs.js";
@@ -31,6 +31,12 @@ describe("stack-ts rule packages", () => {
     const loaded = await Effect.runPromise(loadAll);
     expect(loaded.errors).toEqual([]);
     expect(loaded.rules.map((r) => r.pkg.id).sort()).toEqual(ids);
+  });
+
+  it("every locked rule id is present among the loaded packages", async () => {
+    const loaded = await Effect.runPromise(loadAll);
+    const present = loaded.rules.map((r) => r.pkg.id);
+    expect(lockedRuleIds.filter((id) => !present.includes(id))).toEqual([]);
   });
 
   it("scope: only non-test files under src are checked", async () => {
@@ -81,6 +87,65 @@ describe("stack-ts rule packages", () => {
   it("scope: no-enum flags declare enum in a .d.ts under src", async () => {
     const flagged = await flaggedBy("no-enum", { "src/x.d.ts": "declare enum E { A }\n" });
     expect(flagged).toEqual(["src/x.d.ts"]);
+  });
+
+  const liveScope: ReadonlyArray<readonly [string, string]> = [
+    ["no-ambient-io", "export const t = Date.now();\n"],
+    ["no-node-builtins", 'import { join } from "node:path";\nexport const j = join;\n'],
+    ["schema-at-boundary", "export const p = (s: string) => JSON.parse(s);\n"],
+    ["no-live-barrel", 'export * from "./live/x";\n'],
+  ];
+  for (const [id, body] of liveScope) {
+    it(`scope: ${id} exempts src/live/ and test files, and covers .tsx/.mts/.cts`, async () => {
+      const flagged = await flaggedBy(id, {
+        "src/live/x.ts": body,
+        "src/x.ts": body,
+        "src/c.tsx": body,
+        "src/d.mts": body,
+        "src/e.cts": body,
+        "src/x.test.ts": body,
+      });
+      expect(flagged).toEqual(["src/c.tsx", "src/d.mts", "src/e.cts", "src/x.ts"]);
+    });
+  }
+
+  it("scope: no-let-outside-stores allows let in *.store.ts and *.store.tsx only", async () => {
+    const body = "export let n = 0;\n";
+    const flagged = await flaggedBy("no-let-outside-stores", {
+      "src/a.store.ts": body,
+      "src/b.store.tsx": body,
+      "src/c.ts": body,
+      "src/f.mts": body,
+      "src/g.cts": body,
+      "src/live/d.ts": body,
+      "src/store.ts": body,
+      "src/e.store.test.ts": body,
+    });
+    expect(flagged).toEqual([
+      "src/c.ts",
+      "src/f.mts",
+      "src/g.cts",
+      "src/live/d.ts",
+      "src/store.ts",
+    ]);
+  });
+
+  it("scope: no-suppressions and no-focused-tests fire in test files, the size rules do not", async () => {
+    const long = Array.from(
+      { length: 301 },
+      (_, i) => `export const a${String(i)} = ${String(i)};`,
+    );
+    const files = {
+      "src/a.test.ts": `// @ts-ignore\nit.only("a", () => {});\n${long.join("\n")}\n`,
+      "test/b.ts": `// @ts-ignore\nit.only("a", () => {});\n${long.join("\n")}\n`,
+    };
+    const suppress = ["src/a.test.ts", "test/b.ts"];
+    expect(await flaggedBy("no-suppressions", files)).toEqual(suppress);
+    expect(await flaggedBy("no-focused-tests", files)).toEqual(suppress);
+    expect(await flaggedBy("size-limits-file", files)).toEqual([]);
+    expect(await flaggedBy("size-limits-file", { "src/c.ts": `${long.join("\n")}\n` })).toEqual([
+      "src/c.ts",
+    ]);
   });
 
   describe("markdown-cap", () => {

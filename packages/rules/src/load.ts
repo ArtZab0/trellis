@@ -2,6 +2,8 @@ import type { RulePackage } from "@trellis/schema";
 import { loadContract, ruleContract } from "@trellis/core";
 import { Effect, FileSystem, Option, Result } from "effect";
 import { checkBaseline } from "./baseline-load.js";
+import { findDuplicates } from "./duplicates.js";
+import { lockViolation } from "./locks.js";
 import { parseMessage } from "./message.js";
 import {
   Engines,
@@ -192,6 +194,8 @@ export const loadRulePackage = (
       );
     }
     const configText = yield* checkConfig(dir, pkg);
+    const weakened = lockViolation(pkg, dir, configText);
+    if (weakened !== undefined) return yield* weakened;
     const baseline = yield* checkBaseline(dir, pkg);
     const bad = yield* fixtureFiles(dir, pkg.id, "bad", pkg.fixtures.bad);
     const good = yield* fixtureFiles(dir, pkg.id, "good", pkg.fixtures.good);
@@ -231,8 +235,13 @@ export const loadRules = (
     const results = yield* Effect.forEach(found.flat(), (dir) =>
       Effect.result(loadRulePackage(dir)),
     );
+    const loaded = results.flatMap((r) => (Result.isSuccess(r) ? [r.success] : []));
+    const dupes = findDuplicates(found.flat());
     return {
-      rules: results.flatMap((r) => (Result.isSuccess(r) ? [r.success] : [])),
-      errors: results.flatMap((r) => (Result.isFailure(r) ? [r.failure] : [])),
+      rules: loaded.filter((r) => !dupes.ids.has(r.pkg.id)),
+      errors: [
+        ...results.flatMap((r) => (Result.isFailure(r) ? [r.failure] : [])),
+        ...dupes.errors,
+      ],
     };
   });

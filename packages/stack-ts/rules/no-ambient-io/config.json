@@ -1,0 +1,32 @@
+{
+  "rules": {
+    "no-restricted-globals": [
+      "error",
+      { "name": "fetch", "message": "fetch is ambient I/O" },
+      { "name": "process", "message": "the process global is ambient I/O" }
+    ],
+    "no-restricted-properties": [
+      "error",
+      { "object": "Date", "property": "now", "message": "Date.now() is ambient I/O" },
+      { "object": "Math", "property": "random", "message": "Math.random is ambient I/O" },
+      { "object": "globalThis", "property": "fetch", "message": "globalThis.fetch is ambient I/O" },
+      { "object": "window", "property": "fetch", "message": "window.fetch is ambient I/O" },
+      { "object": "self", "property": "fetch", "message": "self.fetch is ambient I/O" }
+    ],
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "MemberExpression[object.name=\"globalThis\"][property.name=/^(Date|Math|process|fetch)$/]",
+        "message": "ambient I/O through globalThis"
+      },
+      {
+        "selector": "NewExpression[callee.name=\"Date\"][arguments.length=0]",
+        "message": "new Date() with no arguments is ambient I/O"
+      },
+      {
+        "selector": "NewExpression[callee.object.name=\"globalThis\"][callee.property.name=\"Date\"][arguments.length=0]",
+        "message": "new Date() with no arguments is ambient I/O"
+      }
+    ]
+  }
+}

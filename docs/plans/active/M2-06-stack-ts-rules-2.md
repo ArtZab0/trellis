@@ -19,25 +19,24 @@
 ## Rules
 | id | engine | detection | scope |
 |---|---|---|---|
-| `no-ambient-io` | eslint | `no-restricted-syntax`/`no-restricted-globals`: `fetch`, `Date.now()`, `NewExpression[callee.name="Date"][arguments.length=0]`, `Math.random`, `process.env` | default + exclude `**/src/live/**` |
-| `no-node-builtins` | dependency-cruiser | forbidden `from` non-live `src/` to `dependencyTypes: ["core"]` (Node built-ins) | default + exclude `**/src/live/**` |
+| `no-ambient-io` | eslint | `no-restricted-syntax`/`no-restricted-globals`: `fetch`, `Date.now()`, `NewExpression[callee.name="Date"][arguments.length=0]`, `Math.random`, the `process` global | default + exclude `**/src/live/**` |
+| `no-node-builtins` | dependency-cruiser | forbidden `from` non-live `src/` to `dependencyTypes: ["core"]` (Node built-ins; type-only imports allowed) | default + exclude `**/src/live/**` |
 | `schema-at-boundary` | eslint | `JSON.parse` calls (`process.env` is already covered by no-ambient-io) | default + exclude `**/src/live/**` |
-| `no-let-outside-stores` | eslint | `VariableDeclaration[kind="let"]` | default + exclude `**/*.store.{ts,tsx}` |
+| `no-let-outside-stores` | eslint | `VariableDeclaration[kind="let"]`, `VariableDeclaration[kind="var"]` | default + exclude `**/*.store.{ts,tsx}` |
 | `no-live-barrel` | eslint | `ExportNamedDeclaration[source.value=/(^|\/)live(\/|$)/]`, `ExportAllDeclaration[source.value=…]` | default + exclude `**/src/live/**` |
 | `size-limits-file` / `-function` / `-complexity` / `-params` | trellis | `file-lines` 300, `function-lines` 60, `complexity` 10, `params` 4 | default |
 | `comment-policy` | trellis | `comments` | default |
 | `no-suppressions` | trellis | `suppressions`, all markers, no `allow` | `include: ["**/*.{ts,tsx,mts,cts}"]`, no exclude |
-| `no-focused-tests` | eslint | `.only`, `.skip`, `.todo` on `describe`/`it`/`test`/`suite`, plus `xit`/`xdescribe`/`xtest`/`fit`/`fdescribe` | same as no-suppressions |
+| `no-focused-tests` | eslint | `.only`/`.skip`/`.todo`/`.skipIf`/`.runIf`/`.fixme` on `describe`/`it`/`test`/`suite`/`bench` chains, plus any reference to `xit`/`xdescribe`/`xtest`/`fit`/`fdescribe`. Known gap: destructuring aliases | same as no-suppressions |
 
 Size limits are four packages, because one package is one trellis check.
 
 ## RULES-05
-- The loader in `@trellis/rules` keeps a short, fixed list of locked rule ids (`no-suppressions`, `no-focused-tests`) together with their required scope. Loading any of the following is a `RuleLoadError` with reason `locked-rule`:
-  - a locked package with an `allow` in its config;
-  - a `scope.exclude`, or a `scope.include` different from the required one;
-  - a `baseline`;
-  - a second package (from any rules dir) using a locked id.
-- `loadRules` also rejects duplicate rule ids across dirs in general (`duplicate-id`). Each case is tested.
+- `@trellis/rules` exports one record, `lockedSpecs`, keyed by locked rule id (`no-suppressions`, `no-focused-tests`). Each entry fixes `engine`, `kind`, `tier`, `scope.include` (exact) and `configSha256`: the sha256 of the canonical config (parsed, then stringified with keys sorted recursively and no whitespace).
+- Loading a locked id is a `RuleLoadError` with reason `locked-rule` when, checked in this order: `scope.exclude` is set; a baseline exists; engine, kind, tier or include differ; the config is missing; the canonical config hash differs. A change to a locked rule updates `lockedSpecs` in the same reviewed commit.
+- A second package using a locked id (from any rules dir) is `locked-rule`.
+- `loadRules` also rejects duplicate rule ids across dirs in general (`duplicate-id`), failing closed: every copy is dropped, the error names both paths in sorted order, and a copy that failed to load still counts (its directory name is its id).
+- A missing locked rule is caught by `trellis check` (M2-08). Each case is tested.
 
 ## Acceptance criteria
 - **RULES-01** for every package above: bad and good fixtures cover each form listed in the table, and each package passes `testRule`.

@@ -15,6 +15,8 @@ A rule lives in `<root>/<id>/` and holds:
 collects all errors instead of stopping at the first. Load errors name the rule, the path
 and the fix.
 
+`loadRules` rejects a rule id defined twice across dirs (`duplicate-id`, naming both paths in sorted order; a copy that failed to load still counts). `no-suppressions` and `no-focused-tests` are locked by `lockedSpecs`: engine, kind, tier, include and the sha256 of the canonical config are fixed, and any difference, a `scope.exclude`, a baseline or a second package with the id is a `locked-rule` load error (RULES-05). Changing a locked rule updates `lockedSpecs` in the same reviewed commit.
+
 ## Testing a rule
 
 `testRule(loaded)` runs the rule's engine over its fixtures. Every bad file must produce at

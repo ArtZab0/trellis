@@ -2,7 +2,7 @@ version: 1
 id: no-suppressions
 kind: structure
 engine: trellis
-scope: { include: ["**/*.ts"] }
+scope: { include: ["**/*.{ts,tsx,mts,cts}"] }
 tier: 1
 message: message.md
 config: config.json

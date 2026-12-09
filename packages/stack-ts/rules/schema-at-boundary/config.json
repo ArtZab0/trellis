@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "JSON",
+        "property": "parse",
+        "message": "JSON.parse is banned; decode with Schema"
+      }
+    ],
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "MemberExpression[object.object.name=\"globalThis\"][object.property.name=\"JSON\"][property.name=\"parse\"]",
+        "message": "JSON.parse is banned; decode with Schema"
+      }
+    ]
+  }
+}

@@ -1,9 +1,22 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for comment-policy 1`] = `
+[
+  "Comments are limited to \`WHY:\` notes that cite an ADR, JSDoc on exported API, license headers and triple-slash directives. (a "WHY:" comment must reference an ADR (ADR-NNNN or docs/adr/...); other allowed comments are public-API JSDoc, license headers and triple-slash directives) Fix: delete the comment, or rewrite it as a \`WHY:\` note that cites an ADR (\`// WHY: ... See ADR-0002.\`).",
+  "Comments are limited to \`WHY:\` notes that cite an ADR, JSDoc on exported API, license headers and triple-slash directives. Fix: delete the comment, or rewrite it as a \`WHY:\` note that cites an ADR (\`// WHY: ... See ADR-0002.\`).",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for markdown-cap 1`] = `
 [
   "Markdown is only allowed in approved places, and agent-written markdown has a size cap. (docs/plans/big.md is 12764 bytes, over the cap of 12000) Fix: move the file to \`docs/plans/\`, \`docs/questions/\` or a package README, or delete it; if it is over the cap, shorten it or split it.",
   "Markdown is only allowed in approved places, and agent-written markdown has a size cap. (notes/stray.md is not in a path where markdown is allowed) Fix: move the file to \`docs/plans/\`, \`docs/questions/\` or a package README, or delete it; if it is over the cap, shorten it or split it.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-ambient-io 1`] = `
+[
+  "Do not use ambient I/O outside \`src/live/\`: \`fetch\`, the \`process\` global (\`process.env\`, \`process.argv\`, ...), \`Date.now()\`, \`new Date()\` with no arguments and \`Math.random()\`. Aliases, destructuring and \`globalThis.\`/\`window.\`/\`self.\` forms count too. Fix: depend on the \`Clock\`, \`Random\`, \`Http\` or \`Process\` service (for example \`Clock.currentTimeMillis\`, \`Random.next\`), or move the call into \`src/live/\`. \`new Date(x)\` with an argument is fine.",
 ]
 `;
 
@@ -31,9 +44,37 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-focused-tests 1`] = `
+[
+  "Do not focus, skip or conditionally skip tests. Fix: remove the modifier and make the test pass, or delete the test.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-inheritance 1`] = `
 [
   "Do not use class inheritance. Fix: compose instead of \`extends Base\`; for errors and tags extend a factory call such as \`Data.TaggedError("X")<{...}>\`.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-let-outside-stores 1`] = `
+[
+  "Do not declare variables with \`let\` or \`var\` outside \`*.store.ts\` and \`*.store.tsx\` files. Fix: use \`const\` and \`for...of\`, \`map\`/\`reduce\`, or recursion; if you need state, put it in a \`*.store.ts\` module.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-live-barrel 1`] = `
+[
+  "Do not re-export from a \`live/\` path (\`./live/x\`, \`./live.js\`, \`#live/x\`) outside \`src/live/\`. Fix: remove the \`export ... from "./live/..."\` line and import the live layer in the module that provides it.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-node-builtins 1`] = `
+[
+  "Do not import Node built-ins (\`node:fs\`, \`fs\`, \`path\`, ...) outside \`src/live/\`. (src/f0/bare.ts imports os) Fix: use the \`FileSystem\`, \`Path\` or \`Process\` service from Effect, or move the code that needs the built-in into \`src/live/\`.",
+  "Do not import Node built-ins (\`node:fs\`, \`fs\`, \`path\`, ...) outside \`src/live/\`. (src/f0/bare.ts imports path) Fix: use the \`FileSystem\`, \`Path\` or \`Process\` service from Effect, or move the code that needs the built-in into \`src/live/\`.",
+  "Do not import Node built-ins (\`node:fs\`, \`fs\`, \`path\`, ...) outside \`src/live/\`. (src/f1/dynamic.ts imports fs) Fix: use the \`FileSystem\`, \`Path\` or \`Process\` service from Effect, or move the code that needs the built-in into \`src/live/\`.",
+  "Do not import Node built-ins (\`node:fs\`, \`fs\`, \`path\`, ...) outside \`src/live/\`. (src/f2/prefixed.ts imports fs) Fix: use the \`FileSystem\`, \`Path\` or \`Process\` service from Effect, or move the code that needs the built-in into \`src/live/\`.",
+  "Do not import Node built-ins (\`node:fs\`, \`fs\`, \`path\`, ...) outside \`src/live/\`. (src/f3/required.ts imports fs) Fix: use the \`FileSystem\`, \`Path\` or \`Process\` service from Effect, or move the code that needs the built-in into \`src/live/\`.",
 ]
 `;
 
@@ -55,6 +96,12 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-suppressions 1`] = `
+[
+  "Do not silence the compiler, the linter or coverage. Fix: fix the code that triggers the diagnostic, or ask for a rule change.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-throw 1`] = `
 [
   "Do not \`throw\`. Fix: return a typed error with \`Effect.fail(new XError(...))\`, where XError extends \`Data.TaggedError\`.",
@@ -71,5 +118,35 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 [
   "Do not import a module that cannot be resolved. (src/f0/a.ts imports ./does-not-exist.js) Fix: import a module that exists (check the relative path and extension), or add the package to the owning package.json and install it.",
   "Do not import a module that cannot be resolved. (src/f0/a.ts imports not-a-real-package-xyz) Fix: import a module that exists (check the relative path and extension), or add the package to the owning package.json and install it.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for schema-at-boundary 1`] = `
+[
+  "Do not use \`JSON.parse\` (calls, aliases, destructuring or \`globalThis.JSON.parse\`) outside \`src/live/\`. Fix: decode the text with \`Schema.decodeUnknownEffect(Schema.fromJsonString(S))\`, or parse in \`src/live/\`.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for size-limits-complexity 1`] = `
+[
+  "Functions are limited to a cyclomatic complexity of 10. Fix: split the function by branch, or replace the branching with a lookup table or a \`Match\` expression.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for size-limits-file 1`] = `
+[
+  "Files are limited to 300 lines. Fix: split the file into smaller modules, one concern each.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for size-limits-function 1`] = `
+[
+  "Functions are limited to 60 lines. Fix: extract helper functions from the long function.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for size-limits-params 1`] = `
+[
+  "Functions take at most 4 parameters. Fix: pass one options object instead of several positional parameters.",
 ]
 `;
