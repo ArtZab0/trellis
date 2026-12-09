@@ -27,6 +27,7 @@ const loaded: LoadedRule = {
   dir,
   pkg,
   configText: Option.none(),
+  baseline: Option.none(),
   fixtures: {
     bad: ["fixtures/bad/a.ts", "fixtures/bad/nested/b.ts"],
     good: ["fixtures/good/a.ts"],

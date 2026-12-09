@@ -119,6 +119,7 @@ describe("ast-grep engine", () => {
     const rule: LoadedRule = {
       ...base,
       configText: Option.some("language: Tsx\nrule: { pattern: new Date($$$A) }\n"),
+      baseline: Option.none(),
     };
     const found = await Effect.runPromise(astGrep.run([rule], [file], { root: "/" }));
     expect(found.map((v) => [v.line, v.col])).toEqual([[1, 22]]);
@@ -176,6 +177,7 @@ describe("ast-grep engine", () => {
     const withLang = (language: string): LoadedRule => ({
       ...base,
       configText: Option.some(`${language}rule: { pattern: new Date() }\n`),
+      baseline: Option.none(),
     });
     const files = async (rule: LoadedRule) =>
       (await Effect.runPromise(astGrep.run([rule], [ts, tsx], { root: "/" }))).map((v) => v.file);
@@ -219,6 +221,10 @@ describe("ast-grep engine", () => {
     }
     expect(new Set(reports).size).toBe(1);
     expect(reports[0]).toContain('"file": "fixtures/bad/a.ts"');
-    expect(reports[0]).not.toContain("fixtures/good");
+    expect(reports[0]).toMatch(
+      /"violations": \[\s+\{\s+"rule": "[^"]+",\s+"file": "fixtures\/bad\/a\.ts"/,
+    );
+    expect(reports[0]).toContain('"covered"');
+    expect(reports[0]).toContain('"fixtures/good/a.ts"');
   });
 });

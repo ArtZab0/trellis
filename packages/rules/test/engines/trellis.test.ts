@@ -71,6 +71,7 @@ const memRule = (id: string, engineId: "trellis" | "eslint", config: string): Lo
     config: "config",
   },
   configText: Option.some(config),
+  baseline: Option.none(),
   fixtures: { bad: [], good: [] },
 });
 

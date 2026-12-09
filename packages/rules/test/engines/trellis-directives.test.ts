@@ -18,6 +18,7 @@ const rule = (config: object): LoadedRule => ({
     config: "config",
   },
   configText: Option.some(JSON.stringify(config)),
+  baseline: Option.none(),
   fixtures: { bad: [], good: [] },
 });
 

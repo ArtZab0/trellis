@@ -20,6 +20,7 @@ export {
 export { astGrepEngine } from "./engines/ast-grep.js";
 export {
   FileOutsideRoot,
+  type RuleCoverage,
   type RuleReport,
   type RunOptions,
   runRules,
@@ -29,3 +30,14 @@ export { eslintEngine } from "./engines/eslint.js";
 export { trellisEngine } from "./engines/trellis.js";
 export { engines } from "./engines.js";
 export { dependencyCruiserEngine } from "./live/dependency-cruiser.js";
+export {
+  applyBaselines,
+  BaselineWouldGrow,
+  hashLocation,
+  LineOutOfRange,
+  type LocatedViolation,
+  locate,
+  type RatchetResult,
+  rebaseline,
+  SourceUnreadable,
+} from "./ratchet.js";
