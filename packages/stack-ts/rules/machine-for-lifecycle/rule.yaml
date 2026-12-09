@@ -1,0 +1,11 @@
+version: 1
+id: machine-for-lifecycle
+kind: structure
+engine: ast-grep
+scope:
+  include: ["**/src/**/*.{ts,tsx,mts,cts}"]
+  exclude: ["**/*.{test,spec}.{ts,tsx,mts,cts}", "**/*.machine.{ts,tsx}"]
+tier: 1
+message: message.md
+config: config.yaml
+fixtures: { bad: fixtures/bad, good: fixtures/good }

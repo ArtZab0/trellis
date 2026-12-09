@@ -1,0 +1,15 @@
+{
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^[a-z]/]",
+        "message": "JSX intrinsic elements are banned; use a UI kit component"
+      },
+      {
+        "selector": "JSXOpeningElement[name.type='JSXNamespacedName']",
+        "message": "JSX intrinsic elements are banned; use a UI kit component"
+      }
+    ]
+  }
+}

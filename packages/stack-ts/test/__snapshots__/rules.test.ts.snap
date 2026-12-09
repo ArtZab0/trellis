@@ -7,6 +7,12 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for co
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for machine-for-lifecycle 1`] = `
+[
+  "Do not declare a lifecycle as a union of three or more string literals. This applies to a type alias or a property (interface, type literal or class field) named \`status\`, \`state\`, \`phase\`, \`stage\`, \`step\` or \`lifecycle\`, in any case and also as a suffix (\`orderStatus\`, \`OrderState\`). Unions of two literals are allowed, and so is any union inside a \`*.machine.ts\` file. Fix: declare the states in an XState-compatible definition object in a \`*.machine.ts\` module and derive the type from it instead of writing the literals again.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for markdown-cap 1`] = `
 [
   "Markdown is only allowed in approved places, and agent-written markdown has a size cap. (docs/plans/big.md is 12764 bytes, over the cap of 12000) Fix: move the file to \`docs/plans/\`, \`docs/questions/\` or a package README, or delete it; if it is over the cap, shorten it or split it.",
@@ -121,6 +127,12 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 ]
 `;
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-use-effect-in-product 1`] = `
+[
+  "Do not use \`useEffect\`, \`useLayoutEffect\` or \`useInsertionEffect\`, however they are reached: a named import from \`react\`, an aliased import, \`React.useEffect\`-style member access, destructuring from \`React\`, or a re-export. Fix: derive the value during render, read it from a store (\`*.store.ts\`) or a machine, or move the side effect into an Effect service. Subscriptions belong in a store or in the UI kit, not in product code.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for schema-at-boundary 1`] = `
 [
   "Do not use \`JSON.parse\` (calls, aliases, destructuring or \`globalThis.JSON.parse\`) outside \`src/live/\`. Fix: decode the text with \`Schema.decodeUnknownEffect(Schema.fromJsonString(S))\`, or parse in \`src/live/\`.",
@@ -148,5 +160,11 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for si
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for size-limits-params 1`] = `
 [
   "Functions take at most 4 parameters. Fix: pass one options object instead of several positional parameters.",
+]
+`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for ui-kit-only 1`] = `
+[
+  "Do not write JSX intrinsic elements (\`<div>\`, \`<button>\`, \`<svg>\`, \`<svg:rect>\`): every lowercase tag is banned. Components come from the Trellis UI kit. Fragments (\`<>...</>\`, \`<Fragment>\`) are allowed. Fix: replace the tag with the matching UI kit component, for example \`<Stack>\`, \`<Button>\` or \`<Icon>\`. If none exists, add it to the UI kit rather than using a raw element here.",
 ]
 `;

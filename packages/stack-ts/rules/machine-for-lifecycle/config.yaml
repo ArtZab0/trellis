@@ -1,0 +1,62 @@
+# A union of three or more string literals that types a lifecycle-named alias or property.
+# tree-sitter parses `a | b | c` left-nested, `union(union(a, b), c)`, so one `union_type` node
+# stands for the whole union. A leading `|` adds a nested union holding only the first member.
+utils:
+  # A member of a union_type that is not a string literal (and not a nested union of them).
+  other-member:
+    all:
+      - inside:
+          kind: union_type
+          stopBy: neighbor
+      - not:
+          any:
+            - kind: union_type
+            - regex: "^\\|$"
+            - kind: comment
+            - all:
+                - kind: literal_type
+                - has:
+                    kind: string
+  # The whole union (not a part of a bigger one): every member a string literal, at least three.
+  string-union-of-3:
+    all:
+      - kind: union_type
+      - not:
+          inside:
+            kind: union_type
+            stopBy: neighbor
+      - not:
+          has:
+            stopBy: end
+            matches: other-member
+      # A nested union that itself has two members (a second named child).
+      - has:
+          kind: union_type
+          stopBy: neighbor
+          has:
+            nthChild: 2
+            stopBy: neighbor
+  lifecycle-name:
+    regex: "(?i:(status|state|phase|stage|step|lifecycle)['\"]?$)"
+rule:
+  all:
+    - matches: string-union-of-3
+    - any:
+        - inside:
+            kind: type_alias_declaration
+            field: value
+            stopBy: neighbor
+            has:
+              field: name
+              matches: lifecycle-name
+        - inside:
+            kind: type_annotation
+            stopBy: neighbor
+            inside:
+              any:
+                - kind: property_signature
+                - kind: public_field_definition
+              stopBy: neighbor
+              has:
+                field: name
+                matches: lifecycle-name
