@@ -1,4 +1,4 @@
-import type { Stage, StageResult } from "@trellis/gate";
+import { scriptedToolRunner, type Stage, type StageResult } from "@trellis/gate";
 import { GateReport } from "@trellis/schema";
 import { Effect, FileSystem, Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -44,9 +44,14 @@ const seeded: Stage = {
 
 const run = (argv: ReadonlyArray<string>, stages: ReadonlyArray<Stage>) =>
   Effect.runPromise(
-    runCli(commands, argv, { cwd: "/repo", gate: { stages, facts } }).pipe(
-      Effect.provideService(FileSystem.FileSystem, FileSystem.makeNoop({})),
-    ),
+    runCli(commands, argv, {
+      cwd: "/repo",
+      gate: {
+        stages,
+        tools: scriptedToolRunner(() => ({ exitCode: 0, stdout: "", stderr: "" })).layer,
+        facts,
+      },
+    }).pipe(Effect.provideService(FileSystem.FileSystem, FileSystem.makeNoop({}))),
   );
 
 const failing = [

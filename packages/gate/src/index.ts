@@ -12,3 +12,18 @@ export type {
 } from "./stage.js";
 
 export { unmeasured, unmeasuredDigest } from "./unmeasured.js";
+
+export {
+  type PinnedTool,
+  pinnedTools,
+  runTool,
+  type Scripted,
+  scriptedToolRunner,
+  tempDirToken,
+  ToolError,
+  type ToolErrorKind,
+  type ToolRequest,
+  type ToolResult,
+  ToolRunner,
+  type ToolRunnerShape,
+} from "./tool-runner.js";

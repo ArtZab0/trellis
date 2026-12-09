@@ -4,6 +4,7 @@ import type { FileSystem } from "effect";
 import type { SkipReason } from "@trellis/schema";
 import { runStage, type StageOutcome } from "./run-stage.js";
 import type { Stage, StageId } from "./stage.js";
+import type { ToolRunner } from "./tool-runner.js";
 import { unmeasured } from "./unmeasured.js";
 
 /** Everything one gate run needs; the CLI fills `subject`, `inputs` and `issuedAt` in `live/`. */
@@ -33,7 +34,7 @@ const plan = (run: GateRun, name: StageId): Planned => {
 const execute = (
   run: GateRun,
   name: StageId,
-): Effect.Effect<StageOutcome, never, FileSystem.FileSystem> => {
+): Effect.Effect<StageOutcome, never, FileSystem.FileSystem | ToolRunner> => {
   const planned = plan(run, name);
 
   return planned.kind === "skip"
@@ -75,7 +76,7 @@ const assemble = (run: GateRun, outcomes: ReadonlyArray<StageOutcome>) =>
  */
 export const runGate = (
   run: GateRun,
-): Effect.Effect<GateReport, Schema.SchemaError, FileSystem.FileSystem> =>
+): Effect.Effect<GateReport, Schema.SchemaError, FileSystem.FileSystem | ToolRunner> =>
   Schema.decodeUnknownEffect(Seed)(run.seed).pipe(
     Effect.flatMap(() =>
       Effect.forEach(StageName.literals, (name) => execute(run, name), {

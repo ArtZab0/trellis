@@ -5,6 +5,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./live/tool-runner": {
+      "types": "./dist/live/tool-runner.d.ts",
+      "default": "./dist/live/tool-runner.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"

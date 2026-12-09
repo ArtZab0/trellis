@@ -1,7 +1,7 @@
-import type { GateRun, Stage } from "@trellis/gate";
+import type { GateRun, Stage, ToolRunner } from "@trellis/gate";
 import type { CodeHostShape } from "@trellis/github";
 import type { OxlintPlugin } from "@trellis/rules";
-import { Data, Effect, type FileSystem, Result, Schema, SchemaIssue } from "effect";
+import { Data, Effect, type FileSystem, type Layer, Result, Schema, SchemaIssue } from "effect";
 import { type Flags, parseArgv } from "./args.js";
 
 /** What a command reports: `ok: false` means a check failed (exit 1). */
@@ -40,6 +40,8 @@ export type GateFacts = Pick<GateRun, "subject" | "inputs" | "issuedAt">;
 /** What `trellis gate` runs and where it learns about the project. */
 export interface GateWiring {
   readonly stages: ReadonlyArray<Stage>;
+  /** The `ToolRunner` the stages run their tools through: the live one, or a fake in tests. */
+  readonly tools: Layer.Layer<ToolRunner>;
   readonly facts: Effect.Effect<GateFacts, ConfigError, FileSystem.FileSystem>;
 }
 

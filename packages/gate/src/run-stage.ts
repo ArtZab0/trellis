@@ -15,6 +15,7 @@ import type { TripLogShape } from "@trellis/dst";
 import type { StageFailure } from "@trellis/schema";
 import { shapeFailure } from "./shape.js";
 import type { DigestString, ReportEntry, Stage, StageId, StageResult } from "./stage.js";
+import type { ToolError, ToolRunner } from "./tool-runner.js";
 
 /** What one stage run produced: the result for the report and, when it failed, the failure. */
 export interface StageOutcome {
@@ -35,6 +36,14 @@ const nondeterminismResult = (error: NondeterminismError): StageResult => ({
   summary: {},
   what: `stage read a nondeterministic source (${error.source}): ${error.detail}`,
   findings: [{ message: error.detail, rule: `nondeterminism-${error.source}` }],
+  repro: { inputs: {} },
+});
+
+const toolErrorResult = (error: ToolError): StageResult => ({
+  verdict: "fail",
+  summary: {},
+  what: `${error.tool} could not run (${error.kind}): ${error.detail}`,
+  findings: [{ message: error.detail, rule: "tool-error" }],
   repro: { inputs: {} },
 });
 
@@ -59,13 +68,14 @@ const asError = (defect: NondeterminismDefect): NondeterminismError =>
 
 /**
  * Runs one stage under fresh gate services (simulated clock, clock and network tripwires, seeded
- * random, read-only file system). A tripwire becomes a failed stage, even when the stage caught the
+ * random, read-only file system) and the caller's `ToolRunner`. A `ToolError` becomes a failed stage
+ * with rule `tool-error`. A tripwire becomes a failed stage, even when the stage caught the
  * defect and returned a pass (the trip is recorded in a per-stage log); any other defect stays a defect.
  */
 export const runStage = (
   stage: Stage,
   seed: number,
-): Effect.Effect<StageOutcome, never, FileSystem.FileSystem> => {
+): Effect.Effect<StageOutcome, never, FileSystem.FileSystem | ToolRunner> => {
   const context = { seed };
 
   const program = Effect.gen(function* () {
@@ -73,7 +83,11 @@ export const runStage = (
     const result = yield* stage.run(context);
 
     return outcomeOf(stage.name, seed, result, inputRecord(digests));
-  });
+  }).pipe(
+    Effect.catchTag("ToolError", (error) =>
+      Effect.succeed(outcomeOf(stage.name, seed, toolErrorResult(error), {})),
+    ),
+  );
 
   const failed = (error: NondeterminismError): StageOutcome =>
     outcomeOf(stage.name, seed, nondeterminismResult(error), {});

@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { unmeasuredDigest } from "@trellis/gate";
+import { liveToolRunner } from "@trellis/gate/live/tool-runner";
 import { sha256 } from "@trellis/schema";
 import { Effect, FileSystem, Option } from "effect";
 import { HostLookup, parseRemote } from "../github-access.js";
@@ -60,4 +61,8 @@ const factsOf = (cwd: string): GateWiring["facts"] =>
   });
 
 /** The live gate wiring: no stages until M3-02, project facts from git and the working tree. */
-export const liveGate = (cwd: string): GateWiring => ({ stages: [], facts: factsOf(cwd) });
+export const liveGate = (cwd: string): GateWiring => ({
+  stages: [],
+  tools: liveToolRunner,
+  facts: factsOf(cwd),
+});
