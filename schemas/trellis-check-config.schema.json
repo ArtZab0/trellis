@@ -11,7 +11,8 @@
         "complexity",
         "params",
         "comments",
-        "suppressions"
+        "suppressions",
+        "markdown"
       ]
     },
     "max": {
@@ -20,6 +21,13 @@
       "maximum": 9007199254740991
     },
     "allow": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "capped": {
       "type": "array",
       "items": {
         "type": "string",

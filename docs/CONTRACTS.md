@@ -188,15 +188,16 @@ type RulePackage = {
 type Baseline = { version: 1; rule: string; count: number; locations: Array<{ file: string; hash: string }> }
 // `config` for engine "trellis" (other engines use their own native format, see ADR-0018)
 type TrellisCheckConfig = {
-  check: "file-lines" | "function-lines" | "complexity" | "params" | "comments" | "suppressions"
-  max?: number                              // positive integer limit
-  allow?: string[]
+  check: "file-lines" | "function-lines" | "complexity" | "params" | "comments" | "suppressions" | "markdown"
+  max?: number                              // positive integer limit; for "markdown" the byte cap
+  allow?: string[]                          // for "markdown": globs where a .md file may exist
+  capped?: string[]                         // "markdown" only: globs of .md files held to `max` bytes
 }
 ```
 
 `config` is a path relative to the rule directory, like `message`. Per engine it holds: `eslint` JSON
 `{ rules: { "<id>": [severity, ...options] } }`; `ast-grep` one rule in YAML; `dependency-cruiser` one
-`forbidden` entry in JSON; `semgrep` one rule in YAML; `trellis` a `TrellisCheckConfig`. Every violation
+`forbidden` entry in JSON; `semgrep` one rule in YAML; `trellis` a `TrellisCheckConfig` (`markdown` needs `max`, `allow` and `capped`; it reads only `.md` files). Every violation
 is reported under the package `id`. A missing or invalid file is a load error (`invalid-config`).
 
 ## 6. Task spec — `tasks/*.yaml` and orchestrator API

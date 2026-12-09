@@ -56,9 +56,11 @@ export const TrellisCheckConfig = Schema.Struct({
     "params",
     "comments",
     "suppressions",
+    "markdown",
   ]),
   max: Schema.optionalKey(PositiveCount),
   allow: Schema.optionalKey(Schema.Array(Text)),
+  capped: Schema.optionalKey(Schema.Array(Text)),
 });
 
 /** Decoded trellis check config. */
