@@ -1,0 +1,11 @@
+version: 1
+id: markdown-cap
+kind: structure
+engine: trellis
+scope:
+  include: ["**/*.{md,markdown}"]
+  exclude: ["**/node_modules/**", "**/dist/**", "**/fixtures/**"]
+tier: 1
+message: message.md
+config: config.json
+fixtures: { bad: fixtures/bad, good: fixtures/good }

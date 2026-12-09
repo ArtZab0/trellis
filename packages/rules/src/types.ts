@@ -56,6 +56,13 @@ export interface RunContext {
 /** Runs rules of one engine over files. `id` is the manifest's `engine` value. */
 export interface Engine {
   readonly id: string;
+  /**
+   * Where `testRule` runs the fixtures (default `"rule"`): with `root` = the rule directory, or
+   * with `"fixtures"` the bad files with `root` = the `fixtures.bad` directory and the good files
+   * with `root` = the `fixtures.good` directory, so fixtures can mirror a project layout. Not part
+   * of any contract: it only changes how an engine's own fixtures are run.
+   */
+  readonly fixtureRoot?: "rule" | "fixtures";
   /** Validates the text of a rule's `config` file at load time (ADR-0018). */
   readonly decodeConfig: (text: string) => Effect.Effect<void, EngineConfigError>;
   readonly run: (

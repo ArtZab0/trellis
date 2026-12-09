@@ -31,7 +31,13 @@ type SizeCheckName = "file-lines" | "function-lines" | "complexity" | "params";
 export type Check =
   | { readonly check: SizeCheckName; readonly max: number }
   | { readonly check: "suppressions"; readonly allow: ReadonlyArray<Marker> }
-  | { readonly check: "comments"; readonly allow: ReadonlyArray<string> };
+  | { readonly check: "comments"; readonly allow: ReadonlyArray<string> }
+  | {
+      readonly check: "markdown";
+      readonly max: number;
+      readonly allow: ReadonlyArray<string>;
+      readonly capped: ReadonlyArray<string>;
+    };
 
 const configError = (message: string) => new EngineConfigError({ message });
 
@@ -51,21 +57,32 @@ const decodeJson = (text: string) =>
     );
     if (decoded._tag === "Failure") {
       return yield* configError(
-        `must be { "check": ..., "max": <n>, "allow": [...] } with no other keys: ${String(decoded.failure)}`,
+        `must be { "check": ..., "max": <n>, "allow": [...], "capped": [...] } with no other keys: ${String(decoded.failure)}`,
       );
     }
     return decoded.success;
   });
 
 /**
- * `{ "check": ..., "max"?: <n>, "allow"?: [...] }` (ADR-0018).
- * - `file-lines`, `function-lines`, `complexity`, `params`: `max` is required, `allow` is rejected.
- * - `suppressions`: optional `allow` of marker names (see `MARKERS`); `max` is rejected.
- * - `comments`: optional `allow` of extra allowed comment prefixes; `max` is rejected.
+ * `{ "check": ..., "max"?: <n>, "allow"?: [...], "capped"?: [...] }` (ADR-0018).
+ * - `file-lines`, `function-lines`, `complexity`, `params`: `max` is required, `allow` and `capped` are rejected.
+ * - `suppressions`: optional `allow` of marker names (see `MARKERS`); `max` and `capped` are rejected.
+ * - `comments`: optional `allow` of extra allowed comment prefixes; `max` and `capped` are rejected.
+ * - `markdown`: `max` (bytes), a non-empty `allow` (globs) and `capped` (globs) are all required.
  */
 export const parseConfig = (text: string): Effect.Effect<Check, EngineConfigError> =>
   Effect.gen(function* () {
-    const { check, max, allow } = yield* decodeJson(text);
+    const { check, max, allow, capped } = yield* decodeJson(text);
+    if (check === "markdown") {
+      if (max === undefined || allow === undefined || capped === undefined) {
+        return yield* configError(`check "markdown" requires "max", "allow" and "capped"`);
+      }
+      if (allow.length === 0) {
+        return yield* configError(`check "markdown" requires a non-empty "allow"`);
+      }
+      return { check, max, allow, capped };
+    }
+    if (capped !== undefined) return yield* configError(`check "${check}" does not take "capped"`);
     if (isSizeCheck(check)) {
       if (allow !== undefined) return yield* configError(`check "${check}" does not take "allow"`);
       if (max === undefined) return yield* configError(`check "${check}" requires "max"`);

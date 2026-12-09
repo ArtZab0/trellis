@@ -1,5 +1,12 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`stack-ts rule packages > RULES-06 renders the violation messages for markdown-cap 1`] = `
+[
+  "Markdown is only allowed in approved places, and agent-written markdown has a size cap. (docs/plans/big.md is 12764 bytes, over the cap of 12000) Fix: move the file to \`docs/plans/\`, \`docs/questions/\` or a package README, or delete it; if it is over the cap, shorten it or split it.",
+  "Markdown is only allowed in approved places, and agent-written markdown has a size cap. (notes/stray.md is not in a path where markdown is allowed) Fix: move the file to \`docs/plans/\`, \`docs/questions/\` or a package README, or delete it; if it is over the cap, shorten it or split it.",
+]
+`;
+
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-any 1`] = `
 [
   "Do not use \`any\`. Fix: use a precise type, or \`unknown\` plus an Effect Schema decode.",
