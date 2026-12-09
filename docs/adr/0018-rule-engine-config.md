@@ -1,6 +1,6 @@
 # ADR-0018: Rule packages point to an engine-native config file
 
-Status: Proposed (blocks M2-02 and M2-03; a human accepts or rejects)
+Status: Accepted (2026-12-09)
 
 ## Decision
 

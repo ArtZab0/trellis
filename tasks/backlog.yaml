@@ -83,14 +83,14 @@ tasks:
     goal: Rule package loader + fixtures harness (testRule)
     accept: [RULES-03; harness API documented]
     dependsOn: [M1-02]
-    status: todo
+    status: done
   - id: M2-02
-    goal: Engine adapters eslint + trellis-native (size, complexity, comments, suppressions)
-    accept: [RULES-02 for these engines; RULES-05]
+    goal: Engine adapters eslint + trellis-native (size, complexity, comments, suppressions); RulePackage.config (ADR-0018) and runRules/RuleReport land first as their own PR
+    accept: [RULES-02 for these engines; one sample rule per engine/check with fixtures]
     dependsOn: [M2-01]
     status: todo
   - id: M2-03
-    goal: Engine adapters ast-grep, semgrep, dependency-cruiser
+    goal: Engine adapters ast-grep, dependency-cruiser (semgrep deferred to LATER-SEMGREP); starts after M2-02 task 1 is merged
     accept: [RULES-02 for these engines; one sample rule each with fixtures]
     dependsOn: [M2-01]
     status: todo
@@ -105,7 +105,7 @@ tasks:
     dependsOn: [M2-02, M2-03]
     status: todo
   - id: M2-06
-    goal: stack-ts rules part 2 — no-ambient-io, no-suppressions, comment-policy, size-limits, schema-at-boundary
+    goal: stack-ts rules part 2 — no-ambient-io, no-suppressions, comment-policy, size-limits, schema-at-boundary (owns RULES-05, moved from M2-02)
     accept: [RULES-01 for these rules]
     dependsOn: [M2-05]
     status: todo
@@ -200,7 +200,7 @@ tasks:
     goal: Proposed ADR — agent-readable failure reports. Each failing GateReport stage carries what failed, a minimal repro (seed, inputs) and the exact local rerun command, so agents can fix their own PRs (idea from Antithesis's agent loop). GateReport is a contract, so a human must accept the ADR before M3-01 builds it
     accept: [docs/adr/NNNN-agent-readable-failures.md proposed; human accepted or rejected; CONTRACTS.md updated only if accepted]
     dependsOn: []
-    status: todo
+    status: done
   - id: M3-14
     goal: Claims-vs-diff in classify — compare what the PR description and linked task claim (fixes, adds tests, no behaviour change) with the diff; a mismatch raises the tier (idea from agent-pr-gate)
     accept: [fixtures for a PR claiming tests but adding none; a PR claiming no behaviour change that edits src logic; an honest PR. Deterministic with no LLM]
@@ -208,6 +208,11 @@ tasks:
     status: todo
 
   # ---------- Later candidates (the planner places these when it expands their milestone) ----------
+  - id: LATER-SEMGREP
+    goal: semgrep engine adapter (CLI via Process, pinned in the gate image, recorded-output unit tests) — build when the first rule needs dataflow/taint matching
+    accept: [RULES-02 for semgrep; one sample rule with fixtures]
+    dependsOn: [M2-03]
+    status: todo
   - id: LATER-01
     goal: Optional Antithesis gate stage after M5 — hand the DST workload to Antithesis for hypervisor-level determinism (native code, real OS scheduling) that Effect-level DST cannot reach; never required for certification
     accept: [decided when M5 is expanded; vendor-neutral stage interface]

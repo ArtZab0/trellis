@@ -12,4 +12,4 @@ Anything else: open an issue labelled `needs-human` with the package name, purpo
 
 ## Amendments
 
-- 2026-12-09 (ADR-0018, proposed): `typescript`, `eslint`, `typescript-eslint`, `@ast-grep/napi` and `dependency-cruiser` may also be **runtime** dependencies of `@trellis/rules` only, because its engine adapters call them in-process. They are pinned to the versions in the root `package.json`, and no other package may take them at runtime.
+- 2026-12-09 (ADR-0018, accepted): `typescript`, `eslint`, `typescript-eslint`, `@ast-grep/napi` and `dependency-cruiser` may also be **runtime** dependencies of `@trellis/rules` only, because its engine adapters call them in-process. They are pinned to the versions in the root `package.json`, and no other package may take them at runtime.

@@ -5,7 +5,8 @@ These are the file formats and core types every ring depends on. Implement them 
 Types below are written as TypeScript for readability. `?` means optional. All files are YAML
 unless noted. Every file carries `version`, and loaders reject unknown versions.
 
-Changing anything here requires an ADR approved by a human.
+Changing anything here requires an ADR approved by a human. Before the first release a shape may be
+amended in place at `version: 1`; from the first release on, any shape change bumps `version` (ADR-0017).
 
 ---
 
@@ -285,4 +286,17 @@ differential run, or was last changed in a commit approved through a `constituti
 Implementer tests still run and their failures block the PR.
 
 A certificate exists only if every stage is `pass`. Failing builds get a `GateReport` with the same
-shape, where verdicts may be `fail`, and no signature.
+shape, where verdicts may be `fail`, plus `failures`, and no signature.
+
+```ts
+// GateReport only (ADR-0017). [] when the verdict is pass. Covered by reproHash.
+failures: Array<{
+  stage: StageName                          // in stage order; failures[0] is the first failing stage (GATE-03)
+  what: string                              // one line, at most 200 chars
+  findings: Array<{ message: string; file?: string; line?: number; rule?: string; fix?: string }>  // at most 50
+  truncated: number                         // findings dropped past the cap
+  repro: { seed?: number; inputs: Record<string, string>; artifact?: Digest }
+  rerun: string                             // exact local command, repo-relative, e.g. `trellis gate --stage dst --seed 7`
+}>
+// Findings never contain excerpts of the code under test; messages are capped and stripped of control characters.
+```
