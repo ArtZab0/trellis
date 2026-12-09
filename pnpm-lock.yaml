@@ -48,6 +48,9 @@ importers:
       '@trellis/github':
         specifier: workspace:*
         version: link:../github
+      '@trellis/rules':
+        specifier: workspace:*
+        version: link:../rules
       '@trellis/schema':
         specifier: workspace:*
         version: link:../schema

@@ -23,7 +23,8 @@ type Commit =
   | { readonly op: "add"; readonly file: number; readonly at: number; readonly line: number }
   | { readonly op: "remove"; readonly file: number; readonly at: number }
   | { readonly op: "move"; readonly file: number; readonly from: number; readonly to: number }
-  | { readonly op: "duplicate"; readonly file: number; readonly at: number };
+  | { readonly op: "duplicate"; readonly file: number; readonly at: number }
+  | { readonly op: "delete"; readonly file: number };
 
 const idx = fc.nat({ max: 20 });
 const file = fc.nat({ max: FILES.length - 1 });
@@ -37,6 +38,7 @@ const commit: fc.Arbitrary<Commit> = fc.oneof(
   fc.record({ op: fc.constant("remove" as const), file, at: idx }),
   fc.record({ op: fc.constant("move" as const), file, from: idx, to: idx }),
   fc.record({ op: fc.constant("duplicate" as const), file, at: idx }),
+  fc.record({ op: fc.constant("delete" as const), file }),
 );
 
 const edit = (lines: ReadonlyArray<string>, c: Commit): ReadonlyArray<string> => {
@@ -54,6 +56,8 @@ const edit = (lines: ReadonlyArray<string>, c: Commit): ReadonlyArray<string> =>
       if (taken !== undefined) next.splice(c.to % (next.length + 1), 0, taken);
       return next;
     }
+    case "delete":
+      return [];
     case "duplicate":
       if (next.length > 0) next.splice(at(c.at), 0, next[at(c.at)] ?? "");
       return next;
@@ -62,6 +66,10 @@ const edit = (lines: ReadonlyArray<string>, c: Commit): ReadonlyArray<string> =>
 
 const apply = (repo: Repo, c: Commit): Repo => {
   const name = FILES[c.file] ?? "a.ts";
+  if (c.op === "delete") {
+    return Object.fromEntries(Object.entries(repo).filter(([f]) => f !== name));
+  }
+  if (repo[name] === undefined && c.op !== "add") return repo;
   return { ...repo, [name]: edit(repo[name] ?? [], c) };
 };
 
@@ -146,9 +154,13 @@ const replay = (
   steps.forEach(({ commit: c, cover }, n) => {
     const state = `step ${String(n)} ${JSON.stringify(c)} cover=${cover.join(",")}\nrepo=${JSON.stringify(repo)}\nbaseline=${JSON.stringify(baseline)}`;
     const candidate = apply(repo, c);
-    const { located, covered } = locateRepo(candidate, cover);
-    const [result] = applyBaselines(located, [rule(baseline)], covered);
-    const shrunk = Effect.runSync(Effect.result(rebaseline(located, [rule(baseline)], covered)));
+    const present = new Set(Object.keys(candidate));
+    const live = cover.filter((f) => present.has(f));
+    const { located, covered } = locateRepo(candidate, live);
+    const [result] = applyBaselines(located, [rule(baseline)], covered, present);
+    const shrunk = Effect.runSync(
+      Effect.result(rebaseline(located, [rule(baseline)], covered, present)),
+    );
     if (result?.verdict !== "pass") {
       if (shrunk._tag !== "Failure") throw new Error(`rebaseline must refuse to grow\n${state}`);
       return;
@@ -160,7 +172,10 @@ const replay = (
     const known = new Set(baseline.locations.map((l) => l.hash));
     if (!next.locations.every((l) => known.has(l.hash))) throw new Error(`hash added\n${state}`);
     if (next.count !== next.locations.length) throw new Error(`count out of step\n${state}`);
-    const untouched = (l: { file: string }) => !cover.includes(l.file);
+    if (next.locations.some((l) => !present.has(l.file))) {
+      throw new Error(`entries of deleted files kept\n${state}`);
+    }
+    const untouched = (l: { file: string }) => present.has(l.file) && !live.includes(l.file);
     const before = JSON.stringify(baseline.locations.filter(untouched));
     if (before !== JSON.stringify(next.locations.filter(untouched))) {
       throw new Error(`uncovered entries changed\n${state}`);
