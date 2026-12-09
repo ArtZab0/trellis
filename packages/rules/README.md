@@ -34,9 +34,15 @@ Each entry in `failures` gives the fixture `file` (relative to the rule director
 
 A rule's `config` is decoded at load only if its engine is registered. Configs for engines that are not registered are not decoded at load, so callers must register every engine they plan to run.
 
+## Messages
+
+At load, `message.md` is parsed into `LoadedRule.message` (`{ headline, fix, body }`): the headline is the first paragraph collapsed to one line; the fix is the paragraph that starts with `Fix:` (prefix stripped, one line); the body is the remaining paragraphs. Paragraphs are separated by blank lines. A file with no headline, or no non-empty `Fix:` paragraph, fails with `missing-fix` (an empty headline is also `missing-fix`).
+
+Engines emit only their own short, deterministic detail in `Violation.message` (the ESLint message, `<from> imports <to>` for dependency-cruiser, the WHY note for `comments`; empty for ast-grep and the other `trellis` checks). `runRules` and `testRule` compose the final text with `renderMessage`: `<headline> (<detail>) Fix: <fix>`, without the parentheses when there is no detail. So a violation read straight from an engine is not the final message. The text holds no paths or timestamps beyond what the engine detail names.
+
 ## Engines
 
-Each engine reads the rule's `config` file in its own format (ADR-0018). Files an engine does not read are skipped silently. Every finding is reported under the Trellis rule id, with 1-based lines and columns (UTF-16 units) and the message `see message.md of rule <id>`.
+Each engine reads the rule's `config` file in its own format (ADR-0018). Files an engine does not read are skipped silently. Every finding is reported under the Trellis rule id, with 1-based lines and columns (UTF-16 units). The message is rendered from the rule's `message.md` (see Messages).
 
 - `eslint`: JSON `{ "rules": { "<id>": [severity, ...options] } }` with built-in ESLint and typescript-eslint rules. Reads `.ts .tsx .mts .cts`. Position is ESLint's report location.
 - `ast-grep`: one ast-grep rule in YAML. Reads `.ts .tsx .mts .cts` (`language` may narrow it). Position is the start of the matched node.

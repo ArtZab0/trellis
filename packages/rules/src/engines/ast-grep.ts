@@ -170,8 +170,7 @@ const scan = (
               file,
               line: start.line + 1,
               col: start.column + 1,
-              // Placeholder until RULES-06 loads the message text.
-              message: `see ${p.rule.pkg.message} of rule ${p.rule.pkg.id}`,
+              message: "",
             };
           }),
         );

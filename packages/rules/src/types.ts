@@ -12,11 +12,20 @@ export interface Violation {
   readonly fix?: string;
 }
 
+/** A rule's `message.md`, parsed at load (RULES-06). Each field is trimmed; headline and fix are one line. */
+export interface RuleMessage {
+  readonly headline: string;
+  readonly fix: string;
+  readonly body: string;
+}
+
 /** A rule package read from disk: its manifest and its fixture files. */
 export interface LoadedRule {
   /** The rule's directory (`<root>/<id>`). */
   readonly dir: string;
   readonly pkg: RulePackage;
+  /** The parsed `message.md`. */
+  readonly message: RuleMessage;
   /** The raw `config` file text, already validated at load; `none` when `config` is unset. */
   readonly configText: Option.Option<string>;
   /** The decoded `baseline.json`, already checked at load; `none` when `baseline` is unset. */
@@ -67,6 +76,7 @@ export type RuleLoadReason =
   | "empty-fixtures"
   | "unreadable-fixtures"
   | "missing-message"
+  | "missing-fix"
   | "id-mismatch"
   | "invalid-config"
   | "invalid-baseline";

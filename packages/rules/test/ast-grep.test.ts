@@ -118,6 +118,7 @@ describe("ast-grep engine", () => {
     const base = await loadRule(ruleDir);
     const rule: LoadedRule = {
       ...base,
+      message: { headline: "Headline.", fix: "do the fix.", body: "" },
       configText: Option.some("language: Tsx\nrule: { pattern: new Date($$$A) }\n"),
       baseline: Option.none(),
     };
@@ -176,6 +177,7 @@ describe("ast-grep engine", () => {
     const base = await loadRule(ruleDir);
     const withLang = (language: string): LoadedRule => ({
       ...base,
+      message: { headline: "Headline.", fix: "do the fix.", body: "" },
       configText: Option.some(`${language}rule: { pattern: new Date() }\n`),
       baseline: Option.none(),
     });

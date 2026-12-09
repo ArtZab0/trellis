@@ -1,4 +1,5 @@
 import { Data, Effect, Path } from "effect";
+import { renderMessage } from "./message.js";
 import { EngineError, Engines, type LoadedRule, type Violation } from "./types.js";
 
 /** The rule names an engine that is not registered. */
@@ -49,7 +50,9 @@ export const testRule = (
     const inputs = new Set([...fixtures.bad, ...fixtures.good].map(abs));
     // Scope is deliberately not applied: fixtures live outside any project scope.
     const seen = yield* engine.run([loaded], [...inputs], { root: dir });
-    const mine = seen.filter((v) => v.rule === pkg.id);
+    const mine = seen
+      .filter((v) => v.rule === pkg.id)
+      .map((v) => ({ ...v, message: renderMessage(loaded.message, v.message) }));
     for (const v of mine) {
       if (!inputs.has(path.normalize(path.resolve(v.file)))) {
         return yield* new EngineError({

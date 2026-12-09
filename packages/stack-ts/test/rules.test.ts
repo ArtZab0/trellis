@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect, FileSystem, Layer, Path } from "effect";
-import { engines, loadRules, runRules, testRule } from "@trellis/rules";
+import { Engines, engines, loadRules, renderMessage, runRules, testRule } from "@trellis/rules";
 import { describe, expect, it } from "vitest";
 import { diskFs } from "./disk-fs.js";
 
@@ -73,6 +73,27 @@ describe("stack-ts rule packages", () => {
     const flagged = await flaggedBy("no-enum", { "src/x.d.ts": "declare enum E { A }\n" });
     expect(flagged).toEqual(["src/x.d.ts"]);
   });
+
+  for (const id of ids) {
+    it(`RULES-06 renders the violation message for ${id}`, async () => {
+      const loaded = await Effect.runPromise(loadAll);
+      const rule = loaded.rules.find((r) => r.pkg.id === id);
+      expect(rule).toBeDefined();
+      if (rule === undefined) return;
+      const seen = await Effect.runPromise(
+        Effect.gen(function* () {
+          const engine = (yield* Engines).get(rule.pkg.engine);
+          if (engine === undefined) return [];
+          const bad = rule.fixtures.bad.map((f) => join(rule.dir, f));
+          return yield* engine.run([rule], bad, { root: rule.dir });
+        }).pipe(Effect.provide(layer)),
+      );
+      const first = seen.find((v) => v.rule === id);
+      expect(first).toBeDefined();
+      if (first === undefined) return;
+      expect(renderMessage(rule.message, first.message)).toMatchSnapshot();
+    });
+  }
 
   for (const id of ids) {
     it(`testRule passes for ${id}`, async () => {

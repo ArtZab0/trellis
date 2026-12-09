@@ -1,3 +1,4 @@
+export { parseMessage, renderMessage } from "./message.js";
 export { loadRulePackage, type LoadedRules, loadRules } from "./load.js";
 export {
   type Engine,
@@ -6,6 +7,7 @@ export {
   EngineError,
   Engines,
   type LoadedRule,
+  type RuleMessage,
   RuleLoadError,
   type RuleLoadReason,
   type RulePackageError,

@@ -1,0 +1,9 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`stack-ts rule packages > RULES-06 renders the violation message for no-any 1`] = `"Do not use \`any\`. (Unexpected any. Specify a different type.) Fix: use a precise type, or \`unknown\` plus an Effect Schema decode."`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation message for no-non-null-assertion 1`] = `"Do not use the non-null assertion \`!\` or definite assignment \`x!: T\`. (Forbidden non-null assertion.) Fix: model absence with \`Option\` and handle both cases, or narrow with a check; initialise fields in the constructor."`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation message for no-throw 1`] = `"Do not \`throw\`. (throw is banned) Fix: return a typed error with \`Effect.fail(new XError(...))\`, where XError extends \`Data.TaggedError\`."`;
+
+exports[`stack-ts rule packages > RULES-06 renders the violation message for no-type-assertion 1`] = `"Do not use \`as T\` or \`<T>x\` type assertions (\`as const\` is allowed). (Do not use any type assertions.) Fix: parse the value with an Effect Schema, or narrow it with a type guard."`;
