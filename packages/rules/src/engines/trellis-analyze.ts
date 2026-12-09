@@ -50,17 +50,24 @@ const isAssign = (n: ts.Node): n is ts.BinaryExpression =>
 
 const isPattern = (n: ts.Node): boolean => {
   const p = n.parent;
+
   if (isAssign(p) && p.left === n) return true;
+
   if ((ts.isForOfStatement(p) || ts.isForInStatement(p)) && p.initializer === n) return true;
+
   if (ts.isSpreadElement(p) || ts.isArrayLiteralExpression(p)) return isPattern(p);
+
   if (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) return isPattern(p.parent);
+
   return false;
 };
 
 // WHY: ESLint sees an AssignmentPattern where TypeScript sees a `=`; counting it keeps complexity equal to ESLint's (ADR-0002).
 const isPatternDefault = (n: ts.BinaryExpression): boolean => {
   const p = n.parent;
+
   if (ts.isArrayLiteralExpression(p)) return isPattern(p);
+
   return ts.isPropertyAssignment(p) && p.initializer === n && isPattern(p.parent);
 };
 
@@ -76,14 +83,17 @@ const isOptionalChainable = (
 
 const defaultIncrement = (node: ts.Node): number => {
   if (ts.isParameter(node) || ts.isBindingElement(node)) return bit(node.initializer !== undefined);
+
   if (ts.isShorthandPropertyAssignment(node)) {
     return bit(node.objectAssignmentInitializer !== undefined);
   }
+
   return isOptionalChainable(node) ? bit(node.questionDotToken !== undefined) : 0;
 };
 
 const increment = (node: ts.Node): number => {
   if (BRANCHING.has(node.kind)) return 1;
+
   return ts.isBinaryExpression(node) ? binaryIncrement(node) : defaultIncrement(node);
 };
 
@@ -117,17 +127,22 @@ const EXPORT_MODIFIERS = new Set<ts.SyntaxKind>([
 const declarationStart = (sf: ts.SourceFile, node: ts.FunctionDeclaration): number => {
   const rest = (node.modifiers ?? []).filter((m) => !EXPORT_MODIFIERS.has(m.kind));
   const first = rest[0];
+
   if (first !== undefined) return first.getStart(sf);
   const keyword = node.getChildren(sf).find((c) => c.kind === ts.SyntaxKind.FunctionKeyword);
+
   return (keyword ?? node).getStart(sf);
 };
 
 const headStart = (sf: ts.SourceFile, node: ts.Node): number => {
   if (ts.isArrowFunction(node)) return node.equalsGreaterThanToken.getStart(sf);
+
   if (ts.isFunctionDeclaration(node)) return declarationStart(sf, node);
+
   if (ts.isPropertyDeclaration(node) && node.initializer !== undefined) {
     return node.initializer.getStart(sf);
   }
+
   return node.getStart(sf);
 };
 
@@ -140,6 +155,7 @@ const measure = (
   const from = sf.getLineAndCharacterOfPosition(node.getStart(sf));
   const to = sf.getLineAndCharacterOfPosition(node.getEnd());
   const head = sf.getLineAndCharacterOfPosition(headStart(sf, node));
+
   return {
     line: head.line + 1,
     col: head.character + 1,
@@ -151,6 +167,7 @@ const measure = (
 
 const countLines = (text: string): number => {
   const n = text.split("\n").length - 1;
+
   return text.length > 0 && !text.endsWith("\n") ? n + 1 : n;
 };
 
@@ -160,25 +177,33 @@ const firstSyntaxError = (file: string, text: string): string | undefined => {
     reportDiagnostics: true,
     compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.Latest },
   });
+
   const d = out.diagnostics?.find((x) => x.category === ts.DiagnosticCategory.Error);
+
   if (d === undefined) return undefined;
+
   const at =
     d.file !== undefined && d.start !== undefined
       ? d.file.getLineAndCharacterOfPosition(d.start)
       : undefined;
+
   const where = at === undefined ? "" : `${String(at.line + 1)}:${String(at.character + 1)} `;
+
   return `${where}${ts.flattenDiagnosticMessageText(d.messageText, " ")}`;
 };
 
 /** Parses once and measures every function-like node, class initializer and the file itself. */
 export const analyze = (file: string, text: string): Result.Result<FileFacts, string> => {
   const syntax = firstSyntaxError(file, text);
+
   if (syntax !== undefined) return Result.fail(syntax);
   const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const measured: Measured[] = [];
+
   const visit = (node: ts.Node, scope: Scope): void => {
     const fn = isFunctionNode(node);
+
     if (fn || isInitializerScope(node)) {
       const inner: Scope = { complexity: 1 };
       ts.forEachChild(node, (c) => {
@@ -186,13 +211,17 @@ export const analyze = (file: string, text: string): Result.Result<FileFacts, st
         visit(c, ts.isDecorator(c) || ts.isComputedPropertyName(c) ? scope : inner);
       });
       measured.push(measure(sf, node, fn ? paramCount(node) : undefined, inner.complexity));
+
       return;
     }
+
     scope.complexity += increment(node);
     ts.forEachChild(node, (c) => {
       visit(c, scope);
     });
   };
+
   visit(sf, { complexity: 1 });
+
   return Result.succeed({ fileLines: countLines(text), measured, source: sf });
 };

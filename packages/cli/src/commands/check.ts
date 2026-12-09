@@ -52,10 +52,12 @@ interface Outcome {
 const text = (o: Outcome): string => {
   const found = [...o.report.violations].sort(byPosition);
   const places = new Set(found.map((v) => v.file)).size;
+
   const head =
     found.length === 0
       ? "No violations"
       : `${String(found.length)} violation(s) in ${String(places)} file(s)`;
+
   return [
     ...found.map(line),
     ...o.missing.map((id) => `missing locked rule: ${id}`),
@@ -86,31 +88,39 @@ const render = (o: Outcome): Effect.Effect<Report, ConfigError> =>
 const check = (root: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
+
     const loadedConfig = yield* mapped(
       loadContract(configContract, `${root}/.trellis/trellis.yaml`),
     );
+
     const exclude = loadedConfig.rules?.exclude ?? [];
     const dirs = (loadedConfig.rules?.dirs ?? ["rules"]).map((d) => path.resolve(root, d));
     yield* requireDirs(loadedConfig.rules?.dirs ?? ["rules"], dirs);
     const loaded = yield* loadRules(dirs);
+
     if (loaded.errors.length > 0) {
       return yield* config(loaded.errors.map((e) => `${e.message}. ${e.fix}`).join("\n"));
     }
+
     const all = yield* listFiles(root);
     const files = all.filter((f) => !excluded(exclude, f));
+
     if (files.length === 0) {
       return yield* config(
         `no files to check (rules.exclude removed all ${String(all.length)} files)`,
       );
     }
+
     const warnings = exclude
       .filter((g) => !all.some((f) => hits(g, f)))
       .map((g) => `warning: exclude pattern "${g}" matched no file`);
+
     const report = yield* mapped(runRules(loaded.rules, files, { root }));
     const located = yield* mapped(locate(report, root));
     const results = applyBaselines(located, loaded.rules, report.covered, new Set(files));
     const fresh = results.flatMap((r) => r.newViolations);
     const ids = new Set(loaded.rules.map((r) => r.pkg.id));
+
     return yield* render({
       report: { ...report, violations: fresh },
       files: files.length,
@@ -127,8 +137,10 @@ const requireDirs = (
 ): Effect.Effect<void, ConfigError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
+
     for (const [i, dir] of resolved.entries()) {
       const info = yield* Effect.option(fs.stat(dir));
+
       if (info._tag === "None" || info.value.type !== "Directory") {
         return yield* config(
           `rules.dirs entry "${given[i] ?? dir}" does not exist or is not a directory`,
@@ -139,6 +151,7 @@ const requireDirs = (
 
 const defectMessage = (defect: unknown): string => {
   const text = defect instanceof Error ? defect.message : String(defect);
+
   return `trellis check: a rule engine crashed: ${text.split("\n")[0] ?? ""}`.slice(0, 300);
 };
 
@@ -158,6 +171,7 @@ export const checkCommand = defineCommand({
   run: (args, context) =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
+
       return yield* check(path.resolve(context.cwd, args.root ?? "."));
     }).pipe(
       Effect.catchDefect((d) => Effect.fail(config(defectMessage(d)))),

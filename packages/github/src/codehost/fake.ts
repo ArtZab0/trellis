@@ -22,11 +22,14 @@ const upsert = <A extends { readonly name: string }>(
   record: () => void,
 ): "created" | "updated" | "unchanged" => {
   const current = items.get(item.name);
+
   if (current !== undefined && JSON.stringify(current) === JSON.stringify(item)) {
     return "unchanged";
   }
+
   items.set(item.name, item);
   record();
+
   return current === undefined ? "created" : "updated";
 };
 
@@ -36,7 +39,8 @@ export const recordedFake = (repo: string, state: FakeState = {}): RecordedFake 
   const rulesets = new Map((state.rulesets ?? []).map((r) => [r.name, r]));
   const labels = new Map((state.labels ?? []).map((l) => [l.name, l]));
   const files = new Map(Object.entries(state.files ?? {}));
-  const permissions = { ...(state.appPermissions ?? {}) };
+  const permissions = { ...state.appPermissions };
+
   const host: CodeHostShape = {
     repo,
     listRulesets: () => Effect.sync(() => [...rulesets.values()]),
@@ -51,12 +55,15 @@ export const recordedFake = (repo: string, state: FakeState = {}): RecordedFake 
     writeFile: (path, text) =>
       Effect.sync(() => {
         const current = files.get(path);
+
         if (current === text) return "unchanged";
         files.set(path, text);
         calls.push({ op: "writeFile", path, text });
+
         return current === undefined ? "created" : "updated";
       }),
     appPermissions: () => Effect.succeed(permissions),
   };
+
   return { host, calls };
 };

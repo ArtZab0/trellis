@@ -11,11 +11,13 @@ describe("GitHub ruleset mapping", () => {
         (ruleset) => {
           const github = Schema.decodeUnknownSync(GitHubRuleset)({ id: 1, ...toGitHub(ruleset) });
           expect(fromGitHub(github)).toEqual(ruleset);
+
           return true;
         },
         { runs: 1000, seed: 20261125 },
       ),
     );
+
     expect(outcome._tag).toBe("Passed");
   });
 
@@ -29,6 +31,7 @@ describe("GitHub ruleset mapping", () => {
       requireCodeOwnerReview: true,
       mergeQueue: false,
     };
+
     const types = (r: Ruleset) => toGitHub(r).rules.map((rule) => rule.type);
     expect(types(base)).toEqual(["pull_request", "required_status_checks"]);
     expect(types({ ...base, mergeQueue: true })).toContain("merge_queue");

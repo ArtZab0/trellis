@@ -25,6 +25,8 @@ export const openProject = (
           }),
       ),
     );
+
     const host = yield* connectHost(context, repo);
+
     return { project, host };
   });

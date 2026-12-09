@@ -13,14 +13,18 @@ export const findDuplicates = (
   dirs: ReadonlyArray<string>,
 ): { readonly ids: ReadonlySet<string>; readonly errors: ReadonlyArray<RuleLoadError> } => {
   const byId = new Map<string, Array<string>>();
+
   for (const dir of dirs) byId.set(base(dir), [...(byId.get(base(dir)) ?? []), dir]);
   const errors: Array<RuleLoadError> = [];
   const ids = new Set<string>();
+
   for (const [id, copies] of byId) {
     const [first, ...rest] = [...copies].sort();
+
     if (first === undefined || rest.length === 0) continue;
     ids.add(id);
     const lock = isLocked(id);
+
     for (const dir of rest) {
       errors.push(
         new RuleLoadError({
@@ -33,5 +37,6 @@ export const findDuplicates = (
       );
     }
   }
+
   return { ids, errors };
 };

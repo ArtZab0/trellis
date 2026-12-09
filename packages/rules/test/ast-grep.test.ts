@@ -58,6 +58,7 @@ const diskFs = FileSystem.makeNoop({
 const astGrep: Engine = Effect.runSync(
   astGrepEngine.pipe(Effect.provideService(FileSystem.FileSystem, diskFs)),
 );
+
 const engines = new Map([[astGrep.id, astGrep]]);
 
 const provide = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Engines | Path.Path>) =>
@@ -73,16 +74,19 @@ const loadRule = (dir: string) => Effect.runPromise(provide(loadRulePackage(dir)
 const shuffled = <A>(xs: ReadonlyArray<A>, seed: number): A[] => {
   const out = [...xs];
   let state = seed;
+
   for (let i = out.length - 1; i > 0; i--) {
     state = (state * 1103515245 + 12345) % 2147483648;
     const j = state % (i + 1);
     const a = out[i];
     const b = out[j];
+
     if (a !== undefined && b !== undefined) {
       out[i] = b;
       out[j] = a;
     }
   }
+
   return out;
 };
 
@@ -91,6 +95,7 @@ const withConfig = (config: string): string => {
   const dir = join(mkdtempSync(join(tmpdir(), "trellis-astgrep-")), "no-new-date");
   cpSync(ruleDir, dir, { recursive: true });
   writeFileSync(join(dir, "config.yaml"), config);
+
   return dir;
 };
 
@@ -116,12 +121,14 @@ describe("ast-grep engine", () => {
     const file = join(dir, "view.tsx");
     writeFileSync(file, "export const v = <p>{new Date().getTime()}</p>;\n");
     const base = await loadRule(ruleDir);
+
     const rule: LoadedRule = {
       ...base,
       message: { headline: "Headline.", fix: "do the fix.", body: "" },
       configText: Option.some("language: Tsx\nrule: { pattern: new Date($$$A) }\n"),
       baseline: Option.none(),
     };
+
     const found = await Effect.runPromise(astGrep.run([rule], [file], { root: "/" }));
     expect(found.map((v) => [v.line, v.col])).toEqual([[1, 22]]);
   });
@@ -130,6 +137,7 @@ describe("ast-grep engine", () => {
     const dir = withConfig("language: TypeScript\n");
     const result = await Effect.runPromise(provide(loadRulePackage(dir)).pipe(Effect.result));
     expect(result._tag).toBe("Failure");
+
     if (result._tag !== "Failure") return;
     expect(result.failure).toBeInstanceOf(RuleLoadError);
     expect(result.failure).toMatchObject({ reason: "invalid-config", rule: "no-new-date" });
@@ -157,13 +165,16 @@ describe("ast-grep engine", () => {
       "all: [{ pattern: foo }, { not: { pattern: '{' } }]",
       "any: [{ inside: { has: { pattern: '@@@@' } } }]",
     ];
+
     for (const rule of patterns) {
       const text = `language: TypeScript\nrule:\n  ${rule}\n`;
       const result = await Effect.runPromise(astGrep.decodeConfig(text).pipe(Effect.result));
       expect(result._tag, rule).toBe("Failure");
     }
+
     const utils =
       "language: TypeScript\nrule: { kind: identifier }\nutils: { u: { pattern: '{' } }\n";
+
     const r = await Effect.runPromise(astGrep.decodeConfig(utils).pipe(Effect.result));
     expect(r._tag).toBe("Failure");
   });
@@ -175,14 +186,17 @@ describe("ast-grep engine", () => {
     writeFileSync(ts, "export const a = new Date();\n");
     writeFileSync(tsx, "export const b = new Date();\n");
     const base = await loadRule(ruleDir);
+
     const withLang = (language: string): LoadedRule => ({
       ...base,
       message: { headline: "Headline.", fix: "do the fix.", body: "" },
       configText: Option.some(`${language}rule: { pattern: new Date() }\n`),
       baseline: Option.none(),
     });
+
     const files = async (rule: LoadedRule) =>
       (await Effect.runPromise(astGrep.run([rule], [ts, tsx], { root: "/" }))).map((v) => v.file);
+
     expect(await files(withLang("language: TypeScript\n"))).toEqual([ts]);
     expect(await files(withLang("language: Tsx\n"))).toEqual([tsx]);
     expect(await files(withLang(""))).toEqual([ts, tsx]);
@@ -196,19 +210,23 @@ describe("ast-grep engine", () => {
       "utils: { u: { kind: identifier } }",
       "",
     ].join("\n");
+
     await Effect.runPromise(astGrep.decodeConfig(text));
   });
 
   it("RULES-02 gives byte-identical reports across 5 shuffled runs", async () => {
     const rule = await loadRule(ruleDir);
     const root = ruleDir;
+
     const files = [
       "fixtures/bad/a.ts",
       "fixtures/good/a.ts",
       "fixtures/bad/a.ts",
       "fixtures/good/a.ts",
     ].map((f) => join(root, f));
+
     const reports: string[] = [];
+
     for (let seed = 1; seed <= 5; seed++) {
       const report = await Effect.runPromise(
         provide(
@@ -219,8 +237,10 @@ describe("ast-grep engine", () => {
           ),
         ),
       );
+
       reports.push(serializeReport(report));
     }
+
     expect(new Set(reports).size).toBe(1);
     expect(reports[0]).toContain('"file": "fixtures/bad/a.ts"');
     expect(reports[0]).toMatch(

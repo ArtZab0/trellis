@@ -9,6 +9,7 @@ export const loadContract = <A>(
 ): Effect.Effect<A, LoadError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
+
     const text = yield* fs.readFileString(file).pipe(
       Effect.mapError(
         (cause) =>
@@ -22,5 +23,6 @@ export const loadContract = <A>(
           }),
       ),
     );
+
     return yield* Effect.fromResult(parseContract(contract, file, text));
   });

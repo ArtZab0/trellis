@@ -30,6 +30,7 @@ const project = (): string => {
     join(dir, "src", "dep.ts"),
     'import { helper } from "../test/helper.js";\nexport const h = helper;\n',
   );
+
   return dir;
 };
 
@@ -41,21 +42,26 @@ describe("engines layer", () => {
     const ids = await run(
       Effect.gen(function* () {
         const map = yield* Engines;
+
         return [...map.keys()].sort();
       }),
     );
+
     expect(ids).toEqual(["ast-grep", "dependency-cruiser", "eslint", "oxlint", "trellis"]);
   });
 
   it("RULES-06 renders one message per engine from message.md plus the engine's detail", async () => {
     const root = project();
     const files = ["any", "date", "params", "dep"].map((n) => join(root, "src", `${n}.ts`));
+
     const report = await run(
       Effect.gen(function* () {
         const rules = yield* Effect.forEach(IDS, (id) => loadRulePackage(join(samples, id)));
+
         return yield* runRules(rules, files, { root });
       }),
     );
+
     expect(report.violations.map((v) => `${v.rule}: ${v.message}`)).toMatchInlineSnapshot(`
       [
         "no-explicit-any: Do not use \`any\`; use \`unknown\` and parse at the boundary. Fix: replace \`any\` with \`unknown\` and decode it with an Effect Schema.",
@@ -71,12 +77,15 @@ describe("engines layer", () => {
   it("runRules over the four sample packages reports violations from every engine", async () => {
     const root = project();
     const files = ["any", "date", "params", "dep"].map((n) => join(root, "src", `${n}.ts`));
+
     const report = await run(
       Effect.gen(function* () {
         const rules = yield* Effect.forEach(IDS, (id) => loadRulePackage(join(samples, id)));
+
         return yield* runRules(rules, files, { root });
       }),
     );
+
     expect(new Set(report.violations.map((v) => v.rule))).toEqual(new Set(IDS));
     expect(report.rules).toEqual([...IDS].sort());
   });
@@ -85,6 +94,7 @@ describe("engines layer", () => {
     const root = project();
     const files = ["any", "date", "params", "dep"].map((n) => join(root, "src", `${n}.ts`));
     const out: string[] = [];
+
     for (let i = 0; i < 5; i++) {
       out.push(
         await run(
@@ -92,12 +102,15 @@ describe("engines layer", () => {
             const ids = i % 2 === 0 ? IDS : [...IDS].reverse();
             const rules = yield* Effect.forEach(ids, (id) => loadRulePackage(join(samples, id)));
             const order = i % 2 === 0 ? files : [...files].reverse();
+
             return serializeReport(yield* runRules(rules, order, { root }));
           }),
         ),
       );
     }
+
     expect(new Set(out).size).toBe(1);
+
     for (const id of IDS) expect(out[0]).toContain(`"rule": "${id}"`);
   });
 });

@@ -29,10 +29,12 @@ export const doctorCommand = defineCommand({
   run: (args, context) =>
     Effect.gen(function* () {
       const { project, host } = yield* openProject(context, args.repo);
+
       const drift = yield* findDrift(
         host,
         desiredSettings(project.constitution, project.features),
       ).pipe(Effect.mapError((e) => new ConfigError({ message: `GitHub: ${e.message}` })));
+
       return report(drift);
     }),
 });

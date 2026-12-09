@@ -8,6 +8,7 @@ export {
   specContract,
   taskContract,
 } from "./load/contracts.js";
+
 export {
   InvalidContract,
   InvalidYaml,
@@ -16,12 +17,17 @@ export {
   ReadFailed,
   UnsupportedVersion,
 } from "./load/errors.js";
+
 export {
   certificateContract,
   evidenceContract,
   gateReportContract,
 } from "./load/gate-contracts.js";
+
 export { loadContract } from "./load/load.js";
+
 export { type Contract, parseContract, printContract } from "./load/parse.js";
+
 export { loadProject, type Project, ProjectLoadFailed } from "./project/project.js";
+
 export { type Tier, tierOf } from "./tier/tier.js";

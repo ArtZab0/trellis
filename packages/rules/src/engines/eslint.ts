@@ -39,6 +39,7 @@ const lintCheck = (rules: Rules): Effect.Effect<void, EngineConfigError> =>
   }).pipe(
     Effect.flatMap((messages) => {
       const bad = messages.find((m) => Option.isNone(Option.fromNullishOr(m.ruleId)));
+
       return bad === undefined ? Effect.void : Effect.fail(configError(bad.message));
     }),
   );
@@ -50,23 +51,30 @@ const checkRules = (
 ): Effect.Effect<Rules, EngineConfigError> =>
   Effect.gen(function* () {
     const ids = Object.keys(input);
+
     if (ids.length === 0) return yield* configError("must configure at least one rule");
     const rules: Rules = {};
+
     for (const id of ids) {
       const [severity, ...options] = input[id] ?? [];
+
       if (severity === "off" || severity === 0) {
         return yield* configError(
           `rule ${id} is switched off; remove it, an off rule checks nothing`,
         );
       }
+
       if (!isSeverity(severity)) {
         return yield* configError(
           `rule ${id} must start with a severity: "off", "warn", "error", 0, 1 or 2`,
         );
       }
+
       rules[id] = [severity, ...options];
     }
+
     yield* lintCheck(rules);
+
     return rules;
   });
 
@@ -74,11 +82,13 @@ const parseConfig = (text: string): Effect.Effect<Rules, EngineConfigError> =>
   Effect.gen(function* () {
     const json = yield* parseJsonText(text);
     const decoded = Schema.decodeUnknownResult(EslintConfig, { onExcessProperty: "error" })(json);
+
     if (decoded._tag === "Failure") {
       return yield* configError(
         `must be { "rules": { "<rule id>": [severity, ...options] } }: ${String(decoded.failure)}`,
       );
     }
+
     return yield* checkRules(decoded.success.rules);
   });
 
@@ -91,6 +101,7 @@ const linterFor = (rules: Rules): ESLint =>
   new ESLint({ cwd: "/", overrideConfigFile: true, overrideConfig: [baseConfig(rules)] });
 
 type Texts = ReadonlyArray<{ readonly file: string; readonly text: string }>;
+
 interface Configured {
   readonly id: string;
   readonly rules: Rules;
@@ -112,10 +123,12 @@ const lintFile = (
         (m) => {
           const ruleId = Option.fromNullishOr(m.ruleId);
           const rule = Option.flatMap(ruleId, (id) => Option.fromUndefinedOr(owner.get(id)));
+
           // WHY: no ruleId with severity 1 and no `fatal` means ESLint ignored the file, not a finding (ADR-0018).
           if (Option.isNone(ruleId) && m.fatal !== true && m.severity === 1) {
             return Effect.succeed([]);
           }
+
           return Option.isNone(rule)
             ? Effect.fail(failure(`ESLint could not lint ${file}: ${m.message}`))
             : Effect.succeed([
@@ -137,19 +150,23 @@ const batches = (
   configured: ReadonlyArray<Configured>,
 ): ReadonlyArray<ReadonlyArray<Configured>> => {
   const out: Configured[][] = [];
+
   for (const c of configured) {
     const fits = out.find((b) =>
       b.every((o) => Object.keys(c.rules).every((k) => !(k in o.rules))),
     );
+
     if (fits === undefined) out.push([c]);
     else fits.push(c);
   }
+
   return out;
 };
 
 const runBatch = (batch: ReadonlyArray<Configured>, texts: Texts) => {
   const owner = new Map(batch.flatMap((c) => Object.keys(c.rules).map((k) => [k, c.id] as const)));
   const eslint = linterFor(batch.reduce<Rules>((all, c) => ({ ...all, ...c.rules }), {}));
+
   return Effect.forEach(texts, ({ file, text }) => lintFile(eslint, owner, file, text));
 };
 
@@ -158,9 +175,11 @@ const configure = (rule: LoadedRule): Effect.Effect<Configured, EngineError> =>
     if (rule.configText._tag === "None") {
       return yield* failure(`rule ${rule.pkg.id} has no config for the eslint engine`);
     }
+
     const rules = yield* parseConfig(rule.configText.value).pipe(
       Effect.mapError((e) => failure(`rule ${rule.pkg.id}: config ${e.message}`)),
     );
+
     return { id: rule.pkg.id, rules };
   });
 
@@ -172,6 +191,7 @@ const configure = (rule: LoadedRule): Effect.Effect<Configured, EngineError> =>
 export const eslintEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> = Effect.gen(
   function* () {
     const fs = yield* FileSystem.FileSystem;
+
     return {
       id: ID,
       decodeConfig,
@@ -185,8 +205,10 @@ export const eslintEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> =
                 Effect.mapError((e) => failure(`cannot read ${file}: ${e.message}`)),
               ),
           );
+
           const configured = yield* Effect.forEach(rules, configure);
           const found = yield* Effect.forEach(batches(configured), (b) => runBatch(b, texts));
+
           return found.flat(2);
         }),
     };

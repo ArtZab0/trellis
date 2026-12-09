@@ -29,6 +29,7 @@ describe("M0-05", () => {
 
   it("PR template present", () => {
     const template = read(".github/pull_request_template.md");
+
     for (const section of [
       "## Task",
       "## Acceptance criteria → verification",

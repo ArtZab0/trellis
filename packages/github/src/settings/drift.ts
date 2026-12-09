@@ -18,10 +18,13 @@ const rulesetDrift = (host: CodeHostShape, want: DesiredSettings) =>
   host.listRulesets().pipe(
     Effect.map((rulesets): ReadonlyArray<Drift> => {
       const have = rulesets.find((r) => r.name === want.ruleset.name);
+
       if (have === undefined) {
         return [{ kind: "ruleset", subject: want.ruleset.name, detail: "missing", fixable: true }];
       }
+
       const missing = want.ruleset.requiredChecks.filter((c) => !have.requiredChecks.includes(c));
+
       const checks = missing.map(
         (check): Drift => ({
           kind: "required-check",
@@ -30,7 +33,9 @@ const rulesetDrift = (host: CodeHostShape, want: DesiredSettings) =>
           fixable: true,
         }),
       );
+
       const rest = { ...have, requiredChecks: want.ruleset.requiredChecks };
+
       const other: ReadonlyArray<Drift> =
         JSON.stringify(rest) === JSON.stringify(want.ruleset)
           ? []
@@ -43,6 +48,7 @@ const rulesetDrift = (host: CodeHostShape, want: DesiredSettings) =>
                 fixable: true,
               },
             ];
+
       return [...checks, ...other];
     }),
   );
@@ -52,8 +58,10 @@ const labelDrift = (host: CodeHostShape, want: DesiredSettings) =>
     Effect.map((labels) =>
       want.labels.flatMap((label): ReadonlyArray<Drift> => {
         const have = labels.find((l) => l.name === label.name);
+
         if (have === undefined)
           return [{ kind: "label", subject: label.name, detail: "missing", fixable: true }];
+
         return JSON.stringify(have) === JSON.stringify(label)
           ? []
           : [
@@ -103,6 +111,7 @@ const permissionDrift = (host: CodeHostShape, want: DesiredSettings) =>
     Effect.map((have) =>
       Object.entries(want.appPermissions).flatMap(([name, access]): ReadonlyArray<Drift> => {
         const held = have[name];
+
         return held !== undefined && rank[held] >= rank[access]
           ? []
           : [
@@ -144,6 +153,7 @@ const writeCodeownersUnlessProtected = (host: CodeHostShape, want: DesiredSettin
     if (yield* branchProtected(host, want)) return [];
     const message = "Update CODEOWNERS from .trellis/constitution.yaml (trellis github sync)";
     const change = yield* host.writeFile("CODEOWNERS", want.codeowners, message);
+
     return [["CODEOWNERS", change] as const];
   });
 
@@ -167,10 +177,13 @@ export const applySettings = (
   Effect.gen(function* () {
     const results: Array<readonly [string, "created" | "updated" | "unchanged"]> = [];
     results.push(...(yield* writeCodeownersUnlessProtected(host, want)));
+
     for (const label of want.labels) {
       results.push([`label ${label.name}`, yield* host.upsertLabel(label)]);
     }
+
     results.push([`ruleset ${want.ruleset.name}`, yield* host.upsertRuleset(want.ruleset)]);
+
     return results.flatMap(([subject, change]) =>
       change === "unchanged" ? [] : [{ subject, change }],
     );

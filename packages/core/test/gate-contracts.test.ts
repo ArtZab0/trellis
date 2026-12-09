@@ -14,7 +14,9 @@ import { check } from "./support.js";
 
 const reversedKeys = (value: Canonicalizable): Canonicalizable => {
   if (Array.isArray(value)) return value.map(reversedKeys);
+
   if (typeof value !== "object" || value === null) return value;
+
   return Object.fromEntries(
     Object.entries(value)
       .reverse()
@@ -35,6 +37,7 @@ describe("CORE-01 M1-04 contracts round-trip: parse(print(x)) equals x", () => {
         const parsed = parseContract(contract, "generated.json", printContract(value));
         expect(Result.isSuccess(parsed) ? parsed.success : parsed.failure).toEqual(value);
       };
+
       expect(await check(contract, property)).toBe("Passed");
     }, 60_000);
   }
@@ -58,6 +61,7 @@ describe("M1-04 canonical JSON is key-sorted and stable", () => {
       const back = parseContract(certificateContract, "canonical.json", text);
       expect(Result.isSuccess(back) ? canonicalJson(back.success) : back.failure).toBe(text);
     };
+
     expect(await check(certificateContract, property)).toBe("Passed");
   }, 60_000);
 });
@@ -71,6 +75,7 @@ describe("M1-04 reproHash excludes issuedAt and signatures", () => {
         reproHash({ ...cert, subject: { ...cert.subject, repo: `${cert.subject.repo}x` } }),
       ).not.toBe(hash);
     };
+
     expect(await check(certificateContract, property)).toBe("Passed");
   }, 60_000);
 });

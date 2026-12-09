@@ -42,13 +42,17 @@ const findings = (
       message: f.suffix.replace(/^:\s*/, ""),
     }));
   }
+
   if (c.check === "file-lines") {
     return facts.fileLines > c.max ? [found(id, file, 1, 1)] : [];
   }
+
   return facts.measured
     .filter((m) => {
       if (c.check === "function-lines") return m.params !== undefined && m.lines > c.max;
+
       if (c.check === "params") return m.params !== undefined && m.params > c.max;
+
       return m.complexity > c.max;
     })
     .map((m) => found(id, file, m.line, m.col));
@@ -61,9 +65,11 @@ const configure = (
     if (rule.configText._tag === "None") {
       return yield* failure(`rule ${rule.pkg.id} has no config for the trellis engine`);
     }
+
     const parsed = yield* parseConfig(rule.configText.value).pipe(
       Effect.mapError((e) => failure(`rule ${rule.pkg.id}: config ${e.message}`)),
     );
+
     return { id: rule.pkg.id, check: parsed };
   });
 
@@ -96,6 +102,7 @@ const configure = (
 export const trellisEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> = Effect.gen(
   function* () {
     const fs = yield* FileSystem.FileSystem;
+
     return {
       id: ID,
       fixtureRoot: "fixtures",
@@ -109,7 +116,9 @@ export const trellisEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> 
                 Effect.map((text) => ({ file, bytes: new TextEncoder().encode(text).length })),
               ),
             );
+
           const configured = yield* Effect.forEach(rules, configure);
+
           const facts = yield* Effect.forEach(
             files.filter((f) => SUPPORTED.test(f)),
             (file) =>
@@ -123,10 +132,13 @@ export const trellisEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> 
                 ),
               ),
           );
+
           const mdRules = configured.flatMap((r) =>
             r.check.check === "markdown" ? [{ id: r.id, check: r.check }] : [],
           );
+
           const sizes = yield* markdownSizes(mdRules.length > 0);
+
           const markdown = yield* Effect.forEach(mdRules, (r) =>
             Effect.forEach(sizes, (s) =>
               markdownFindings(r.id, r.check, {
@@ -136,9 +148,11 @@ export const trellisEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> 
               }).pipe(Effect.mapError(failure)),
             ),
           );
+
           return [
             ...configured.flatMap((r) => {
               const { check } = r;
+
               return check.check === "markdown"
                 ? []
                 : facts.flatMap((f) => findings(r.id, check, f.file, f.facts));

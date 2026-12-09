@@ -25,14 +25,19 @@ const isList = (value: Canonicalizable): value is ReadonlyArray<Canonicalizable>
  */
 export const canonicalJson = (value: Canonicalizable): string => {
   if (typeof value === "number") return JSON.stringify(Object.is(value, -0) ? 0 : value);
+
   if (Predicate.isNull(value) || typeof value !== "object") return JSON.stringify(value);
+
   if (isList(value)) return `[${value.map(canonicalJson).join(",")}]`;
+
   const entries = Object.keys(value)
     .sort()
     .flatMap((key) => {
       const item = value[key];
+
       return item === undefined ? [] : [`${JSON.stringify(key)}:${canonicalJson(item)}`];
     });
+
   return `{${entries.join(",")}}`;
 };
 

@@ -8,6 +8,7 @@ import { parse } from "yaml";
 import { codeownersFor, generatedHeader } from "../src/index.js";
 
 const repo = join(fileURLToPath(new URL(".", import.meta.url)), "../../..");
+
 const constitution = Schema.decodeUnknownSync(Constitution)(
   parse(readFileSync(join(repo, ".trellis/constitution.yaml"), "utf8")),
 );
@@ -35,6 +36,7 @@ describe("CODEOWNERS generated from the constitution", () => {
 
   it("covers every path the hand-written CODEOWNERS protects today (ADR-0008)", () => {
     const today = readFileSync(join(repo, "CODEOWNERS"), "utf8").trimEnd().split("\n");
+
     for (const line of today) expect(lines).toContain(line);
   });
 

@@ -5,6 +5,7 @@ import { decode, send } from "../src/live/api.js";
 const stubFetch = (status: number, body: string) => {
   const fetchStub = vi.fn<typeof fetch>(() => Promise.resolve(new Response(body, { status })));
   vi.stubGlobal("fetch", fetchStub);
+
   return fetchStub;
 };
 

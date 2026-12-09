@@ -42,9 +42,11 @@ describe("CLI-01 trellis init", () => {
   it("writes a project that loadProject reads, and CODEOWNERS generated from its constitution", async () => {
     const files = new Map<string, string>();
     await run(files, ["init", "--owner", "@acme/core", "--repo", "acme/acme"]);
+
     const project = await Effect.runPromise(
       loadProject(root).pipe(Effect.provideService(FileSystem.FileSystem, memoryFs(files))),
     );
+
     expect(project.config.project).toEqual({ name: "acme", repo: "acme/acme" });
     expect(files.get(`${root}/CODEOWNERS`)).toBe(codeownersFor(project.constitution));
     expect(files.get(`${root}/CODEOWNERS`)).toContain("/.trellis/ @acme/core");
@@ -63,10 +65,12 @@ describe("CLI-01 trellis init", () => {
 
   it("never overwrites existing files, including a hand-written CODEOWNERS", async () => {
     const mine = "* @someone\n";
+
     const files = new Map([
       [`${root}/AGENTS.md`, "# mine\n"],
       [`${root}/CODEOWNERS`, mine],
     ]);
+
     const out = await run(files, ["init"]);
     expect(files.get(`${root}/AGENTS.md`)).toBe("# mine\n");
     expect(files.get(`${root}/CODEOWNERS`)).toBe(mine);

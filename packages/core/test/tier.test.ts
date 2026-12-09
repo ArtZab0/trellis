@@ -73,7 +73,9 @@ describe("CORE-04 tierOf", () => {
       ".github/ci.yml",
       "packages/schema/src/a.ts",
     ]);
+
     const Glob = Schema.Literals(["src/**", "src/billing/**", "docs/**", "**/*.ts", ".github/**"]);
+
     const Input = Schema.Struct({
       paths: Schema.Array(Path),
       extra: Path,
@@ -81,6 +83,7 @@ describe("CORE-04 tierOf", () => {
         Schema.Struct({ tier: Schema.Literals([0, 1, 2, 3]), code: Schema.Array(Glob) }),
       ),
     });
+
     const outcome = await Effect.runPromise(
       Arbitrary.checkEffect(
         Arbitrary.schema(Input),
@@ -89,11 +92,13 @@ describe("CORE-04 tierOf", () => {
           expect(tierOf([...paths, extra], base, fs)).toBeGreaterThanOrEqual(
             tierOf(paths, base, fs),
           );
+
           return true;
         },
         RUNS,
       ),
     );
+
     expect(outcome._tag).toBe("Passed");
   }, 60_000);
 });

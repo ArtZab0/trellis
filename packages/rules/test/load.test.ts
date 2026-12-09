@@ -45,6 +45,7 @@ const diskFs = FileSystem.makeNoop({
     Effect.try({
       try: () => {
         const st = statSync(path);
+
         return {
           type: st.isFile() ? "File" : st.isDirectory() ? "Directory" : "Unknown",
         } as unknown as FileSystem.File.Info;
@@ -123,19 +124,24 @@ const withEmpty = (which: "bad" | "good"): string => {
   const target = join(dir, "fixtures", which);
   rmSync(target, { recursive: true });
   cpSync(join(fixtures, "valid/no-throw/fixtures/good"), target, { recursive: true });
+
   for (const name of readdirSync(target)) rmSync(join(target, name), { recursive: true });
+
   return dir;
 };
 
 const unreadableCase = (): string => {
   const dir = withEmpty("bad");
   writeFileSync(join(dir, "fixtures/bad/ok.ts"), "x");
+
   return dir;
 };
 
 const failure = async (result: ReturnType<typeof load>) => {
   const r = await result;
+
   if (r._tag !== "Failure") throw new Error("expected a load failure");
+
   return r.failure;
 };
 
@@ -143,6 +149,7 @@ describe("loadRulePackage", () => {
   it("loads a valid package with sorted, nested, relative fixture paths", async () => {
     const r = await load("valid/no-throw");
     expect(r._tag).toBe("Success");
+
     if (r._tag !== "Success") return;
     expect(r.success.pkg.id).toBe("no-throw");
     expect(r.success.configText).toEqual(Option.none());
@@ -204,10 +211,12 @@ describe("loadRulePackage", () => {
   it("an empty scope.include is a schema error, so the rule can't silently never run", async () => {
     const dir = join(mkdtempSync(join(tmpdir(), "trellis-rules-")), "no-throw");
     cpSync(join(fixtures, "valid/no-throw"), dir, { recursive: true });
+
     const yaml = readFileSync(join(dir, "rule.yaml"), "utf8").replace(
       'scope: { include: ["src/**/*.ts"] }',
       "scope: { include: [] }",
     );
+
     writeFileSync(join(dir, "rule.yaml"), yaml);
     const e = await failure(run(loadRulePackage(dir)));
     expect(e).toMatchObject({ _tag: "InvalidContract" });
@@ -223,7 +232,9 @@ describe("loadRulePackage", () => {
     const dir = withMessage(
       "Do not use\n`any`.\n\nWhy: it hides bugs.\n\nFix: use `unknown`,\nthen decode.\n\nSee ADR-0002.\n",
     );
+
     const r = await run(loadRulePackage(dir));
+
     if (r._tag !== "Success") throw new Error("expected a loaded rule");
     expect(r.success.message).toEqual({
       headline: "Do not use `any`.",
@@ -250,6 +261,7 @@ describe("loadRulePackage", () => {
     ["a bold Fix: with the colon outside", "## Do not use `any`.\n\n**Fix**: use `unknown`.\n"],
   ])("RULES-06 parses %s", async (_name, text) => {
     const r = await run(loadRulePackage(withMessage(text)));
+
     if (r._tag !== "Success") throw new Error("expected a loaded rule");
     expect(r.success.message.headline).toBe("Do not use `any`.");
     expect(r.success.message.fix).toBe("use `unknown`.");
@@ -282,6 +294,7 @@ const withMessage = (text: string): string => {
   const dir = join(mkdtempSync(join(tmpdir(), "trellis-rules-")), "no-throw");
   cpSync(join(fixtures, "valid/no-throw"), dir, { recursive: true });
   writeFileSync(join(dir, "message.md"), text);
+
   return dir;
 };
 
@@ -289,12 +302,16 @@ const withMessage = (text: string): string => {
 const withConfig = (text: string | undefined, engine = "eslint"): string => {
   const dir = join(mkdtempSync(join(tmpdir(), "trellis-rules-")), "no-throw");
   cpSync(join(fixtures, "valid/no-throw"), dir, { recursive: true });
+
   const yaml = readFileSync(join(dir, "rule.yaml"), "utf8").replace(
     "engine: eslint",
     `engine: ${engine}`,
   );
+
   writeFileSync(join(dir, "rule.yaml"), `${yaml}config: config.json\n`);
+
   if (text !== undefined) writeFileSync(join(dir, "config.json"), text);
+
   return dir;
 };
 
@@ -302,6 +319,7 @@ describe("loadRulePackage config", () => {
   it("accepts a config the engine decodes", async () => {
     const r = await run(loadRulePackage(withConfig('{"rules":{}}')));
     expect(r._tag).toBe("Success");
+
     if (r._tag === "Success") {
       expect(r.success.pkg.config).toBe("config.json");
       expect(r.success.configText).toEqual(Option.some('{"rules":{}}'));
@@ -332,6 +350,7 @@ describe("loadRulePackage config", () => {
     const dir = withConfig("{nope");
     const parent = dir.replace(/\/no-throw$/, "");
     const r = await run(loadRules([parent]));
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.rules).toEqual([]);
     expect(r.success.errors).toHaveLength(1);
@@ -343,7 +362,9 @@ describe("loadRules", () => {
     const r = await run(
       loadRules([join(fixtures, "valid"), join(fixtures, "broken"), join(fixtures, "absent")]),
     );
+
     expect(r._tag).toBe("Success");
+
     if (r._tag !== "Success") return;
     expect(r.success.rules.map((x) => x.pkg.id)).toEqual(["another-rule", "no-throw"]);
     expect(r.success.errors).toHaveLength(5);

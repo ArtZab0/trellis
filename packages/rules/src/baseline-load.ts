@@ -14,10 +14,12 @@ const invalid = (id: string, path: string, problem: string, fix: string) =>
 
 const firstDuplicate = (hashes: ReadonlyArray<string>): string | undefined => {
   const seen = new Set<string>();
+
   for (const h of hashes) {
     if (seen.has(h)) return h;
     seen.add(h);
   }
+
   return undefined;
 };
 
@@ -28,19 +30,23 @@ const problem = (id: string, baseline: Baseline): Option.Option<readonly [string
       `Set "rule" to ${id} in the baseline.`,
     ]);
   }
+
   if (baseline.count !== baseline.locations.length) {
     return Option.some([
       `has count ${String(baseline.count)} but ${String(baseline.locations.length)} locations`,
       "Make count equal the number of locations (rebaseline can only lower it).",
     ]);
   }
+
   const dup = firstDuplicate(baseline.locations.map((l) => l.hash));
+
   if (dup !== undefined) {
     return Option.some([
       `lists the hash ${dup} more than once`,
       "Remove the duplicate location; every hash must be unique.",
     ]);
   }
+
   return Option.none();
 };
 
@@ -57,6 +63,7 @@ export const checkBaseline = (
   Effect.gen(function* () {
     if (pkg.baseline === undefined) return Option.none();
     const path = `${dir}/${pkg.baseline}`;
+
     const baseline = yield* loadContract(baselineContract, path).pipe(
       Effect.catchTag("ReadFailed", (e) =>
         Effect.fail(
@@ -69,7 +76,10 @@ export const checkBaseline = (
         ),
       ),
     );
+
     const found = problem(pkg.id, baseline);
+
     if (Option.isSome(found)) return yield* invalid(pkg.id, path, found.value[0], found.value[1]);
+
     return Option.some(baseline);
   });

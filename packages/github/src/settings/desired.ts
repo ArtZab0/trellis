@@ -64,6 +64,7 @@ export const desiredSettings = (
   features: ReadonlyArray<Feature>,
 ): DesiredSettings => {
   const areas = [...new Set(features.map((f) => f.area))].sort();
+
   return {
     ruleset: {
       name: "trellis",

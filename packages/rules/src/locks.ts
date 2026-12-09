@@ -50,6 +50,7 @@ const locked = (pkg: RulePackage, path: string, what: string, fix: string) =>
 
 const differs = (pkg: RulePackage, dir: string, spec: LockedSpec): RuleLoadError | undefined => {
   const path = `${dir}/rule.yaml`;
+
   const same = (field: string, got: unknown, want: unknown) =>
     got === want
       ? undefined
@@ -59,7 +60,9 @@ const differs = (pkg: RulePackage, dir: string, spec: LockedSpec): RuleLoadError
           `${field} is ${JSON.stringify(got)}, not ${JSON.stringify(want)}`,
           `Set ${field} to ${JSON.stringify(want)} in rule.yaml.`,
         );
+
   const inc = JSON.stringify(pkg.scope.include);
+
   return (
     same("engine", pkg.engine, spec.engine) ??
     same("kind", pkg.kind, spec.kind) ??
@@ -75,16 +78,22 @@ export const lockViolation = (
   configText: Option.Option<string>,
 ): RuleLoadError | undefined => {
   const spec = lockedSpecs[pkg.id];
+
   if (spec === undefined) return undefined;
   const path = `${dir}/rule.yaml`;
+
   if (pkg.scope.exclude !== undefined) {
     return locked(pkg, path, "it sets scope.exclude", "Remove scope.exclude from rule.yaml.");
   }
+
   if (pkg.baseline !== undefined) {
     return locked(pkg, path, `it sets baseline ${pkg.baseline}`, "Remove baseline from rule.yaml.");
   }
+
   const other = differs(pkg, dir, spec);
+
   if (other !== undefined) return other;
+
   if (Option.isNone(configText)) {
     return locked(
       pkg,
@@ -93,8 +102,11 @@ export const lockViolation = (
       `Set config in rule.yaml to the canonical config for ${pkg.id}.`,
     );
   }
+
   const hash = configHash(configText.value);
+
   if (Option.isSome(hash) && hash.value === spec.configSha256) return undefined;
+
   return locked(
     pkg,
     `${dir}/${pkg.config ?? ""}`,

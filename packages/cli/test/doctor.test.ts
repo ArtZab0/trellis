@@ -15,6 +15,7 @@ const root = "/work/acme";
 const project = async (): Promise<Map<string, string>> => {
   const files = new Map<string, string>();
   await run(files, ["init", "--owner", "@acme/core", "--repo", "acme/acme"]);
+
   return files;
 };
 
@@ -37,10 +38,13 @@ type State = NonNullable<Parameters<typeof recordedFake>[1]>;
 /** A fresh `trellis init` project, and the fake state that matches what it wants. */
 const settled = async (): Promise<{ files: Map<string, string>; state: State }> => {
   const files = await project();
+
   const loaded = await Effect.runPromise(
     loadProject(root).pipe(Effect.provideService(FileSystem.FileSystem, memoryFs(files))),
   );
+
   const want = desiredSettings(loaded.constitution, loaded.features);
+
   return {
     files,
     state: {
@@ -54,6 +58,7 @@ const settled = async (): Promise<{ files: Map<string, string>; state: State }> 
 
 const drifted = async (change: (state: State) => State) => {
   const { files, state } = await settled();
+
   return run(files, ["doctor", "--json"], recordedFake("acme/acme", change(state)));
 };
 
@@ -79,6 +84,7 @@ describe("CLI-02 trellis doctor", () => {
       ...s,
       rulesets: (s.rulesets ?? []).map((r) => ({ ...r, requiredChecks: ["trellis/gate"] })),
     }));
+
     expect(out.exitCode).toBe(1);
     expect(kinds(out)).toEqual(["required-check"]);
     expect(out.stdout).toContain("trellis/policy");
@@ -101,15 +107,18 @@ describe("CLI-02 trellis doctor", () => {
       ...s,
       appPermissions: { ...requiredAppPermissions, checks: "read" },
     }));
+
     expect(out.exitCode).toBe(1);
     expect(kinds(out)).toEqual(["app-permissions"]);
     expect(out.stdout).toContain("needs write, has read");
     const { files, state } = await settled();
+
     const text = await run(
       files,
       ["doctor"],
       recordedFake("acme/acme", { ...state, appPermissions: {} }),
     );
+
     expect(text.stdout).toContain("needs a human");
   });
 
@@ -128,6 +137,7 @@ describe("CLI-02 trellis doctor", () => {
 
   it("a failing GitHub read is a GitHub error, exit 2", async () => {
     const fake = recordedFake("acme/acme");
+
     const broken = {
       ...fake,
       host: {
@@ -136,6 +146,7 @@ describe("CLI-02 trellis doctor", () => {
           Effect.fail(new CodeHostError({ operation: "listRulesets", message: "boom" })),
       },
     };
+
     const out = await run(await project(), ["doctor"], broken);
     expect(out.exitCode).toBe(2);
     expect(out.stderr).toContain("GitHub: boom");

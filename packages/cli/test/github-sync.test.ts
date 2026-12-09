@@ -11,6 +11,7 @@ import { commands, type Output, runCli } from "../src/index.js";
 import { memoryFs } from "./memory-fs.js";
 
 const root = "/work/acme";
+
 type Fake = ReturnType<typeof recordedFake>;
 
 const run = (
@@ -28,6 +29,7 @@ const run = (
 const project = async (): Promise<Map<string, string>> => {
   const files = new Map<string, string>();
   await run(files, ["init", "--owner", "@acme/core", "--repo", "acme/acme"]);
+
   return files;
 };
 
@@ -36,9 +38,11 @@ describe("CLI-03 trellis github sync", () => {
     const files = await project();
     const fake = recordedFake("acme/acme", { appPermissions: requiredAppPermissions });
     const out = await run(files, ["github", "sync"], fake);
+
     const loaded = await Effect.runPromise(
       loadProject(root).pipe(Effect.provideService(FileSystem.FileSystem, memoryFs(files))),
     );
+
     const want = desiredSettings(loaded.constitution, loaded.features);
     expect(out.exitCode).toBe(0);
     expect(out.stdout).toContain(`created  ruleset ${want.ruleset.name}`);
@@ -48,6 +52,7 @@ describe("CLI-03 trellis github sync", () => {
     expect(fake.calls).toContainEqual(
       expect.objectContaining({ op: "writeFile", path: "CODEOWNERS", text: want.codeowners }),
     );
+
     for (const label of want.labels) {
       expect(fake.calls).toContainEqual({ op: "upsertLabel", label });
     }
@@ -84,6 +89,7 @@ describe("CLI-03 trellis github sync", () => {
       ["github", "sync"],
       recordedFake("acme/acme", { appPermissions: { ...requiredAppPermissions, checks: "read" } }),
     );
+
     expect(out.exitCode).toBe(1);
     expect(out.stdout).toContain("warning: app-permissions checks: needs write, has read");
   });
@@ -98,6 +104,7 @@ describe("CLI-03 trellis github sync", () => {
 
   it("a failing GitHub read is a GitHub error, exit 2", async () => {
     const fake = recordedFake("acme/acme");
+
     const broken = {
       ...fake,
       host: {
@@ -106,6 +113,7 @@ describe("CLI-03 trellis github sync", () => {
           Effect.fail(new CodeHostError({ operation: "listRulesets", message: "boom" })),
       },
     };
+
     const out = await run(await project(), ["github", "sync"], broken);
     expect(out.exitCode).toBe(2);
     expect(out.stderr).toContain("GitHub: boom");
@@ -117,6 +125,7 @@ describe("CLI-03 trellis github sync", () => {
       ["github", "sync", "--json"],
       recordedFake("acme/acme", { appPermissions: { ...requiredAppPermissions, checks: "read" } }),
     );
+
     expect(out.stdout).toMatchSnapshot();
   });
 });

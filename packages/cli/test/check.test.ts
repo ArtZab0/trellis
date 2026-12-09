@@ -18,6 +18,7 @@ const RULE = "no-new-date";
 const LINE = "export const a = new Date();";
 
 const dirs: string[] = [];
+
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
@@ -50,6 +51,7 @@ const addDateRule = (root: string, baseline?: string): void => {
   put(root, `${rule}/config.yaml`, "language: TypeScript\nrule:\n  pattern: new Date($$$ARGS)\n");
   put(root, `${rule}/fixtures/bad/a.ts`, "export const now = new Date();\n");
   put(root, `${rule}/fixtures/good/a.ts`, "export const n = 1;\n");
+
   if (baseline !== undefined) put(root, `${rule}/baseline.json`, baseline);
 };
 
@@ -58,11 +60,14 @@ const project = (config: string = "rules:\n  exclude: [rules/**]\n"): string => 
   const root = mkdtempSync(join(tmpdir(), "trellis-check-"));
   dirs.push(root);
   put(root, ".trellis/trellis.yaml", `${configYaml}${config}`);
+
   for (const id of ["no-suppressions", "no-focused-tests"]) {
     cpSync(join(stackRules, id), join(root, "rules", id), { recursive: true });
   }
+
   addDateRule(root);
   put(root, "src/a.ts", "export const a = 1;\n");
+
   return root;
 };
 
@@ -101,6 +106,7 @@ describe("trellis check", () => {
 
   it("orders non-ASCII paths by code unit and is stable across runs", async () => {
     const root = project();
+
     for (const name of ["é", "z", "ä", "Z"]) put(root, `src/${name}.ts`, `${LINE}\n`);
     const out = await check(root);
     const files = out.stdout.split("\n").flatMap((l) => l.match(/^(src\/\S+?\.ts):/)?.[1] ?? []);
@@ -116,6 +122,7 @@ describe("trellis check", () => {
     const out = await check(root, ["--json"]);
     expect(out.exitCode).toBe(1);
     const ids = ["no-focused-tests", "no-new-date", "no-suppressions"];
+
     const expected = {
       ok: false,
       report: {
@@ -129,6 +136,7 @@ describe("trellis check", () => {
       exclude: ["rules/**"],
       warnings: [],
     };
+
     expect(out.stdout).toBe(`${JSON.stringify(expected)}\n`);
     expect(await check(root, ["--json"])).toEqual(out);
   });
@@ -187,6 +195,7 @@ describe("trellis check", () => {
 
   it("does not count a violation covered by a baseline", async () => {
     const root = project();
+
     const baseline = `${JSON.stringify({
       version: 1,
       rule: RULE,
@@ -198,6 +207,7 @@ describe("trellis check", () => {
         },
       ],
     })}\n`;
+
     addDateRule(root, baseline);
     put(root, "src/b.ts", `${LINE}\n`);
     const out = await check(root);

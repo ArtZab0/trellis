@@ -36,6 +36,7 @@ const canonical = (b: Baseline): string =>
 
 const growth = (violations: ReadonlyArray<Violation>): Report => {
   const lines = violations.map((v) => `${v.file}:${String(v.line)}:${String(v.col)} ${v.rule}`);
+
   return {
     ok: false,
     text: [
@@ -70,11 +71,14 @@ const writeChanged = (
     const fs = yield* FileSystem.FileSystem;
     const changes: Change[] = [];
     const written: string[] = [];
+
     for (const next of shrunk) {
       const rule = rules.find((r) => r.pkg.id === next.rule);
+
       if (rule === undefined || Option.isNone(rule.baseline) || rule.pkg.baseline === undefined) {
         continue;
       }
+
       if (canonical(rule.baseline.value) === canonical(next)) continue;
       const path = `${rule.dir}/${rule.pkg.baseline}`;
       const done = written.length === 0 ? "none" : written.join(", ");
@@ -87,6 +91,7 @@ const writeChanged = (
       written.push(path);
       changes.push({ rule: next.rule, before: rule.baseline.value.count, after: next.count });
     }
+
     return changes.sort((a, b) => cmp(a.rule, b.rule));
   });
 
@@ -99,17 +104,22 @@ const rebaselineAll = (
 ): Effect.Effect<Report, ConfigError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const loaded = yield* loadRules(dirs);
+
     if (loaded.errors.length > 0) {
       return yield* config(loaded.errors.map((e) => `${e.message}. ${e.fix}`).join("\n"));
     }
+
     const files = yield* listFiles(root);
     const report = yield* mapped(runRules(loaded.rules, files, { root }));
     const located = yield* mapped(locate(report, root));
+
     const result = yield* Effect.result(
       rebaseline(located, loaded.rules, report.covered, new Set(files)),
     );
+
     if (Result.isFailure(result)) return growth(result.failure.violations);
     const changes = yield* writeChanged(loaded.rules, result.success);
+
     return summary(changes, result.success.length);
   }).pipe(Effect.provide(makeEngines({ plugins: stackTsOxlintPlugins })));
 
@@ -127,13 +137,16 @@ export const rulesRebaselineCommand = defineCommand({
       const path = yield* Path.Path;
       const root = path.resolve(context.cwd, args.root ?? ".");
       const given = (args.rules ?? "").split(",").filter((d) => d !== "");
+
       if (args.rules !== undefined && given.length === 0) {
         return yield* config("trellis rules rebaseline: --rules needs at least one directory");
       }
+
       const dirs =
         args.rules === undefined
           ? [`${root}/rules`, `${root}/packages/stack-ts/rules`]
           : given.map((d) => path.resolve(context.cwd, d));
+
       return yield* rebaselineAll(root, dirs);
     }).pipe(Effect.provide(Path.layer)),
 });

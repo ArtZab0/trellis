@@ -35,13 +35,17 @@ const rule = (text: string): LoadedRule => ({
 
 const runOn = async (files: Readonly<Record<string, string>>, text = config(), root = "/proj") => {
   const fs = { ...diskFs, readFileString: (p: string) => Effect.succeed(files[p] ?? "") };
+
   const engine = await Effect.runPromise(
     trellisEngine.pipe(Effect.provideService(FileSystem.FileSystem, fs)),
   );
+
   const r = await Effect.runPromise(
     Effect.result(engine.run([rule(text)], Object.keys(files), { root })),
   );
+
   if (r._tag === "Failure") throw new Error(String(r.failure));
+
   return r.success;
 };
 
@@ -122,6 +126,7 @@ describe("markdown check", () => {
       "/proj/src/b.markdown": "x",
       "/proj/docs/plans/c.markdown": "x".repeat(101),
     });
+
     expect(vs.map((v) => v.file).sort()).toEqual([
       "/proj/docs/plans/c.markdown",
       "/proj/src/A.MD",
@@ -137,13 +142,17 @@ describe("markdown check", () => {
 
   it("fails with an EngineError for a file outside the root, not a stray", async () => {
     const fs = { ...diskFs, readFileString: () => Effect.succeed("x") };
+
     const engine = await Effect.runPromise(
       trellisEngine.pipe(Effect.provideService(FileSystem.FileSystem, fs)),
     );
+
     const r = await Effect.runPromise(
       Effect.result(engine.run([rule(config())], ["/elsewhere/a.md"], { root: "/proj" })),
     );
+
     expect(r._tag).toBe("Failure");
+
     if (r._tag === "Failure") expect(r.failure).toMatchObject({ _tag: "EngineError" });
   });
 });

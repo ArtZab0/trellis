@@ -21,6 +21,7 @@ const pkg = (id: string, engine = "eslint"): RulePackage => ({
   message: "message.md",
   fixtures: { bad: "fixtures/bad", good: "fixtures/good" },
 });
+
 const loaded = (
   id: string,
   engine = "eslint",
@@ -42,12 +43,14 @@ const fake = (id: string, calls: string[] = []): Engine => ({
   decodeConfig: () => Effect.void,
   run: (rules, input) => {
     calls.push(`${id}:${rules.map((r) => r.pkg.id).join(",")}:${input.join(",")}`);
+
     const out: Violation[] = input.flatMap((file) =>
       rules.flatMap((r) => [
         { rule: r.pkg.id, file, line: 3, col: 2, message: "b" },
         { rule: r.pkg.id, file, line: 1, col: 9, message: "a", fix: "do it" },
       ]),
     );
+
     return Effect.succeed(out);
   },
 });
@@ -70,16 +73,19 @@ const run = (
 const shuffled = <A>(xs: ReadonlyArray<A>, seed: number): A[] => {
   const out = [...xs];
   let state = seed;
+
   for (let i = out.length - 1; i > 0; i--) {
     state = (state * 1103515245 + 12345) % 2147483648;
     const j = state % (i + 1);
     const tmp = out[i];
     const other = out[j];
+
     if (tmp !== undefined && other !== undefined) {
       out[i] = other;
       out[j] = tmp;
     }
   }
+
   return out;
 };
 
@@ -87,15 +93,18 @@ describe("runRules", () => {
   it("RULES-02 gives byte-identical report JSON across 5 runs with shuffled files and rules", async () => {
     const rules = [loaded("no-throw"), loaded("no-any"), loaded("max-lines", "trellis")];
     const outputs: string[] = [];
+
     for (let i = 0; i < 5; i++) {
       const r = await run(
         [fake("eslint"), fake("trellis")],
         shuffled(rules, i + 1),
         shuffled(files, i + 7),
       );
+
       if (r._tag !== "Success") throw new Error("expected success");
       outputs.push(serializeReport(r.success));
     }
+
     expect(new Set(outputs).size).toBe(1);
   });
 
@@ -104,7 +113,9 @@ describe("runRules", () => {
       loaded("zeta", "eslint", { include: ["src/a.ts", "src/c.ts"] }),
       loaded("alpha", "eslint", { include: ["**/*.ts"], exclude: ["src/b.ts"] }),
     ];
+
     const r = await run([fake("eslint")], rules, ["src/c.ts", "src/b.ts", "src/a.ts", "x.md"]);
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.covered).toEqual([
       { rule: "alpha", files: ["src/a.ts", "src/c.ts"] },
@@ -114,11 +125,14 @@ describe("runRules", () => {
 
   it("sorts violations by file, line, col, rule, message and lists rule ids sorted", async () => {
     const r = await run([fake("eslint")], [loaded("zeta"), loaded("alpha")], ["b.ts", "a.ts"]);
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.rules).toEqual(["alpha", "zeta"]);
+
     const keys = r.success.violations.map((v) =>
       [v.file, String(v.line), String(v.col), v.rule].join(":"),
     );
+
     expect(keys).toEqual([
       "a.ts:1:9:alpha",
       "a.ts:1:9:zeta",
@@ -133,11 +147,13 @@ describe("runRules", () => {
 
   it("calls each engine once with its own rules and sorted, de-duplicated files", async () => {
     const calls: string[] = [];
+
     const r = await run(
       [fake("eslint", calls), fake("trellis", calls)],
       [loaded("b-rule", "trellis"), loaded("a-rule"), loaded("c-rule")],
       ["y.ts", "x.ts", "y.ts"],
     );
+
     expect(r._tag).toBe("Success");
     expect(calls).toEqual([
       "eslint:a-rule,c-rule:/repo/x.ts,/repo/y.ts",
@@ -151,6 +167,7 @@ describe("runRules", () => {
       covered: [{ rule: "r", files: ["f"] }],
       violations: [{ message: "m", col: 1, line: 2, file: "f", rule: "r" }],
     });
+
     expect(text).toBe(
       `{\n  "rules": [\n    "r"\n  ],\n  "covered": [\n    {\n      "rule": "r",\n      "files": [\n        "f"\n      ]\n    }\n  ],\n  "violations": [\n    {\n      "rule": "r",\n      "file": "f",\n      "line": 2,\n      "col": 1,\n      "message": "m"\n    }\n  ]\n}\n`,
     );
@@ -158,6 +175,7 @@ describe("runRules", () => {
 
   it("fails with EngineNotRegistered for an unknown engine", async () => {
     const r = await run([fake("eslint")], [loaded("x", "trellis")], files);
+
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure).toMatchObject({ _tag: "EngineNotRegistered", engine: "trellis", rule: "x" });
   });
@@ -168,18 +186,22 @@ describe("runRules", () => {
       decodeConfig: () => Effect.void,
       run: () => Effect.fail(new EngineError({ engine: "eslint", message: "crashed" })),
     };
+
     const r = await run([boom], [loaded("x")], files);
+
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure).toBeInstanceOf(EngineError);
   });
 
   it("applies include and exclude to violations, relative to the root", async () => {
     const rule = loaded("scoped", "eslint", { include: ["src/**/*.ts"], exclude: ["src/gen/**"] });
+
     const r = await run(
       [fake("eslint")],
       [rule],
       ["/repo/src/a.ts", "/repo/src/gen/x.ts", "/repo/test/t.ts"],
     );
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(new Set(r.success.violations.map((v) => v.file))).toEqual(new Set(["src/a.ts"]));
   });
@@ -188,6 +210,7 @@ describe("runRules", () => {
     const a = loaded("in-src", "eslint", { include: ["src/**"] });
     const b = loaded("in-test", "eslint", { include: ["test/**"] });
     const r = await run([fake("eslint")], [a, b], ["src/a.ts", "test/t.ts"]);
+
     if (r._tag !== "Success") throw new Error("expected success");
     const pairs = r.success.violations.map((v) => `${v.rule}@${v.file}`);
     expect([...new Set(pairs)].sort()).toEqual(["in-src@src/a.ts", "in-test@test/t.ts"]);
@@ -213,6 +236,7 @@ describe("runRules", () => {
     const engines = [fake("eslint"), fake("trellis")];
     const rels = ["src/a.ts", "src/b.ts"];
     const outputs: string[] = [];
+
     for (const [root, input] of [
       ["/repo", rels],
       ["/repo", rels.map((f) => `/repo/${f}`)],
@@ -220,9 +244,11 @@ describe("runRules", () => {
       ["/other/place", rels.map((f) => `./${f}`)],
     ] as const) {
       const r = await run(engines, rules, input, root);
+
       if (r._tag !== "Success") throw new Error("expected success");
       outputs.push(serializeReport(r.success));
     }
+
     expect(new Set(outputs).size).toBe(1);
     expect(outputs[0]).toContain('"file": "src/a.ts"');
   });
@@ -236,7 +262,9 @@ describe("runRules", () => {
           input.map((file) => ({ rule: "ghost", file, line: 1, col: 1, message: "m" })),
         ),
     };
+
     const r = await run([liar], [loaded("x")], files);
+
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure).toMatchObject({ _tag: "EngineError", engine: "eslint" });
   });
@@ -250,7 +278,9 @@ describe("runRules", () => {
           input.map((file) => ({ rule: "other", file, line: 1, col: 1, message: "m" })),
         ),
     };
+
     const r = await run([liar, fake("trellis")], [loaded("x"), loaded("other", "trellis")], files);
+
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure).toBeInstanceOf(EngineError);
   });
@@ -258,6 +288,7 @@ describe("runRules", () => {
   it("an input file outside the root fails with FileOutsideRoot before any engine runs", async () => {
     const calls: string[] = [];
     const r = await run([fake("eslint", calls)], [loaded("x")], ["src/a.ts", "../out.ts"]);
+
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure).toMatchObject({ _tag: "FileOutsideRoot", file: "../out.ts", root: "/repo" });
     expect(calls).toEqual([]);

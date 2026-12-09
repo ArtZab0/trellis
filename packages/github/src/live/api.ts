@@ -38,9 +38,11 @@ export const send = (req: ApiRequest): Effect.Effect<ApiResponse, CodeHostError>
         },
         ...(req.body === undefined ? {} : { body: JSON.stringify(req.body) }),
       };
+
       const response = await fetch(req.url, init);
       const text = await response.text();
       const json: unknown = text === "" ? undefined : JSON.parse(text);
+
       return { status: response.status, json };
     },
     catch: (cause) => new CodeHostError({ operation: req.operation, message: String(cause) }),

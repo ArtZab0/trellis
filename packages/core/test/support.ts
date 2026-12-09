@@ -15,6 +15,7 @@ export const check = <A>(contract: Contract<A>, property: (value: A) => void): P
       Arbitrary.schema(contract.schema),
       (value) => {
         property(value);
+
         return true;
       },
       RUNS,

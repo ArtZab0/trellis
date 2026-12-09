@@ -11,6 +11,9 @@ const output = await Effect.runPromise(
     connect: connectGitHub(process.cwd()),
   }).pipe(Effect.provideService(FileSystem.FileSystem, nodeFileSystem)),
 );
+
 process.stdout.write(output.stdout);
+
 process.stderr.write(output.stderr);
+
 process.exitCode = output.exitCode;

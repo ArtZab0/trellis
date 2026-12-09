@@ -23,6 +23,7 @@ const bad = (problem: string): Result.Result<never, MessageProblem> => Result.fa
 
 const noFix = (paragraphs: ReadonlyArray<string>): Result.Result<never, MessageProblem> => {
   const near = paragraphs.find((p) => NEAR_MISS.test(p));
+
   return bad(
     near === undefined
       ? "it has no Fix: paragraph"
@@ -40,18 +41,25 @@ const noFix = (paragraphs: ReadonlyArray<string>): Result.Result<never, MessageP
 export const parseMessage = (text: string): Result.Result<RuleMessage, MessageProblem> => {
   const paragraphs = paragraphsOf(text);
   const fixes = paragraphs.flatMap((p, i) => (FIX.test(p) ? [i] : []));
+
   if (fixes.length > 1) return bad("it has more than one Fix: paragraph");
   const fixIndex = fixes[0];
+
   if (fixIndex === undefined) return noFix(paragraphs);
+
   if (fixIndex === 0) return bad("the headline is missing: the first paragraph is the Fix:");
   const fix = oneLine((paragraphs[fixIndex] ?? "").replace(FIX, ""));
   const headline = oneLine((paragraphs[0] ?? "").replace(HEADING, ""));
+
   if (headline === "") return bad("the headline is missing: the first paragraph is empty");
+
   if (fix === "") return bad("the Fix: paragraph is empty");
+
   const body = paragraphs
     .filter((_, i) => i !== 0 && i !== fixIndex)
     .join("\n\n")
     .trim();
+
   return Result.succeed({ headline, fix, body });
 };
 
@@ -61,5 +69,6 @@ export const parseMessage = (text: string): Result.Result<RuleMessage, MessagePr
  */
 export const renderMessage = (message: RuleMessage, detail: string): string => {
   const note = oneLine(detail);
+
   return `${message.headline}${note === "" ? "" : ` (${note})`} Fix: ${message.fix}`;
 };

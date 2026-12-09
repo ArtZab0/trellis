@@ -27,7 +27,9 @@ const rulesetOps = (call: Call, base: string) => {
       method: "GET",
       url: `${base}/rulesets?per_page=100`,
     });
+
     const summaries = yield* decode("listRulesets", GitHubRulesetSummaries)(list.json);
+
     return yield* Effect.forEach(summaries, (s) =>
       call({
         operation: "listRulesets",
@@ -40,6 +42,7 @@ const rulesetOps = (call: Call, base: string) => {
   const upsertRuleset = (ruleset: Ruleset) =>
     Effect.gen(function* () {
       const existing = (yield* rulesets).find((r) => r.name === ruleset.name);
+
       if (existing === undefined) {
         yield* call({
           operation: "upsertRuleset",
@@ -47,8 +50,10 @@ const rulesetOps = (call: Call, base: string) => {
           url: `${base}/rulesets`,
           body: toGitHub(ruleset),
         });
+
         return "created" satisfies Change;
       }
+
       if (same(fromGitHub(existing), ruleset)) return "unchanged" satisfies Change;
       yield* call({
         operation: "upsertRuleset",
@@ -56,6 +61,7 @@ const rulesetOps = (call: Call, base: string) => {
         url: `${base}/rulesets/${String(existing.id)}`,
         body: toGitHub(ruleset),
       });
+
       return "updated" satisfies Change;
     });
 
@@ -79,6 +85,7 @@ const labelOps = (call: Call, base: string) => {
   const upsertLabel = (label: Label) =>
     Effect.gen(function* () {
       const existing = (yield* listLabels()).find((l) => l.name === label.name);
+
       if (existing === undefined) {
         yield* call({
           operation: "upsertLabel",
@@ -86,8 +93,10 @@ const labelOps = (call: Call, base: string) => {
           url: `${base}/labels`,
           body: label,
         });
+
         return "created" satisfies Change;
       }
+
       if (same(existing, label)) return "unchanged" satisfies Change;
       yield* call({
         operation: "upsertLabel",
@@ -95,6 +104,7 @@ const labelOps = (call: Call, base: string) => {
         url: `${base}/labels/${encodeURIComponent(label.name)}`,
         body: { color: label.color, description: label.description },
       });
+
       return "updated" satisfies Change;
     });
 
@@ -124,6 +134,7 @@ const fileOps = (call: Call, base: string) => {
   const writeFile = (path: string, text: string, message: string) =>
     Effect.gen(function* () {
       const current = yield* getFile(path);
+
       if (Option.isSome(current) && current.value.text === text)
         return "unchanged" satisfies Change;
       const content = Buffer.from(text, "utf8").toString("base64");
@@ -134,6 +145,7 @@ const fileOps = (call: Call, base: string) => {
         url: `${base}/contents/${path}`,
         body: { message, content, ...sha },
       });
+
       return Option.isSome(current) ? ("updated" satisfies Change) : ("created" satisfies Change);
     });
 
@@ -166,6 +178,7 @@ export const githubCodeHost = (options: GitHubOptions): CodeHostShape => {
   const api = options.apiUrl ?? "https://api.github.com";
   const base = `${api}/repos/${options.repo}`;
   const call: Call = (req) => send({ ...req, auth: req.auth ?? options.token });
+
   return {
     repo: options.repo,
     ...rulesetOps(call, base),

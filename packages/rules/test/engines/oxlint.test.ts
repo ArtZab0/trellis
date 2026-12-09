@@ -21,10 +21,12 @@ import { diskFs } from "./disk-fs.js";
 
 const fixtures = join(fileURLToPath(new URL("..", import.meta.url)), "fixtures", "oxlint");
 const plugins = [{ name: "probe", entry: join(fixtures, "plugin", "index.ts") }];
+
 const make = (options: Parameters<typeof oxlintEngine>[0]): Promise<Engine> =>
   Effect.runPromise(
     oxlintEngine(options).pipe(Effect.provideService(FileSystem.FileSystem, diskFs)),
   );
+
 const engine: Engine = await make({ plugins });
 
 const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Engines | Path.Path>) =>
@@ -39,7 +41,9 @@ const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Engines |
 
 const sample = async (): Promise<LoadedRule> => {
   const r = await run(loadRulePackage(join(fixtures, "no-foo")));
+
   if (r._tag !== "Success") throw new Error(`expected the sample rule to load: ${String(r)}`);
+
   return r.success;
 };
 
@@ -54,6 +58,7 @@ const project = (): string => {
   const dir = mkdtempSync(join(tmpdir(), "trellis-oxlint-test-"));
   mkdirSync(join(dir, "src"));
   cpSync(join(fixtures, "no-foo", "fixtures", "bad", "a.ts"), join(dir, "src", "a.ts"));
+
   return dir;
 };
 
@@ -65,6 +70,7 @@ const decode = (text: string) => Effect.runPromise(Effect.result(engine.decodeCo
 describe("oxlint engine", { timeout: 60_000 }, () => {
   it("passes testRule for the sample plugin rule", async () => {
     const r = await run(testRule(await sample()));
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success).toEqual({ rule: "no-foo", passed: true, failures: [] });
   });
@@ -74,6 +80,7 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
     const rule = await sample();
     const file = join(root, "src", "a.ts");
     const r = await runEngine([rule], [file, join(root, "ignored.json")], root);
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success).toEqual([
       { rule: "no-foo", file, line: 1, col: 14, message: "" },
@@ -84,6 +91,7 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
   it("keeps root-relative file names as given", async () => {
     const root = project();
     const r = await runEngine([await sample()], ["src/a.ts"], root);
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.map((v) => v.file)).toEqual(["src/a.ts", "src/a.ts"]);
   });
@@ -93,6 +101,7 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
     writeFileSync(join(root, "src", "b.ts"), "debugger;\nif (1 == 2) {}\n");
     const rule = withConfig(await sample(), "eq", { rules: { eqeqeq: ["error", "always"] } });
     const r = await runEngine([rule], ["src/b.ts"], root);
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success).toEqual([{ rule: "eq", file: "src/b.ts", line: 2, col: 7, message: "" }]);
   });
@@ -103,6 +112,7 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
     writeFileSync(join(root, "src", ".oxlintrc.json"), '{ "rules": { "no-debugger": "error" } }');
     writeFileSync(join(root, "src", "c.ts"), "debugger;\nexport const baz = 1;\n");
     const r = await runEngine([await sample()], ["src/c.ts"], root);
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success).toEqual([]);
   });
@@ -111,6 +121,7 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
     const root = project();
     writeFileSync(join(root, "src", "broken.ts"), "export const = ;\n");
     const r = await runEngine([await sample()], ["src/broken.ts"], root);
+
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure).toMatchObject({ _tag: "EngineError", engine: "oxlint" });
     expect(r.failure.message).toContain("broken.ts");
@@ -120,6 +131,7 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
     const root = project();
     const missing = await make({ plugins, binary: join(root, "no-such-oxlint") });
     const r = await runEngine([await sample()], ["src/a.ts"], root, missing);
+
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure).toMatchObject({ _tag: "EngineError", engine: "oxlint" });
   });
@@ -127,6 +139,7 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
   it("fails on a missing input file", async () => {
     const root = project();
     const r = await runEngine([await sample()], ["src/nope.ts"], root);
+
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure).toMatchObject({ _tag: "EngineError", engine: "oxlint" });
     expect(r.failure.message).toContain("src/nope.ts");
@@ -136,6 +149,7 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
     const root = project();
     const slow = await make({ plugins, timeoutMs: 1 });
     const r = await runEngine([await sample()], ["src/a.ts"], root, slow);
+
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure.message).toContain("timed out after 1 ms");
   });
@@ -144,6 +158,7 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
     const root = project();
     writeFileSync(join(root, "src", "broken.ts"), `export const = ${"x ".repeat(400)};\n`);
     const r = await runEngine([await sample()], ["src/broken.ts"], root);
+
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure.message.length).toBeLessThanOrEqual(300);
     expect(r.failure.message).not.toContain(tmpdir());
@@ -152,10 +167,13 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
   it("enables built-in plugin scopes that are off by default (import/no-default-export)", async () => {
     const root = project();
     writeFileSync(join(root, "src", "d.ts"), "const x = 1;\nexport default x;\n");
+
     const rule = withConfig(await sample(), "no-default", {
       rules: { "import/no-default-export": ["error"] },
     });
+
     const r = await runEngine([rule], ["src/d.ts"], root);
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.map((v) => [v.rule, v.line])).toEqual([["no-default", 2]]);
   });
@@ -165,7 +183,9 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
     const text = 'export const s = "é😀"; export const foo = 1;\n';
     writeFileSync(join(root, "src", "u.ts"), text);
     const r = await runEngine([await sample()], ["src/u.ts"], root);
+
     if (r._tag !== "Success") throw new Error("expected success");
+
     const linter = new ESLint({
       cwd: "/",
       overrideConfigFile: true,
@@ -190,6 +210,7 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
         },
       ],
     });
+
     const [res] = await linter.lintText(text, { filePath: join(root, "src", "u.ts") });
     expect(r.success.map((v) => v.col)).toEqual([38]);
     expect(res?.messages.map((m) => m.column)).toEqual([38]);
@@ -200,24 +221,29 @@ describe("oxlint engine", { timeout: 60_000 }, () => {
     writeFileSync(join(root, "src", "b.ts"), "export const foo = foo;\n");
     const files = [join(root, "src", "b.ts"), join(root, "src", "a.ts")];
     const out: string[] = [];
+
     for (let i = 0; i < 5; i++) {
       const rule = await sample();
       const order = i % 2 === 0 ? files : [...files].reverse();
       const report = await run(runRules([rule], order, { root }));
+
       if (report._tag !== "Success") throw new Error("expected success");
       out.push(serializeReport(report.success));
     }
+
     expect(new Set(out).size).toBe(1);
     expect(out[0]).toContain("no-foo");
   });
 
   it("registers in the engines layer", async () => {
     const layer = makeEngines({ plugins });
+
     const ids = await Effect.runPromise(
       Effect.gen(function* () {
         return [...(yield* Engines).keys()];
       }).pipe(Effect.provide(layer), Effect.provideService(FileSystem.FileSystem, diskFs)),
     );
+
     expect(ids).toContain("oxlint");
   });
 });
@@ -226,6 +252,7 @@ describe("oxlint config decoding", () => {
   it("accepts rules from registered plugins and built-in scopes", async () => {
     const ok =
       '{"rules":{"probe/no-foo":["error"],"eqeqeq":["warn","always"],"typescript/no-explicit-any":[2]}}';
+
     expect((await decode(ok))._tag).toBe("Success");
   });
 
@@ -243,6 +270,7 @@ describe("oxlint config decoding", () => {
     ["unregistered plugin", '{"rules":{"evil/rule":["error"]}}'],
   ])("rejects %s", async (_name, text) => {
     const r = await decode(text);
+
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure._tag).toBe("EngineConfigError");
   });

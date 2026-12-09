@@ -17,20 +17,26 @@ const loadOne = (ruleId: string) =>
   Effect.gen(function* () {
     const loaded = yield* loadRules([rulesDir]);
     const rule = loaded.rules.find((r) => r.pkg.id === ruleId);
+
     if (rule === undefined) throw new Error(`${ruleId} is not loaded`);
+
     return rule;
   }).pipe(Effect.provide(layer));
 
 const flaggedBy = async (ruleId: string, files: Record<string, string>) => {
   const root = mkdtempSync(join(tmpdir(), "stack-ts-scope-"));
+
   for (const [f, body] of Object.entries(files)) {
     mkdirSync(dirname(join(root, f)), { recursive: true });
     writeFileSync(join(root, f), body);
   }
+
   const rule = await Effect.runPromise(loadOne(ruleId));
+
   const report = await Effect.runPromise(
     runRules([rule], Object.keys(files), { root }).pipe(Effect.provide(layer)),
   );
+
   return [...new Set(report.violations.map((v) => v.file))].sort();
 };
 
@@ -38,15 +44,19 @@ const flaggedBy = async (ruleId: string, files: Record<string, string>) => {
 const countsIn = async (ruleId: string, bad: ReadonlyArray<string>) => {
   const rule = await Effect.runPromise(loadOne(ruleId));
   const root = mkdtempSync(join(tmpdir(), "stack-ts-counts-"));
+
   const files = bad.map((f) => {
     const dest = join("src", f);
     mkdirSync(dirname(join(root, dest)), { recursive: true });
     copyFileSync(join(rule.dir, "fixtures/bad", f), join(root, dest));
+
     return dest;
   });
+
   const report = await Effect.runPromise(
     runRules([rule], files, { root }).pipe(Effect.provide(layer)),
   );
+
   return files.map((f) => report.violations.filter((v) => v.file === f).length);
 };
 
@@ -99,6 +109,7 @@ describe("UI and lifecycle rules: every form fires", () => {
 
   it("scope: machine-for-lifecycle exempts only *.machine.ts and *.machine.tsx", async () => {
     const body = 'export type Status = "a" | "b" | "c";\n';
+
     const flagged = await flaggedBy("machine-for-lifecycle", {
       "src/order.machine.ts": body,
       "src/ui.machine.tsx": body,
@@ -108,6 +119,7 @@ describe("UI and lifecycle rules: every form fires", () => {
       "src/order.machine.ts.ts": body,
       "src/x.tsx": body,
     });
+
     expect(flagged).toEqual([
       "src/machine.ts",
       "src/order.machine.ts.ts",

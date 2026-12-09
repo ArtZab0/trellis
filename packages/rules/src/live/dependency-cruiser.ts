@@ -25,10 +25,12 @@ const DepCruiseConfig = Schema.Struct({
   from: PathCondition,
   to: PathCondition,
 });
+
 type DepCruiseConfig = typeof DepCruiseConfig.Type;
 
 const configError = (message: string) => new EngineConfigError({ message });
 const engineError = (message: string) => new EngineError({ engine: "dependency-cruiser", message });
+
 const describeCause = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
 
@@ -83,6 +85,7 @@ const prepare = (rule: LoadedRule): Result.Result<IForbiddenRuleType, EngineErro
   if (rule.configText._tag === "None") {
     return Result.fail(engineError(`rule ${rule.pkg.id}: has no config`));
   }
+
   return readConfig(rule.configText.value).pipe(
     Result.mapError((e) => engineError(`rule ${rule.pkg.id}: ${e.message}`)),
     Result.map((c) => forbiddenRule(rule.pkg.id, c)),
@@ -101,10 +104,13 @@ const findImport = (text: string, specifier: string): Option.Option<Position> =>
   const pattern = new RegExp(
     `(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)(["'\`])${escapeRegExp(specifier)}\\1`,
   );
+
   const match = pattern.exec(text);
+
   if (match === null) return Option.none();
   const quote = match.index + match[0].indexOf(match[1] ?? '"');
   const before = text.slice(0, quote).split("\n");
+
   return Option.some({ line: before.length, col: (before[before.length - 1] ?? "").length + 1 });
 };
 
@@ -123,11 +129,14 @@ const toViolations = (
     const abs = resolve(baseDir, v.from);
     const file = inputs.get(abs);
     const rule = rules.get(v.rule.name);
+
     if (file === undefined || rule === undefined || v.type !== "dependency") return [];
+
     const at = Option.getOrElse(findImport(texts.get(abs) ?? "", v.unresolvedTo ?? v.to), () => ({
       line: 1,
       col: 1,
     }));
+
     return [
       {
         rule: rule.pkg.id,
@@ -162,6 +171,7 @@ const runCruise = (
     const tsConfigPath = resolve(baseDir, "tsconfig.json");
     const hasTsConfig = yield* fs.exists(tsConfigPath).pipe(Effect.orElseSucceed(() => false));
     const inputs = new Map(files.map((f) => [resolve(baseDir, f), f] as const));
+
     const { output } = yield* Effect.tryPromise({
       try: () =>
         cruise(
@@ -174,16 +184,20 @@ const runCruise = (
         ),
       catch: (cause) => engineError(`cruise failed: ${describeCause(cause)}`),
     });
+
     if (typeof output === "string") return yield* engineError("cruise returned text, not a result");
     const byId = new Map(rules.map((r) => [r.pkg.id, r] as const));
     const importers = [...new Set(output.summary.violations.map((v) => resolve(baseDir, v.from)))];
     const texts = new Map<string, string>();
+
     for (const abs of importers) {
       const text = yield* fs
         .readFileString(abs)
         .pipe(Effect.mapError((e) => engineError(`cannot read ${abs}: ${e.message}`)));
+
       texts.set(abs, text);
     }
+
     return [...toViolations(output, { rules: byId, inputs, texts, baseDir })].sort(byPosition);
   });
 
@@ -197,15 +211,18 @@ const runCruise = (
 export const dependencyCruiserEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> =
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
+
     const engine: Engine = {
       id: "dependency-cruiser",
       decodeConfig,
       run: (rules, files, ctx) => {
         const supported = files.filter((f) => SUPPORTED.test(f));
+
         return rules.length === 0 || supported.length === 0
           ? Effect.succeed([])
           : runCruise(fs, resolve(ctx.root), rules, supported);
       },
     };
+
     return engine;
   });

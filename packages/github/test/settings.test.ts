@@ -15,9 +15,11 @@ import {
 } from "../src/index.js";
 
 const repo = join(fileURLToPath(new URL(".", import.meta.url)), "../../..");
+
 const constitution = Schema.decodeUnknownSync(Constitution)(
   parse(readFileSync(join(repo, ".trellis/constitution.yaml"), "utf8")),
 );
+
 const feature = (area: string): Feature => ({
   version: 1,
   id: `${area}.x`,
@@ -29,14 +31,18 @@ const feature = (area: string): Feature => ({
   clauses: [],
   properties: [],
 });
+
 const want = desiredSettings(constitution, [
   feature("billing"),
   feature("auth"),
   feature("billing"),
 ]);
+
 const run = <A, E>(effect: Effect.Effect<A, E>): Promise<A> => Effect.runPromise(effect);
+
 const fake = (permissions = requiredAppPermissions): RecordedFake =>
   recordedFake("acme/app", { appPermissions: permissions });
+
 const kinds = async (f: RecordedFake) =>
   (await run(findDrift(f.host, want))).map((d) => `${d.kind}:${d.subject}`);
 

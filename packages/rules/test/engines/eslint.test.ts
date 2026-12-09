@@ -76,14 +76,17 @@ const load = (...path: string[]) => run(loadRulePackage(join(fixtures, ...path))
 
 const sample = async (): Promise<LoadedRule> => {
   const r = await load("engines", "no-explicit-any");
+
   if (r._tag !== "Success")
     throw new Error(`expected the sample rule to load: ${String(r.failure)}`);
+
   return r.success;
 };
 
 describe("eslint engine", () => {
   it("passes testRule for the typescript-eslint no-explicit-any sample", async () => {
     const r = await run(testRule(await sample()));
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success).toEqual({ rule: "no-explicit-any", passed: true, failures: [] });
   });
@@ -92,6 +95,7 @@ describe("eslint engine", () => {
     const rule = await sample();
     const file = join(rule.dir, "fixtures/bad/a.ts");
     const r = await run(Effect.suspend(() => engine.run([rule], [file], { root: "/" })));
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(r.success.map((v) => [v.rule, v.line, v.col])).toEqual([
       ["no-explicit-any", 1, 17],
@@ -105,20 +109,26 @@ describe("eslint engine", () => {
     const skipped = ["x.json", "y.vue", "/repo/node_modules/pkg/index.ts"];
     const anyText = "export const x: any = 1;\n";
     const anyFs = { ...diskFs, readFileString: () => Effect.succeed(anyText) };
+
     const anyEngine = await Effect.runPromise(
       eslintEngine.pipe(Effect.provideService(FileSystem.FileSystem, anyFs)),
     );
+
     const r = await run(
       Effect.suspend(() => anyEngine.run([rule], [...skipped, bad], { root: "/" })),
     );
+
     if (r._tag !== "Success") throw new Error("expected success");
     expect(new Set(r.success.map((v) => v.file))).toEqual(new Set([bad]));
     const broken = "/virtual/broken.ts";
     const virtualFs = { ...diskFs, readFileString: () => Effect.succeed("export const = ;\n") };
+
     const virtual = await Effect.runPromise(
       eslintEngine.pipe(Effect.provideService(FileSystem.FileSystem, virtualFs)),
     );
+
     const e = await run(Effect.suspend(() => virtual.run([rule], [broken], { root: "/" })));
+
     if (e._tag !== "Failure") throw new Error("expected failure");
     expect(e.failure).toMatchObject({ _tag: "EngineError", engine: "eslint" });
     expect(e.failure.message).toContain(broken);
@@ -126,6 +136,7 @@ describe("eslint engine", () => {
 
   it("rejects a rule id that is not built in, at load time", async () => {
     const r = await load("engines-broken", "bad-eslint-config");
+
     if (r._tag !== "Failure") throw new Error("expected failure");
     expect(r.failure).toMatchObject({ _tag: "RuleLoadError", reason: "invalid-config" });
     expect(r.failure.message).toContain("no-such-rule");
@@ -159,15 +170,18 @@ describe("eslint engine", () => {
     const files = ["fixtures/bad/a.ts", "fixtures/good/a.ts"].map((f) => join(rule.dir, f));
     const orders = [files, [...files].reverse(), files, [...files].reverse(), files];
     const outputs: string[] = [];
+
     for (const order of orders) {
       const r = await run(
         runRules([rule], order, { root: rule.dir }).pipe(
           Effect.map((report) => serializeReport(report)),
         ),
       );
+
       if (r._tag !== "Success") throw new Error("expected success");
       outputs.push(r.success);
     }
+
     expect(new Set(outputs).size).toBe(1);
     expect(outputs[0]).toContain('"file": "fixtures/bad/a.ts"');
     expect(Option.isNone(rule.configText)).toBe(false);

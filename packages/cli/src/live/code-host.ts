@@ -11,5 +11,6 @@ export const connectGitHub =
     Effect.gen(function* () {
       const repo = yield* resolveRepo(flag, cwd);
       const token = yield* resolveToken();
+
       return githubCodeHost({ repo: `${repo.owner}/${repo.name}`, token });
     }).pipe(Effect.provide(nodeHostLookup));

@@ -72,6 +72,7 @@ const readLines = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = `${root}/${file}`;
+
     const text = yield* fs.readFileString(path).pipe(
       Effect.mapError(
         (e) =>
@@ -82,6 +83,7 @@ const readLines = (
           }),
       ),
     );
+
     return text.split(/\r\n|\n|\r/u);
   });
 
@@ -103,15 +105,19 @@ export const locate = (
   Effect.gen(function* () {
     const sorted = [...report.violations].sort(compareViolations);
     const files = [...new Set(sorted.map((v) => v.file))];
+
     const entries = yield* Effect.forEach(files, (file) =>
       readLines(root, file).pipe(Effect.map((lines) => [file, lines] as const)),
     );
+
     const lines = new Map(entries);
     const seen = new Map<string, number>();
     const located: LocatedViolation[] = [];
+
     for (const violation of sorted) {
       const all = lines.get(violation.file) ?? [];
       const raw = all[violation.line - 1];
+
       if (raw === undefined) {
         return yield* new LineOutOfRange({
           file: violation.file,
@@ -121,6 +127,7 @@ export const locate = (
           fix: "Run the rules on the current file contents (the report is stale or the file changed).",
         });
       }
+
       const lineText = normalizeLine(raw);
       const key = JSON.stringify([violation.rule, violation.file, lineText]);
       const occurrence = seen.get(key) ?? 0;
@@ -128,6 +135,7 @@ export const locate = (
       const { rule, file } = violation;
       located.push({ violation, hash: hashLocation({ rule, file, lineText, occurrence }) });
     }
+
     return located;
   });
 
@@ -164,6 +172,7 @@ export const applyBaselines = (
     const here = new Set(mine.map((l) => l.hash));
     const kept = entries.filter((e) => present.has(e.file) && !files.has(e.file));
     const newViolations = mine.filter((l) => !known.has(l.hash)).map((l) => l.violation);
+
     return {
       rule: rule.pkg.id,
       baselineCount: entries.length,
@@ -181,6 +190,7 @@ const wouldGrow = (grown: ReadonlyArray<Violation>) => {
   const names = grown
     .map((v) => `${v.file}:${String(v.line)}:${String(v.col)} (${v.rule})`)
     .join(", ");
+
   return new BaselineWouldGrow({
     violations: grown,
     message: `rebaseline would add ${String(grown.length)} violation(s) to a baseline: ${names}`,
@@ -202,15 +212,19 @@ export const rebaseline = (
   present: ReadonlySet<string>,
 ): Effect.Effect<ReadonlyArray<Baseline>, BaselineWouldGrow> => {
   const grown = applyBaselines(located, rules, covered, present).flatMap((r) => r.newViolations);
+
   if (grown.length > 0) return Effect.fail(wouldGrow(grown));
   const now = new Set(located.map((l) => l.hash));
+
   return Effect.succeed(
     sortedRules(rules).flatMap((rule) => {
       if (Option.isNone(rule.baseline)) return [];
       const files = coveredFiles(covered, rule.pkg.id);
+
       const locations = rule.baseline.value.locations.filter(
         (l) => present.has(l.file) && (!files.has(l.file) || now.has(l.hash)),
       );
+
       return [{ ...rule.baseline.value, count: locations.length, locations }];
     }),
   );

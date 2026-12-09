@@ -45,6 +45,7 @@ export const nodeFileSystem = FileSystem.makeNoop({
   stat: (path) =>
     attempt("stat", path, () => {
       const info = statSync(path, { bigint: true });
+
       return {
         type: info.isFile() ? "File" : info.isDirectory() ? "Directory" : "Unknown",
         mtime: Option.some(info.mtime),

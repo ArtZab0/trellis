@@ -27,7 +27,9 @@ const withBaseline = (text: string | undefined): string => {
   cpSync(join(fixtures, "valid/no-throw"), dir, { recursive: true });
   const yaml = readFileSync(join(dir, "rule.yaml"), "utf8");
   writeFileSync(join(dir, "rule.yaml"), `${yaml}baseline: baseline.json\n`);
+
   if (text !== undefined) writeFileSync(join(dir, "baseline.json"), text);
+
   return dir;
 };
 
@@ -42,7 +44,9 @@ const baselineJson = (over: Record<string, unknown> = {}) =>
 
 const failure = async (dir: string) => {
   const r = await run(dir);
+
   if (r._tag !== "Failure") throw new Error("expected a load failure");
+
   return r.failure;
 };
 
@@ -55,6 +59,7 @@ describe("loadRulePackage baseline", () => {
   it("exposes a valid baseline on the loaded rule", async () => {
     const r = await run(withBaseline(baselineJson()));
     expect(r._tag).toBe("Success");
+
     if (r._tag === "Success") {
       expect(Option.isSome(r.success.baseline) && r.success.baseline.value.count).toBe(2);
     }

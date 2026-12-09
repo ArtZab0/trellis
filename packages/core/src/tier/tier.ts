@@ -9,8 +9,11 @@ const matches = (path: string, globs: ReadonlyArray<string>): boolean =>
 
 const pathTier = (path: string, constitution: Constitution): Tier => {
   if (matches(path, constitution.paths.tier3)) return 3;
+
   if (matches(path, constitution.paths.tier2)) return 2;
+
   if (matches(path, constitution.paths.tier0 ?? [])) return 0;
+
   return 1;
 };
 

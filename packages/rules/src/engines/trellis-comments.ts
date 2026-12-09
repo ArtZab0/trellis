@@ -52,6 +52,7 @@ const markersIn = (c: Comment): ReadonlyArray<Marker> => {
   const text = body(c);
   const block = c.text.startsWith("/*");
   const last = block ? lastLine(c) : "";
+
   return MARKERS.filter(
     (m) =>
       (DIRECTIVE[m].test(text) && (block || m !== "eslint-config")) ||
@@ -61,11 +62,14 @@ const markersIn = (c: Comment): ReadonlyArray<Marker> => {
 
 const commentsAt = (text: string, pos: number): ReadonlyArray<Comment> => {
   const out = new Map<number, Comment>();
+
   const add = (p: number, end: number): void => {
     out.set(p, { pos: p, end, text: text.slice(p, end) });
   };
+
   ts.forEachTrailingCommentRange(text, pos, add);
   ts.forEachLeadingCommentRange(text, pos, add);
+
   return [...out.values()].sort((a, b) => a.pos - b.pos);
 };
 
@@ -74,16 +78,23 @@ const isJsDoc = (n: ts.Node): boolean =>
 
 const collect = (sf: ts.SourceFile): ReadonlyArray<Comment> => {
   const out = new Map<number, Comment>();
+
   const walk = (n: ts.Node): void => {
     const kids = n.getChildren(sf).filter((k) => !isJsDoc(k));
+
     if (kids.length > 0) {
       kids.forEach(walk);
+
       return;
     }
+
     if (n.kind === ts.SyntaxKind.JsxText) return;
+
     for (const c of commentsAt(sf.text, n.getFullStart())) out.set(c.pos, c);
   };
+
   walk(sf);
+
   return [...out.values()].sort((a, b) => a.pos - b.pos);
 };
 
@@ -102,14 +113,17 @@ const isEmptyDoc = (text: string): boolean =>
 
 const attach = (sf: ts.SourceFile, node: ts.Node, docs: Set<number>): void => {
   const start = node.getStart(sf);
+
   const last = commentsAt(sf.text, node.getFullStart())
     .filter((c) => c.end <= start)
     .at(-1);
+
   if (last?.text.startsWith("/**") === true && !isEmptyDoc(last.text)) docs.add(last.pos);
 };
 
 const typeMembers = (sf: ts.SourceFile, type: ts.TypeNode | undefined, docs: Set<number>): void => {
   if (type === undefined) return;
+
   if (ts.isTypeLiteralNode(type)) members(sf, type.members, docs);
   else if (ts.isUnionTypeNode(type) || ts.isIntersectionTypeNode(type)) {
     type.types.forEach((t) => {
@@ -140,7 +154,9 @@ const documentModule = (
   open: boolean,
 ): void => {
   const inner = open || isAmbientModule(node);
+
   if (node.body === undefined) return;
+
   if (ts.isModuleDeclaration(node.body)) documentExported(sf, node.body, docs, inner);
   else if (ts.isModuleBlock(node.body)) {
     for (const s of node.body.statements) {
@@ -156,6 +172,7 @@ const documentExported = (
   open: boolean,
 ): void => {
   attach(sf, node, docs);
+
   if (
     ts.isClassDeclaration(node) ||
     ts.isInterfaceDeclaration(node) ||
@@ -171,9 +188,11 @@ const documentExported = (
 
 const publicDocs = (sf: ts.SourceFile): ReadonlySet<number> => {
   const docs = new Set<number>();
+
   for (const s of sf.statements) {
     if (isExported(s) || isAmbientModule(s)) documentExported(sf, s, docs, false);
   }
+
   return docs;
 };
 
@@ -191,12 +210,19 @@ const commentVerdict = (
   firstCode: number,
 ): string | undefined => {
   const text = body(c);
+
   if (markersIn(c).length > 0) return undefined;
+
   if (TRIPLE_SLASH.test(c.text)) return undefined;
+
   if (c.end <= firstCode && LICENSE.test(text)) return undefined;
+
   if (docs.has(c.pos)) return undefined;
+
   if (allow.some((p) => text.startsWith(p))) return undefined;
+
   if (text.startsWith("WHY:")) return ADR_REF.test(c.text) ? undefined : WHY_SUFFIX;
+
   return "";
 };
 
@@ -212,16 +238,22 @@ export const commentFindings = (
   const all = collect(sf);
   const docs = check.check === "comments" ? publicDocs(sf) : new Set<number>();
   const firstCode = (sf.statements[0] ?? sf.endOfFileToken).getStart(sf);
+
   const at = (c: Comment, suffix: string): CommentFinding => {
     const p = sf.getLineAndCharacterOfPosition(c.pos);
+
     return { line: p.line + 1, col: p.character + 1, suffix };
   };
+
   return all.flatMap((c): ReadonlyArray<CommentFinding> => {
     if (check.check === "suppressions") {
       const hit = markersIn(c).some((m) => !check.allow.some((a) => a === m));
+
       return hit ? [at(c, "")] : [];
     }
+
     const verdict = commentVerdict(c, check.allow, docs, firstCode);
+
     return verdict === undefined ? [] : [at(c, verdict)];
   });
 };

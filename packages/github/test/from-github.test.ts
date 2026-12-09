@@ -49,6 +49,7 @@ describe("fromGitHub edge cases", () => {
       type: "pull_request",
       parameters: { required_approving_review_count: 2, require_code_owner_review: true },
     };
+
     const got = fromGitHub(ruleset([pr]));
     expect(got.requiredApprovals).toBe(2);
     expect(got.requireCodeOwnerReview).toBe(true);

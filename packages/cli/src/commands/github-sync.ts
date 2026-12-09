@@ -35,6 +35,7 @@ export const githubSyncCommand = defineCommand({
       const want = desiredSettings(project.constitution, project.features);
       const applied = yield* applySettings(host, want);
       const drift = yield* findDrift(host, want);
+
       return report(
         applied,
         drift.filter((d) => !d.fixable),

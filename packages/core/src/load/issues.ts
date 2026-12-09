@@ -48,6 +48,7 @@ export const renderPath = (path: ReadonlyArray<PropertyKey>): string =>
   path.reduce<string>((acc, key) => {
     if (typeof key === "number") return `${acc}[${String(key)}]`;
     const name = String(key);
+
     return acc === "" ? name : `${acc}.${name}`;
   }, "");
 
@@ -59,6 +60,7 @@ export const fixOf = (problem: Problem, contract: string): string => {
   const key = String(problem.path.at(-1) ?? "");
   const parent = renderPath(problem.path.slice(0, -1));
   const where = parent === "" ? "at the top level" : `under ${parent}`;
+
   switch (problem.issue._tag) {
     case "MissingKey":
       return `Add the required key "${key}" ${where}.`;

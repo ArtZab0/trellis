@@ -5,6 +5,7 @@ export const memFs = (files: ReadonlyMap<string, string>): FileSystem.FileSystem
   FileSystem.makeNoop({
     readFileString: (path) => {
       const text = files.get(path);
+
       return text === undefined
         ? Effect.fail(
             PlatformError.systemError({
