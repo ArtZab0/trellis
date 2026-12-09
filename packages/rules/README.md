@@ -59,11 +59,12 @@ or the rule fails with `invalid-baseline`. It is exposed as `LoadedRule.baseline
   among identical violating lines of the rule in the file. Moving lines or editing other lines
   keeps hashes; changing the violating line changes its hash. CRLF, LF and CR files hash alike.
   A violation past the end of its file is `LineOutOfRange`; an unreadable file is `SourceUnreadable`.
-- `applyBaselines(located, rules, covered)` gives one `RatchetResult` per rule: `baselineCount`,
+- `applyBaselines(located, rules, covered, present)` gives one `RatchetResult` per rule: `baselineCount`,
   `count`, `newViolations`, `fixed` and `verdict`. A rule fails if any hash is not in its baseline;
-  a rule without a baseline has an empty one. An entry is `fixed` only if its file is in the rule's
-  `covered` files (`report.covered`). Entries in uncovered files, and baselines of rules that did
+  a rule without a baseline has an empty one. An entry is `fixed` if its file is not in `present` (the
+  root-relative files that exist; a deleted or moved file), or if its file is in the rule's
+  `covered` files (`report.covered`) and its hash is gone. Entries in present but uncovered files, and baselines of rules that did
   not run, are kept and still count, so a pass means `count <= baselineCount`.
-- `rebaseline(located, rules, covered)` returns the shrunk baselines: fixed locations removed,
+- `rebaseline(located, rules, covered, present)` returns the shrunk baselines: fixed locations removed,
   `count` lowered, uncovered entries unchanged. It never adds a hash: new violations fail with
   `BaselineWouldGrow`. Raising a count is a hand edit of `baseline.json` (tier 3).

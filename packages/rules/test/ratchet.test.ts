@@ -39,6 +39,7 @@ type Repo = Record<string, string>;
 
 /** The run covered both files of every repo below. */
 const ALL = [{ rule: RULE, files: ["a.ts", "b.ts"] }];
+const BOTH = new Set(["a.ts", "b.ts"]);
 
 /** A violation on every line that contains `BAD`. */
 const reportOf = (repo: Repo) => ({
@@ -169,26 +170,31 @@ describe("applyBaselines", () => {
 
   it("passes when every violation is in the baseline", () => {
     const located = locateRepo(repo);
-    const [r] = applyBaselines(located, [rule(baselineFor(located))], ALL);
+    const [r] = applyBaselines(located, [rule(baselineFor(located))], ALL, BOTH);
     expect(r).toMatchObject({ rule: RULE, baselineCount: 2, count: 2, fixed: [], verdict: "pass" });
   });
 
   it("reports fixed hashes and still passes", () => {
     const full = locateRepo(repo);
-    const [r] = applyBaselines(locateRepo({ "a.ts": "BAD one\n" }), [rule(baselineFor(full))], ALL);
+    const [r] = applyBaselines(
+      locateRepo({ "a.ts": "BAD one\n" }),
+      [rule(baselineFor(full))],
+      ALL,
+      BOTH,
+    );
     expect(r).toMatchObject({ baselineCount: 2, count: 1, verdict: "pass" });
     expect(r?.fixed).toEqual([full[1]?.hash]);
   });
 
   it("fails on a violation outside the baseline", () => {
     const old = baselineFor(locateRepo({ "a.ts": "BAD one\n" }));
-    const [r] = applyBaselines(locateRepo(repo), [rule(old)], ALL);
+    const [r] = applyBaselines(locateRepo(repo), [rule(old)], ALL, BOTH);
     expect(r?.verdict).toBe("fail");
     expect(r?.newViolations.map((v) => v.line)).toEqual([2]);
   });
 
   it("treats a rule without a baseline as empty", () => {
-    const [r] = applyBaselines(locateRepo(repo), [rule()], ALL);
+    const [r] = applyBaselines(locateRepo(repo), [rule()], ALL, BOTH);
     expect(r).toMatchObject({ baselineCount: 0, count: 2, verdict: "fail" });
   });
 });
@@ -200,29 +206,50 @@ describe("partial coverage", () => {
 
   it("A: a run covering only a.ts keeps the b.ts entries, they are not fixed", () => {
     const covered = [{ rule: RULE, files: ["a.ts"] }];
-    const [r] = applyBaselines(aOnly, [rule(baselineFor(full))], covered);
+    const [r] = applyBaselines(aOnly, [rule(baselineFor(full))], covered, BOTH);
     expect(r).toMatchObject({ baselineCount: 2, count: 2, fixed: [], verdict: "pass" });
-    const out = Effect.runSync(rebaseline(aOnly, [rule(baselineFor(full))], covered));
+    const out = Effect.runSync(rebaseline(aOnly, [rule(baselineFor(full))], covered, BOTH));
     expect(out).toEqual([baselineFor(full)]);
   });
 
   it("A: a covered file's fixed entry is still dropped while the uncovered one stays", () => {
     const covered = [{ rule: RULE, files: ["a.ts"] }];
-    const out = Effect.runSync(rebaseline([], [rule(baselineFor(full))], covered));
+    const out = Effect.runSync(rebaseline([], [rule(baselineFor(full))], covered, BOTH));
     expect(out).toEqual([baselineFor(full.filter((l) => l.violation.file === "b.ts"))]);
   });
 
   it("B: a rule that did not run keeps its whole baseline", () => {
-    const [r] = applyBaselines([], [rule(baselineFor(full))], []);
+    const [r] = applyBaselines([], [rule(baselineFor(full))], [], BOTH);
     expect(r).toMatchObject({ baselineCount: 2, count: 2, fixed: [], verdict: "pass" });
-    const out = Effect.runSync(rebaseline([], [rule(baselineFor(full))], []));
+    const out = Effect.runSync(rebaseline([], [rule(baselineFor(full))], [], BOTH));
     expect(out).toEqual([baselineFor(full)]);
   });
 
   it("B: another rule's coverage does not cover this rule", () => {
     const covered = [{ rule: "other", files: ["a.ts", "b.ts"] }];
-    const [r] = applyBaselines([], [rule(baselineFor(full))], covered);
+    const [r] = applyBaselines([], [rule(baselineFor(full))], covered, BOTH);
     expect(r).toMatchObject({ count: 2, fixed: [] });
+  });
+});
+
+describe("deleted files", () => {
+  const full = locateRepo({ "a.ts": "BAD one\n", "b.ts": "BAD two\n" });
+  const onlyA = new Set(["a.ts"]);
+  const aCovered = [{ rule: RULE, files: ["a.ts"] }];
+  const bOnly = full.filter((l) => l.violation.file === "b.ts");
+  const aLocated = full.filter((l) => l.violation.file === "a.ts");
+
+  it("drops the entries of a deleted file, even though it is not covered", () => {
+    const [r] = applyBaselines(aLocated, [rule(baselineFor(full))], aCovered, onlyA);
+    expect(r).toMatchObject({ baselineCount: 2, count: 1, verdict: "pass" });
+    expect(r?.fixed).toEqual(bOnly.map((l) => l.hash));
+    const out = Effect.runSync(rebaseline(aLocated, [rule(baselineFor(full))], aCovered, onlyA));
+    expect(out).toEqual([baselineFor(aLocated)]);
+  });
+
+  it("keeps the entries of a file that is present but not covered", () => {
+    const out = Effect.runSync(rebaseline(aLocated, [rule(baselineFor(full))], aCovered, BOTH));
+    expect(out).toEqual([baselineFor(full)]);
   });
 });
 
@@ -231,7 +258,7 @@ describe("rebaseline", () => {
     located: ReadonlyArray<LocatedViolation>,
     loaded: LoadedRule,
     covered: typeof ALL = ALL,
-  ) => Effect.runSync(rebaseline(located, [loaded], covered).pipe(Effect.result));
+  ) => Effect.runSync(rebaseline(located, [loaded], covered, BOTH).pipe(Effect.result));
 
   it("removes fixed locations and lowers count", () => {
     const full = locateRepo({ "a.ts": "BAD one\nBAD two\n" });

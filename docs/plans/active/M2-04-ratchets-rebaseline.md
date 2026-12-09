@@ -21,8 +21,8 @@ A rule can carry a `baseline.json`, which lists its existing violations. A run p
 - `hashLocation({ rule, file, lineText, occurrence }) → string` (pure).
 - `locate(report, root) → Effect<LocatedViolation[], …, FileSystem>`: reads each file once, normalizes lines and assigns occurrence indexes.
 - `applyBaselines(located, rules) → RatchetResult[]`. Per rule: `{ rule, baselineCount, count, newViolations: Violation[], fixed: string[] (hashes no longer present), verdict: "pass" | "fail" }`. `fail` means there are new violations (any hash not in the baseline). A rule without a baseline has an implicit empty one.
-- `rebaseline(located, rules) → Baseline[]`: removes the fixed hashes. It fails with `BaselineWouldGrow` if there are new violations, and never adds hashes.
-- CLI: `trellis rules rebaseline [--root <dir>] [--rules <dir>...]`, defaulting to the project's `rules/` plus `packages/stack-ts/rules` when present. It writes only the baselines that changed, prints the per-rule before → after counts, and exits non-zero on `BaselineWouldGrow`, naming the new violations.
+- `rebaseline(located, rules, covered, present) → Baseline[]`: removes the fixed hashes, and the entries of files not in `present` (deleted or moved). It fails with `BaselineWouldGrow` if there are new violations, and never adds hashes.
+- CLI: `trellis rules rebaseline [--root <dir>] [--rules <dir>[,<dir>...]]` (comma-separated; an empty value is an error), defaulting to the project's `rules/` plus `packages/stack-ts/rules` when present. It writes only the baselines that changed, prints the per-rule before → after counts, and exits non-zero on `BaselineWouldGrow`, naming the new violations.
 
 ## Acceptance criteria
 - **RULES-04 (property-tested, fast-check):** generate a sequence of commits, each one adding, removing, moving or duplicating violating lines in files. At each step, run, and on pass optionally rebaseline. Then assert that a passing run's `count` is never greater than the previous baseline's, and that rebaseline never grows a baseline.
