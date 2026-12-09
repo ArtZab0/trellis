@@ -162,6 +162,14 @@ const byPosition = (a: Violation, b: Violation): number =>
   a.col - b.col ||
   a.message.localeCompare(b.message);
 
+/** Resolution like tsc/node: package `exports` conditions, `types`/`module` fields, `.d.ts`. */
+const resolveOptions = {
+  extensions: [".ts", ".tsx", ".mts", ".cts", ".d.ts", ".js", ".mjs", ".cjs", ".json"],
+  exportsFields: ["exports"],
+  conditionNames: ["import", "require", "node", "default", "types"],
+  mainFields: ["types", "module", "main"],
+};
+
 const runCruise = (
   fs: FileSystem.FileSystem,
   baseDir: string,
@@ -170,6 +178,8 @@ const runCruise = (
 ): Effect.Effect<ReadonlyArray<Violation>, EngineError> =>
   Effect.gen(function* () {
     const forbidden = yield* Effect.forEach(rules, (r) => Effect.fromResult(prepare(r)));
+    const tsConfigPath = resolve(baseDir, "tsconfig.json");
+    const hasTsConfig = yield* fs.exists(tsConfigPath).pipe(Effect.orElseSucceed(() => false));
     const inputs = new Map(files.map((f) => [resolve(baseDir, f), f] as const));
     const { output } = yield* Effect.tryPromise({
       try: () =>
@@ -177,9 +187,8 @@ const runCruise = (
           [...inputs.keys()].map((abs) => relative(baseDir, abs)),
           {
             ...baseOptions(baseDir, forbidden),
-            enhancedResolveOptions: {
-              extensions: [".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".json"],
-            },
+            ...(hasTsConfig ? { tsConfig: { fileName: tsConfigPath } } : {}),
+            enhancedResolveOptions: resolveOptions,
           },
         ),
       catch: (cause) => engineError(`cruise failed: ${describeCause(cause)}`),
@@ -200,9 +209,9 @@ const runCruise = (
 /**
  * The dependency-cruiser engine. `ctx.root` is the baseDir: the paths that `from`/`to` regexes
  * match are relative to it, posix style (so `^src/` means `<root>/src/`). Determinism: no
- * `.dependency-cruiser.*` or tsconfig is read (the API never loads config files; `tsConfig` is
- * left unset, so path aliases do not resolve), no cache is used, and the module graph is not
- * followed past the input files. Importing files are read through the FileSystem service.
+ * `.dependency-cruiser.*` is read (the API never loads config files), no cache is used, and the
+ * module graph is not followed past the input files. A `<root>/tsconfig.json`, when present, is
+ * passed as `tsConfig` so its `paths` aliases resolve. Importing files are read through the FileSystem service.
  */
 export const dependencyCruiserEngine: Effect.Effect<Engine, never, FileSystem.FileSystem> =
   Effect.gen(function* () {

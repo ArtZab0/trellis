@@ -23,3 +23,12 @@ export const failed = Effect.fail("disk is full");
 export const err = new Error("unreachable state");
 
 export const todos = ["todo"];
+
+// Domain messages that merely contain the letters are not placeholders.
+export const e1 = new Error("todolist");
+
+export const e2 = new Error("mastodon");
+
+export const e3 = Effect.fail("Todo not found");
+
+export const e4 = Effect.fail(`Todo ${String(1)} not found`);

@@ -1,4 +1,3 @@
-language: TypeScript
 rule:
   any:
     # A function, method or arrow whose body is exactly one placeholder return.
@@ -18,11 +17,21 @@ rule:
             - pattern: "{ return undefined; }"
             - pattern: "{ return {} as $T; }"
             - pattern: "{ return [] as $T; }"
-    # A "not implemented" / TODO string used as the failure of Effect.fail, Effect.die,
-    # Effect.dieMessage or new Error.
+            - pattern: "{ return null as $T; }"
+            - pattern: "{ return undefined as $T; }"
+            - pattern: "{ return {} as unknown as $T; }"
+            - pattern: "{ return [] as unknown as $T; }"
+            - pattern: "{ return null as unknown as $T; }"
+            - pattern: "{ return undefined as unknown as $T; }"
+    # A message that starts with "not implemented" (any case) or the upper-case marker TODO, used
+    # as the failure of Effect.fail, Effect.die, Effect.dieMessage or new Error. Anchoring at the
+    # start and keeping TODO case-sensitive leaves domain messages such as "Todo not found",
+    # "todolist" or "mastodon" clean.
     - all:
-        - kind: string
-        - regex: "(?i)not implemented|todo"
+        - any:
+            - kind: string
+            - kind: template_string
+        - regex: "^.\\s*(TODO\\b|(?i:not implemented)\\b)"
         - inside:
             kind: arguments
             stopBy: neighbor
@@ -36,8 +45,10 @@ rule:
                   - pattern: Effect.die
                   - pattern: Effect.dieMessage
     - all:
-        - kind: string
-        - regex: "(?i)not implemented|todo"
+        - any:
+            - kind: string
+            - kind: template_string
+        - regex: "^.\\s*(TODO\\b|(?i:not implemented)\\b)"
         - inside:
             kind: arguments
             stopBy: neighbor
