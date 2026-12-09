@@ -81,14 +81,16 @@ describe("stack-ts rule packages", () => {
     ["no-live-barrel", 'export * from "./live/x";\n'],
   ];
   for (const [id, body] of liveScope) {
-    it(`scope: ${id} exempts src/live/ and test files, and covers .tsx`, async () => {
+    it(`scope: ${id} exempts src/live/ and test files, and covers .tsx/.mts/.cts`, async () => {
       const flagged = await flaggedBy(id, {
         "src/live/x.ts": body,
         "src/x.ts": body,
         "src/c.tsx": body,
+        "src/d.mts": body,
+        "src/e.cts": body,
         "src/x.test.ts": body,
       });
-      expect(flagged).toEqual(["src/c.tsx", "src/x.ts"]);
+      expect(flagged).toEqual(["src/c.tsx", "src/d.mts", "src/e.cts", "src/x.ts"]);
     });
   }
 
@@ -98,11 +100,19 @@ describe("stack-ts rule packages", () => {
       "src/a.store.ts": body,
       "src/b.store.tsx": body,
       "src/c.ts": body,
+      "src/f.mts": body,
+      "src/g.cts": body,
       "src/live/d.ts": body,
       "src/store.ts": body,
       "src/e.store.test.ts": body,
     });
-    expect(flagged).toEqual(["src/c.ts", "src/live/d.ts", "src/store.ts"]);
+    expect(flagged).toEqual([
+      "src/c.ts",
+      "src/f.mts",
+      "src/g.cts",
+      "src/live/d.ts",
+      "src/store.ts",
+    ]);
   });
 
   for (const id of ids) {

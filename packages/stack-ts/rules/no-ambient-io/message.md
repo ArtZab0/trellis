@@ -1,4 +1,4 @@
-Do not use ambient I/O outside `src/live/`: `fetch`, `Date.now()`, `new Date()` with no arguments, `Math.random()` and `process.env`.
+Do not use ambient I/O outside `src/live/`: `fetch`, the `process` global (`process.env`, `process.argv`, ...), `Date.now()`, `new Date()` with no arguments and `Math.random()`. Aliases, destructuring and `globalThis.`/`window.`/`self.` forms count too.
 
 Why: Effects go through services so the same code runs in production, tests and deterministic simulation. See ADR-0002 (docs/adr/0002-certified-stack-v1.md).
 

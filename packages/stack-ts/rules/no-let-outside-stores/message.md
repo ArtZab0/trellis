@@ -1,4 +1,4 @@
-Do not declare variables with `let` outside `*.store.ts` and `*.store.tsx` files.
+Do not declare variables with `let` or `var` outside `*.store.ts` and `*.store.tsx` files.
 
 Why: Mutable state belongs in designated store modules; elsewhere values are `const`. See ADR-0002 (docs/adr/0002-certified-stack-v1.md).
 

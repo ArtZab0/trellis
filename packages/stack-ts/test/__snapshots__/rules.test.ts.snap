@@ -2,7 +2,7 @@
 
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-ambient-io 1`] = `
 [
-  "Do not use ambient I/O outside \`src/live/\`: \`fetch\`, \`Date.now()\`, \`new Date()\` with no arguments, \`Math.random()\` and \`process.env\`. Fix: depend on the \`Clock\`, \`Random\`, \`Http\` or \`Process\` service (for example \`Clock.currentTimeMillis\`, \`Random.next\`), or move the call into \`src/live/\`. \`new Date(x)\` with an argument is fine.",
+  "Do not use ambient I/O outside \`src/live/\`: \`fetch\`, the \`process\` global (\`process.env\`, \`process.argv\`, ...), \`Date.now()\`, \`new Date()\` with no arguments and \`Math.random()\`. Aliases, destructuring and \`globalThis.\`/\`window.\`/\`self.\` forms count too. Fix: depend on the \`Clock\`, \`Random\`, \`Http\` or \`Process\` service (for example \`Clock.currentTimeMillis\`, \`Random.next\`), or move the call into \`src/live/\`. \`new Date(x)\` with an argument is fine.",
 ]
 `;
 
@@ -32,13 +32,13 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-let-outside-stores 1`] = `
 [
-  "Do not declare variables with \`let\` outside \`*.store.ts\` and \`*.store.tsx\` files. Fix: use \`const\` and \`for...of\`, \`map\`/\`reduce\`, or recursion; if you need state, put it in a \`*.store.ts\` module.",
+  "Do not declare variables with \`let\` or \`var\` outside \`*.store.ts\` and \`*.store.tsx\` files. Fix: use \`const\` and \`for...of\`, \`map\`/\`reduce\`, or recursion; if you need state, put it in a \`*.store.ts\` module.",
 ]
 `;
 
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for no-live-barrel 1`] = `
 [
-  "Do not re-export from a \`live/\` path outside \`src/live/\`. Fix: remove the \`export ... from "./live/..."\` line and import the live layer in the module that provides it.",
+  "Do not re-export from a \`live/\` path (\`./live/x\`, \`./live.js\`, \`#live/x\`) outside \`src/live/\`. Fix: remove the \`export ... from "./live/..."\` line and import the live layer in the module that provides it.",
 ]
 `;
 
@@ -46,7 +46,9 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 [
   "Do not import Node built-ins (\`node:fs\`, \`fs\`, \`path\`, ...) outside \`src/live/\`. (src/f0/bare.ts imports os) Fix: use the \`FileSystem\`, \`Path\` or \`Process\` service from Effect, or move the code that needs the built-in into \`src/live/\`.",
   "Do not import Node built-ins (\`node:fs\`, \`fs\`, \`path\`, ...) outside \`src/live/\`. (src/f0/bare.ts imports path) Fix: use the \`FileSystem\`, \`Path\` or \`Process\` service from Effect, or move the code that needs the built-in into \`src/live/\`.",
-  "Do not import Node built-ins (\`node:fs\`, \`fs\`, \`path\`, ...) outside \`src/live/\`. (src/f1/prefixed.ts imports fs) Fix: use the \`FileSystem\`, \`Path\` or \`Process\` service from Effect, or move the code that needs the built-in into \`src/live/\`.",
+  "Do not import Node built-ins (\`node:fs\`, \`fs\`, \`path\`, ...) outside \`src/live/\`. (src/f1/dynamic.ts imports fs) Fix: use the \`FileSystem\`, \`Path\` or \`Process\` service from Effect, or move the code that needs the built-in into \`src/live/\`.",
+  "Do not import Node built-ins (\`node:fs\`, \`fs\`, \`path\`, ...) outside \`src/live/\`. (src/f2/prefixed.ts imports fs) Fix: use the \`FileSystem\`, \`Path\` or \`Process\` service from Effect, or move the code that needs the built-in into \`src/live/\`.",
+  "Do not import Node built-ins (\`node:fs\`, \`fs\`, \`path\`, ...) outside \`src/live/\`. (src/f3/required.ts imports fs) Fix: use the \`FileSystem\`, \`Path\` or \`Process\` service from Effect, or move the code that needs the built-in into \`src/live/\`.",
 ]
 `;
 
@@ -76,6 +78,6 @@ exports[`stack-ts rule packages > RULES-06 renders the violation messages for no
 
 exports[`stack-ts rule packages > RULES-06 renders the violation messages for schema-at-boundary 1`] = `
 [
-  "Do not call \`JSON.parse\` outside \`src/live/\`. Fix: decode the text with Effect Schema (a JSON-string schema plus \`Schema.decode*\`), or parse in \`src/live/\`.",
+  "Do not use \`JSON.parse\` (calls, aliases, destructuring or \`globalThis.JSON.parse\`) outside \`src/live/\`. Fix: decode the text with \`Schema.decodeUnknownEffect(Schema.fromJsonString(S))\`, or parse in \`src/live/\`.",
 ]
 `;
