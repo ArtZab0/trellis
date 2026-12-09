@@ -18,6 +18,8 @@ export interface FileFacts {
   /** Newline characters in the file, the way `wc -l` counts. */
   readonly fileLines: number;
   readonly measured: ReadonlyArray<Measured>;
+  /** The parsed file, for the checks that read comments. */
+  readonly source: ts.SourceFile;
 }
 
 const LOGICAL = new Set<ts.SyntaxKind>([
@@ -196,5 +198,5 @@ export const analyze = (file: string, text: string): Result.Result<FileFacts, st
     });
   };
   visit(sf, { complexity: 1 });
-  return Result.succeed({ fileLines: countLines(text), measured });
+  return Result.succeed({ fileLines: countLines(text), measured, source: sf });
 };

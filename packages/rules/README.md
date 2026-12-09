@@ -33,3 +33,14 @@ Each entry in `failures` gives the fixture `file` (relative to the rule director
 `EngineError`. Tests can supply a scripted fake `Engine` (see `test/test-rule.test.ts`).
 
 A rule's `config` is decoded at load only if its engine is registered. Configs for engines that are not registered are not decoded at load, so callers must register every engine they plan to run.
+
+## Engines
+
+Each engine reads the rule's `config` file in its own format (ADR-0018). Files an engine does not read are skipped silently. Every finding is reported under the Trellis rule id, with 1-based lines and columns (UTF-16 units) and the message `see message.md of rule <id>`.
+
+- `eslint`: JSON `{ "rules": { "<id>": [severity, ...options] } }` with built-in ESLint and typescript-eslint rules. Reads `.ts .tsx .mts .cts`. Position is ESLint's report location.
+- `ast-grep`: one ast-grep rule in YAML. Reads `.ts .tsx .mts .cts` (`language` may narrow it). Position is the start of the matched node.
+- `dependency-cruiser`: JSON for one `forbidden` entry (`from`, `to`). Reads `.ts .tsx .mts .cts .js .mjs .cjs`. Position is the import specifier.
+- `trellis`: JSON `{ "check", "max"?, "allow"? }`. Reads `.ts .tsx .mts .cts` with one TypeScript parse per file; a syntax error is an `EngineError`. `file-lines`, `function-lines`, `complexity` and `params` need `max` and report when a measure is above it (file at 1:1, functions where ESLint's `complexity` reports). `suppressions` flags comments holding `eslint-disable*`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `biome-ignore`, `oxlint-disable` or `trellis-ignore`; `allow` lists marker names to exempt. `comments` flags every comment except a `WHY:` note citing an ADR, JSDoc on exported API, license headers, triple-slash directives and shebangs; `allow` lists extra comment prefixes. Both report at the comment start and take no `max`.
+
+`engines` is a `Layer<Engines, never, FileSystem>` that registers all four by id, so `runRules` and `testRule` need only `Layer.provide(engines, fileSystemLayer)`.
