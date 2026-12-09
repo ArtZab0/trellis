@@ -17,9 +17,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ast-grep/napi": "0.51.3",
     "@trellis/core": "workspace:*",
     "@trellis/schema": "workspace:*",
     "effect": "4.1.4",
-    "minimatch": "11.0.9"
+    "minimatch": "11.0.9",
+    "yaml": "2.9.1"
   }
 }

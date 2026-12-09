@@ -1,0 +1,3 @@
+language: TypeScript
+rule:
+  pattern: new Date($$$ARGS)

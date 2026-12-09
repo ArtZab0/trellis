@@ -1,0 +1,9 @@
+version: 1
+id: no-new-date
+kind: api-ban
+engine: ast-grep
+scope: { include: ["src/**/*.ts", "src/**/*.tsx"], exclude: ["**/live/**"] }
+tier: 1
+message: message.md
+config: config.yaml
+fixtures: { bad: fixtures/bad, good: fixtures/good }
