@@ -1,0 +1,35 @@
+{
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "CallExpression[callee.name=\"fetch\"]",
+        "message": "fetch is ambient I/O"
+      },
+      {
+        "selector": "MemberExpression[object.name=\"globalThis\"][property.name=\"fetch\"]",
+        "message": "globalThis.fetch is ambient I/O"
+      },
+      {
+        "selector": "MemberExpression[object.name=\"globalThis\"][property.value=\"fetch\"]",
+        "message": "globalThis.fetch is ambient I/O"
+      },
+      {
+        "selector": "MemberExpression[object.name=\"Date\"][property.name=\"now\"]",
+        "message": "Date.now() is ambient I/O"
+      },
+      {
+        "selector": "NewExpression[callee.name=\"Date\"][arguments.length=0]",
+        "message": "new Date() with no arguments is ambient I/O"
+      },
+      {
+        "selector": "MemberExpression[object.name=\"Math\"][property.name=\"random\"]",
+        "message": "Math.random is ambient I/O"
+      },
+      {
+        "selector": "MemberExpression[object.name=\"process\"][property.name=\"env\"]",
+        "message": "process.env is ambient I/O"
+      }
+    ]
+  }
+}

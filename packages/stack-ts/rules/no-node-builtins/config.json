@@ -1,0 +1,8 @@
+{
+  "comment": "Node built-ins are ambient I/O; import them only in src/live/",
+  "severity": "error",
+  "from": {},
+  "to": {
+    "dependencyTypes": ["core"]
+  }
+}

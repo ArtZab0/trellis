@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "VariableDeclaration[kind=\"let\"]",
+        "message": "let is banned outside *.store.ts"
+      }
+    ]
+  }
+}

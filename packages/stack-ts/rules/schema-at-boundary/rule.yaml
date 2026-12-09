@@ -1,0 +1,11 @@
+version: 1
+id: schema-at-boundary
+kind: api-ban
+engine: eslint
+scope:
+  include: ["**/src/**/*.{ts,tsx,mts,cts}"]
+  exclude: ["**/*.{test,spec}.{ts,tsx,mts,cts}", "**/src/live/**"]
+tier: 1
+message: message.md
+config: config.json
+fixtures: { bad: fixtures/bad, good: fixtures/good }
