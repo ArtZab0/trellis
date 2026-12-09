@@ -71,12 +71,12 @@ tasks:
     goal: CodeHost service interface + recorded fake + GitHub live adapter (rulesets, required checks, labels, CODEOWNERS, app perms read)
     accept: [fake and live share one contract test suite; live suite runs against a scratch repo in a manual workflow]
     dependsOn: [M1-06]
-    status: todo
+    status: done
   - id: M1-09
     goal: trellis github sync and trellis doctor
     accept: [CLI-02, CLI-03]
     dependsOn: [M1-07, M1-08]
-    status: todo
+    status: done
 
   # ---------- M2 Rules engine & certified stack ----------
   - id: M2-01

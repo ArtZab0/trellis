@@ -100,3 +100,19 @@ describe("trellis init errors (shell behaviour itself is in shell.test.ts)", () 
     expect(out.stdout).toContain('{"path":"CODEOWNERS","change":"created"}');
   });
 });
+
+describe("command lookup", () => {
+  it("`github` alone is incomplete and lists the matching commands", async () => {
+    const out = await run(new Map(), ["github"]);
+    expect(out.exitCode).toBe(2);
+    expect(out.stderr).toContain('Incomplete command "github"');
+    expect(out.stderr).toContain("trellis github sync");
+  });
+
+  it("`github foo` is unknown and names what was typed", async () => {
+    const out = await run(new Map(), ["github", "foo"]);
+    expect(out.exitCode).toBe(2);
+    expect(out.stderr).toContain('Unknown command "github foo"');
+    expect(out.stderr).toContain("trellis github sync");
+  });
+});

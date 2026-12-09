@@ -9,7 +9,7 @@ if (repo === "" || token === "") {
   );
 }
 
-const appJwt = process.env["TRELLIS_APP_JWT"];
+const appJwt = process.env["TRELLIS_APP_JWT"] || undefined;
 const host = () => githubCodeHost({ repo, token, ...(appJwt === undefined ? {} : { appJwt }) });
 
 codeHostContract(`live GitHub (${repo})`, host, { appPermissions: appJwt !== undefined });
