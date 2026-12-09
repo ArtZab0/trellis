@@ -1,6 +1,7 @@
 import type { RulePackage } from "@trellis/schema";
 import { loadContract, ruleContract } from "@trellis/core";
 import { Effect, FileSystem, Option, Result } from "effect";
+import { checkBaseline } from "./baseline-load.js";
 import {
   Engines,
   type LoadedRule,
@@ -136,7 +137,8 @@ const checkConfig = (
  * Loads `<dir>/rule.yaml` and its fixtures. The directory name must equal the rule `id`, the
  * `message` file must exist, and both `fixtures.bad` and `fixtures.good` must hold files.
  * If `config` is set, that file must exist and decode through the engine's `decodeConfig`
- * (`invalid-config`). Fixture paths are relative to `dir`, sorted.
+ * (`invalid-config`). If `baseline` is set, that file must load and pass `checkBaseline`
+ * (`invalid-baseline`). Fixture paths are relative to `dir`, sorted.
  */
 export const loadRulePackage = (
   dir: string,
@@ -166,9 +168,10 @@ export const loadRulePackage = (
       );
     }
     const configText = yield* checkConfig(dir, pkg);
+    const baseline = yield* checkBaseline(dir, pkg);
     const bad = yield* fixtureFiles(dir, pkg.id, "bad", pkg.fixtures.bad);
     const good = yield* fixtureFiles(dir, pkg.id, "good", pkg.fixtures.good);
-    return { dir, pkg, configText, fixtures: { bad, good } };
+    return { dir, pkg, configText, baseline, fixtures: { bad, good } };
   });
 
 /** Subdirectories of `root` that hold a `rule.yaml`, sorted. A missing `root` counts as empty. */
