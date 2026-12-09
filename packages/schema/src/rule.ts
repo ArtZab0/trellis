@@ -21,7 +21,7 @@ export const RulePackage = Schema.Struct({
   ]),
   engine: Schema.Literals(["eslint", "ast-grep", "semgrep", "dependency-cruiser", "trellis"]),
   scope: Schema.Struct({
-    include: Schema.Array(Glob),
+    include: Schema.Array(Glob).check(Schema.isMinLength(1)),
     exclude: Schema.optionalKey(Schema.Array(Glob)),
   }),
   tier: Tier,
