@@ -1,0 +1,9 @@
+version: 1
+id: bad-eslint-config
+kind: api-ban
+engine: eslint
+scope: { include: ["**/*.ts"] }
+tier: 1
+message: message.md
+config: eslint.config.json
+fixtures: { bad: fixtures/bad, good: fixtures/good }
