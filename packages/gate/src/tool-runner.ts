@@ -1,7 +1,7 @@
 import { Context, Data, Effect, Layer } from "effect";
 
 /** The only external tools a stage may run. */
-export const pinnedTools = ["tsc", "eslint", "depcruise", "vitest", "turbo"] as const;
+export const pinnedTools = ["tsc", "eslint", "depcruise", "vitest", "turbo", "git"] as const;
 
 /** One allowlisted tool name, such as `"tsc"`. */
 export type PinnedTool = (typeof pinnedTools)[number];

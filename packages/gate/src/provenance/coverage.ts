@@ -1,4 +1,5 @@
 import type { CheckOrigin } from "@trellis/schema";
+import { isIndependent } from "./origin.js";
 
 type Origin = typeof CheckOrigin.Type;
 
@@ -21,7 +22,6 @@ export interface Coverage {
 }
 
 /** Whether an origin counts toward the guarantee: everything except `implementer`. */
-export const isIndependent = (origin: Origin): boolean => origin !== "implementer";
 
 const emptyCounts = (): Record<Origin, number> => ({
   "spec-generated": 0,

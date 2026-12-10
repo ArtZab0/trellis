@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { countCoverage, isIndependent } from "../src/provenance/coverage.js";
+import { countCoverage } from "../src/provenance/coverage.js";
+import { isIndependent } from "../src/provenance/origin.js";
 import type { CheckEvidence } from "../src/provenance/coverage.js";
 
 const origin = fc.constantFrom(
