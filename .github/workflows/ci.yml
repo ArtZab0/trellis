@@ -34,5 +34,4 @@ jobs:
           restore-keys: |
             turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.head_ref || github.ref_name }}-
             turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-main-
-            turbo-${{ runner.os }}-
-      - run: pnpm verify
+      - run: pnpm verify:ci
