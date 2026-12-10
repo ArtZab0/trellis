@@ -1,3 +1,12 @@
+export {
+  type Diff,
+  DiffError,
+  type DiffFile,
+  DiffSource,
+  type DiffSourceShape,
+  type DiffChange,
+} from "./diff.js";
+
 export { type GateRun, runGate, stagesRan } from "./run.js";
 
 export { maxFindings, maxWhat, rerunCommand, stripControl } from "./shape.js";
