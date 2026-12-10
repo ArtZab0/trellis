@@ -33,6 +33,8 @@ jobs:
           persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Check tool versions against the pins
+        env:
+          BUILD_FLAGS: --load
         run: tooling/gate-image/check.sh trellis-gate:ci
       - name: Build 1
         id: b1
@@ -41,6 +43,7 @@ jobs:
           context: tooling/gate-image
           outputs: type=oci,dest=${{ runner.temp }}/b1.tar,rewrite-timestamp=true
           no-cache: true
+          build-args: SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
       - name: Build 2
         id: b2
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -48,6 +51,7 @@ jobs:
           context: tooling/gate-image
           outputs: type=oci,dest=${{ runner.temp }}/b2.tar,rewrite-timestamp=true
           no-cache: true
+          build-args: SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
       - name: Compare digests
         env:
           D1: ${{ steps.b1.outputs.digest }}
@@ -58,8 +62,8 @@ jobs:
             echo "- build 1: \`$D1\`"
             echo "- build 2: \`$D2\`"
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$D1" != "$D2" ]; then
-            echo "::error::rebuild is not reproducible; document the difference in docs/questions/M3-04.md"
+          if [ -z "$D1" ] || [ -z "$D2" ] || [ "$D1" != "$D2" ]; then
+            echo "::error::rebuild is not reproducible or a digest is missing; document the difference in docs/questions/M3-04.md"
             exit 1
           fi
       - name: Log in to ghcr
@@ -76,6 +80,7 @@ jobs:
         with:
           context: tooling/gate-image
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true,rewrite-timestamp=true
+          build-args: SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
       - name: Publish digest
         if: steps.push.outcome == 'success'
         env:
