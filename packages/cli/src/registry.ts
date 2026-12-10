@@ -1,3 +1,4 @@
+import type { Signer } from "@trellis/certificate";
 import type { GateRun, Stage, ToolRunner } from "@trellis/gate";
 import type { CodeHostShape } from "@trellis/github";
 import type { OxlintPlugin } from "@trellis/rules";
@@ -43,6 +44,8 @@ export interface GateWiring {
   /** The `ToolRunner` the stages run their tools through: the live one, or a fake in tests. */
   readonly tools: Layer.Layer<ToolRunner>;
   readonly facts: Effect.Effect<GateFacts, ConfigError, FileSystem.FileSystem>;
+  /** Signs certificates for `gate --certify`; absent means the certificate is written unsigned. */
+  readonly signer?: Layer.Layer<Signer>;
 }
 
 /** Opens the code host of a command's context, or a config error when none is wired. */

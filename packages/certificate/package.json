@@ -1,0 +1,37 @@
+{
+  "name": "@trellis/certificate",
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./live/sigstore-signer": {
+      "types": "./dist/live/sigstore-signer.d.ts",
+      "default": "./dist/live/sigstore-signer.js"
+    },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json",
+    "lint": "eslint src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sigstore/bundle": "4.0.0",
+    "@sigstore/protobuf-specs": "0.5.2",
+    "@sigstore/sign": "4.1.0",
+    "@sigstore/verify": "3.1.0",
+    "@trellis/core": "workspace:*",
+    "@trellis/schema": "workspace:*",
+    "effect": "4.1.4"
+  },
+  "devDependencies": {
+    "@sigstore/rekor-types": "5.0.0",
+    "@types/make-fetch-happen": "10.0.4",
+    "fast-check": "4.10.2"
+  }
+}
