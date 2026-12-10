@@ -46,12 +46,12 @@ build contract. Where this package and the doc disagree, **this package wins**; 
    comparisons, or tests a human approved. Never edit those to make your code pass.
 10. **Never report your own measurements.** Performance, size, coverage and trend numbers come from
     the gate or benchmark jobs (ADR-0016). Quote their output; don't estimate.
-11. **Aim high.** When a task has a measurable target, try the ambitious approach first. Don't talk
-    yourself out of an idea with an estimate; measure it with the harness.
+11. **Measure, don't estimate.** When a task has a measurable target, judge approaches by running
+    the harness, not by estimating.
 12. **Markdown is capped.** Write markdown only in `docs/plans/`, `docs/questions/` and package
     READMEs, within the size limit. No design-doc sprawl.
 
-## Bootstrap (the gate doesn't exist yet)
+## Merge rules by phase
 
 | Phase | Merge rule on this repo |
 |---|---|
