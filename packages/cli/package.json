@@ -18,6 +18,7 @@
     "test:live": "vitest run --config vitest.live.config.ts"
   },
   "dependencies": {
+    "@trellis/certificate": "workspace:*",
     "@trellis/core": "workspace:*",
     "@trellis/gate": "workspace:*",
     "@trellis/github": "workspace:*",

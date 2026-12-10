@@ -5,6 +5,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./live/sigstore-signer": {
+      "types": "./dist/live/sigstore-signer.d.ts",
+      "default": "./dist/live/sigstore-signer.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"

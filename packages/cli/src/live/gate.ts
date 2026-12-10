@@ -7,6 +7,7 @@ import {
   unitStage,
   unmeasuredDigest,
 } from "@trellis/gate";
+import { SigstoreSigner } from "@trellis/certificate/live/sigstore-signer";
 import { liveToolRunner } from "@trellis/gate/live/tool-runner";
 import { sha256 } from "@trellis/schema";
 import { stackTsOxlintPlugins } from "@trellis/stack-ts/live/plugins";
@@ -130,14 +131,20 @@ const staticOptionsOf = (cwd: string) => ({
 });
 
 /** The live gate wiring: `classify` (against `base`), `static`, `stack-rules`, `unit` and `build` on this project; facts from git and the tree. */
-export const liveGate = (cwd: string, base: Option.Option<string> = Option.none()): GateWiring => ({
-  stages: [
-    classifyStage({ root: cwd, source: gitDiffSource(cwd), base }),
-    staticStage(staticOptionsOf(cwd)),
-    stackRulesStage({ root: cwd, plugins: stackTsOxlintPlugins }),
-    unitStage(cwd),
-    buildStage(cwd),
-  ],
-  tools: liveToolRunner,
-  facts: factsOf(cwd),
-});
+export const liveGate = (cwd: string, base: Option.Option<string> = Option.none()): GateWiring => {
+  const wiring: GateWiring = {
+    stages: [
+      classifyStage({ root: cwd, source: gitDiffSource(cwd), base }),
+      staticStage(staticOptionsOf(cwd)),
+      stackRulesStage({ root: cwd, plugins: stackTsOxlintPlugins }),
+      unitStage(cwd),
+      buildStage(cwd),
+    ],
+    tools: liveToolRunner,
+    facts: factsOf(cwd),
+  };
+
+  return process.env["ACTIONS_ID_TOKEN_REQUEST_URL"] === undefined
+    ? wiring
+    : { ...wiring, signer: SigstoreSigner };
+};

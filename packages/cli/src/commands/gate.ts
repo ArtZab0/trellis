@@ -1,12 +1,14 @@
 import { runGate, stagesRan, type GateRun } from "@trellis/gate";
 import { GateReport, StageName } from "@trellis/schema";
 import { Effect, Option, Schema } from "effect";
+import { certify } from "./gate-certify.js";
 import { ConfigError, defineCommand, UsageError, type Context, type Report } from "../registry.js";
 
 const Args = Schema.Struct({
   stage: Schema.optionalKey(StageName),
   seed: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^\d+$/))),
   base: Schema.optionalKey(Schema.String),
+  certify: Schema.optionalKey(Schema.Boolean),
 });
 
 const config = (message: string) => new ConfigError({ message });
@@ -73,6 +75,14 @@ const gate = (args: typeof Args.Type, context: Context) =>
     const wiring = context.gate;
 
     if (wiring === undefined) return yield* config("trellis gate: no gate pipeline is wired.");
+
+    if (args.certify === true && args.stage !== undefined) {
+      return yield* new UsageError({
+        message:
+          "trellis gate: --certify cannot be combined with --stage (a --stage run never issues a certificate, ADR-0020)",
+      });
+    }
+
     const seed = yield* parseSeed(args.seed);
     const facts = yield* wiring.facts;
 
@@ -92,7 +102,10 @@ const gate = (args: typeof Args.Type, context: Context) =>
     const json = yield* toJson(report);
     const ok = report.failures.length === 0 && failedStages(report).length === 0;
 
-    return { ok, text: text(report, seed), json } satisfies Report;
+    const extra =
+      ok && args.certify === true ? yield* certify(report, context.cwd, wiring.signer) : [];
+
+    return { ok, text: [text(report, seed), ...extra].join("\n"), json } satisfies Report;
   });
 
 const defectMessage = (cause: unknown): string => {
@@ -102,9 +115,9 @@ const defectMessage = (cause: unknown): string => {
 };
 
 /**
- * `trellis gate [--stage <name>] [--seed <n>] [--base <ref>]`: runs the pipeline's stages under the gate's
+ * `trellis gate [--stage <name>] [--seed <n>] [--base <ref>] [--certify]`: runs the pipeline's stages under the gate's
  * deterministic services (`--base` is the ref `classify` diffs against, default the merge base with origin/main) and reports every failing stage with the exact command to rerun it. With
- * `--json` the answer is the `GateReport`. Exit 2 when no stage ran.
+ * `--json` the answer is the `GateReport`. Exit 2 when no stage ran. `--certify` (full runs only) writes `certificate.json` after a pass, and `certificate.sigstore.json` when the wiring has a signer.
  */
 export const gateCommand = defineCommand({
   name: "gate",

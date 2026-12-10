@@ -1,3 +1,4 @@
+import { FakeSigner } from "@trellis/certificate";
 import { scriptedToolRunner, type Stage, type StageResult } from "@trellis/gate";
 import { GateReport } from "@trellis/schema";
 import { Effect, FileSystem, Schema } from "effect";
@@ -42,7 +43,12 @@ const seeded: Stage = {
   run: (context) => Effect.succeed(context.seed === 7 ? fail("seven is unlucky") : pass),
 };
 
-const run = (argv: ReadonlyArray<string>, stages: ReadonlyArray<Stage>) =>
+const run = (
+  argv: ReadonlyArray<string>,
+  stages: ReadonlyArray<Stage>,
+  files = new Map<string, string>(),
+  signed = false,
+) =>
   Effect.runPromise(
     runCli(commands, argv, {
       cwd: "/repo",
@@ -50,8 +56,16 @@ const run = (argv: ReadonlyArray<string>, stages: ReadonlyArray<Stage>) =>
         stages,
         tools: scriptedToolRunner(() => ({ exitCode: 0, stdout: "", stderr: "" })).layer,
         facts,
+        ...(signed ? { signer: FakeSigner } : {}),
       },
-    }).pipe(Effect.provideService(FileSystem.FileSystem, FileSystem.makeNoop({}))),
+    }).pipe(
+      Effect.provideService(
+        FileSystem.FileSystem,
+        FileSystem.makeNoop({
+          writeFileString: (path, data) => Effect.sync(() => void files.set(path, data)),
+        }),
+      ),
+    ),
   );
 
 const failing = [
@@ -59,6 +73,48 @@ const failing = [
   stage("unit", fail("unit broke")),
   stage("dst", fail("dst broke")),
 ];
+
+describe("trellis gate --certify", () => {
+  const passing = [stage("static", pass), stage("unit", pass)];
+
+  it("writes an unsigned certificate when no signer is wired", async () => {
+    const files = new Map<string, string>();
+    const out = await run(["gate", "--certify"], passing, files);
+
+    expect(out.exitCode).toBe(0);
+    expect([...files.keys()]).toEqual(["/repo/certificate.json"]);
+    expect(out.stdout).toContain("not signed: no OIDC environment");
+  });
+
+  it("also writes the bundle when a signer is wired", async () => {
+    const files = new Map<string, string>();
+    const out = await run(["gate", "--certify"], passing, files, true);
+
+    expect(out.exitCode).toBe(0);
+    expect([...files.keys()].toSorted()).toEqual([
+      "/repo/certificate.json",
+      "/repo/certificate.sigstore.json",
+    ]);
+    expect(files.get("/repo/certificate.json")).toContain('"commit":"' + "a".repeat(40) + '"');
+  });
+
+  it("writes nothing when a stage fails", async () => {
+    const files = new Map<string, string>();
+    const out = await run(["gate", "--certify"], failing, files, true);
+
+    expect(out.exitCode).toBe(1);
+    expect(files.size).toBe(0);
+  });
+
+  it("is a usage error with --stage", async () => {
+    const files = new Map<string, string>();
+    const out = await run(["gate", "--certify", "--stage", "unit"], passing, files, true);
+
+    expect(out.exitCode).toBe(2);
+    expect(out.stderr).toContain("--certify cannot be combined with --stage");
+    expect(files.size).toBe(0);
+  });
+});
 
 describe("trellis gate", () => {
   it("exits 0 when at least one stage ran and all passed", async () => {
