@@ -44,6 +44,8 @@ jobs:
           context: tooling/gate-image
           outputs: type=oci,dest=${{ runner.temp }}/b1.tar,rewrite-timestamp=true
           no-cache: true
+          provenance: false
+          sbom: false
           build-args: SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
       - name: Build 2
         id: b2
@@ -52,6 +54,8 @@ jobs:
           context: tooling/gate-image
           outputs: type=oci,dest=${{ runner.temp }}/b2.tar,rewrite-timestamp=true
           no-cache: true
+          provenance: false
+          sbom: false
           build-args: SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
       - name: Compare digests
         env:
