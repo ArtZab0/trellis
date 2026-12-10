@@ -287,6 +287,28 @@ describe("unit stage tool errors", () => {
 });
 
 describe("unit stage inputs", () => {
+  it("changes the inputs when a test file's origin changes", async () => {
+    const inputs = async (originOf: (file: string) => "human" | "implementer") =>
+      failureOf(
+        (
+          await runWithFakes(
+            unitStage(root, originOf),
+            { ...files, "/repo/packages/a/x.test.ts": "t" },
+            () => ({
+              exitCode: 1,
+              stdout: "",
+              stderr: "x",
+            }),
+          )
+        ).outcome,
+      )?.repro.inputs;
+
+    const a = await inputs(() => "implementer");
+
+    expect(await inputs(() => "implementer")).toEqual(a);
+    expect(await inputs(() => "human")).not.toEqual(a);
+  });
+
   it("digests the lockfile, vitest config and pinned version, and changes with each", async () => {
     const inputs = async (changed: Record<string, string>) =>
       failureOf(
@@ -301,7 +323,7 @@ describe("unit stage inputs", () => {
 
     const base = await inputs({});
 
-    expect(Object.keys(base ?? {})).toHaveLength(4);
+    expect(Object.keys(base ?? {})).toHaveLength(5);
     expect(await inputs({ "/repo/packages/a/vitest.config.ts": "x" })).not.toEqual(base);
     expect(
       await inputs({ "/repo/packages/a/package.json": '{"scripts":{"test":"vitest"}}' }),

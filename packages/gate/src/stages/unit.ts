@@ -1,9 +1,10 @@
-import type { Finding } from "@trellis/schema";
+import { type Finding, sha256 } from "@trellis/schema";
 import { Effect } from "effect";
 import type { GateServices, Stage } from "../stage.js";
 import { runTool } from "../tool-runner.js";
 import { finish, judge } from "./findings.js";
 import { digestInputs, filesDigest } from "./input-digests.js";
+import { listFiles } from "./stack-rules-files.js";
 import { type OriginCounts, type OriginOf, parseTap } from "./tap.js";
 import { workspacePackages } from "./workspace.js";
 
@@ -61,6 +62,28 @@ const originSummary = (runs: ReadonlyArray<PackageRun>) => {
   return sums;
 };
 
+const inDir = (dir: string, name: string): string => (dir === "." ? name : `${dir}/${name}`);
+
+const testFile = /\.(test|spec)\.[cm]?[jt]sx?$/;
+
+/** One digest of the origin of every test file (sorted path:origin lines), so origin changes change inputs. */
+const originDigest = (root: string, dirs: ReadonlyArray<string>, source: OriginSource) =>
+  Effect.gen(function* () {
+    const lines: Array<string> = [];
+
+    for (const dir of dirs) {
+      const originOf = yield* source(dir);
+      const base = dir === "." ? root : `${root}/${dir}`;
+      const found = yield* listFiles(base).pipe(Effect.orElseSucceed(() => []));
+
+      for (const file of found.filter((one) => testFile.test(one))) {
+        lines.push(`${inDir(dir, file)}:${originOf(file)}`);
+      }
+    }
+
+    return sha256(lines.sort().join("\n"));
+  });
+
 const noTests: Finding = {
   message: "no test ran in any workspace package",
   rule: "no-tests",
@@ -89,8 +112,6 @@ const configNames = [
   "vitest.config.mjs",
 ];
 
-const inDir = (dir: string, name: string): string => (dir === "." ? name : `${dir}/${name}`);
-
 /**
  * The `unit` stage: runs every test, one `vitest run` per workspace package that has a `test`
  * script (a root with no `pnpm-workspace.yaml` is one package), each in its own directory because
@@ -107,7 +128,7 @@ const inDir = (dir: string, name: string): string => (dir === "." ? name : `${di
  * `origin.<name>.count` / `.passed`. Failures block whatever the origin.
  *
  * Inputs: lockfile, workspace file, pinned vitest version, and one digest over the root's and
- * every package's `package.json` and vitest config.
+ * every package's `package.json` and vitest config, and one over the origin of each test file.
  */
 export const unitStage = (
   root: string,
@@ -124,7 +145,7 @@ export const unitStage = (
         ["package.json", ...configNames].map((name) => inDir(dir, name)),
       );
 
-      return [...base, yield* filesDigest(root, files)];
+      return [...base, yield* filesDigest(root, files), yield* originDigest(root, dirs, source)];
     }),
   run: () =>
     Effect.gen(function* () {

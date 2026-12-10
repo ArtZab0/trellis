@@ -9,6 +9,17 @@ describe("checksOf", () => {
     expect(checks.byOrigin.implementer).toEqual({ count: 0, passed: 0 });
   });
 
+  it("counts failing independent checks in the share (independent / all, not passed)", () => {
+    const checks = checksOf({
+      "origin.implementer.count": 1,
+      "origin.implementer.passed": 1,
+      "origin.human.count": 3,
+      "origin.human.passed": 0,
+    });
+
+    expect(checks.independentShare).toBeCloseTo(0.75);
+  });
+
   it("counts per origin and computes the independent share", () => {
     const checks = checksOf({
       "origin.implementer.count": 6,

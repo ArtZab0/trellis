@@ -41,7 +41,7 @@ Raise the tier (never lower) and record reasons when the diff:
 - **GATE-05** Signature verification rejects: wrong signer identity, modified JSON, a certificate for a different commit.
 - **GATE-06** Running a PR's modified gate code does not affect that PR's verdict (fixture: a PR that edits a stage to always pass is still judged by `main`'s gate and is tier 3).
 - **GATE-08** Provenance: a test added by the implementer is reported as `implementer`; the same file after a constitution PR is `human`; spec-compiler output is `spec-generated`. A clause covered only by implementer tests fails traceability.
-  Status (M3-10): origin is computed from git and content evidence; fixtures in `packages/gate/test/provenance.test.ts`. The traceability stage itself is M4; only the independent-only counter ships now.
+  Status (M3-10): origin is computed from git and content evidence; fixtures in `packages/gate/test/provenance.test.ts`. The traceability stage itself is M4; only the independent-only counter ships now. In live runs only `human` and `implementer` origins are detected yet; `spec-generated`, `external-suite` and `reference` evidence is wired in M4.
 - **GATE-09** Trend: a fixture PR that duplicates a module raises verbosity and fails; recomputing the baseline twice gives identical values.
 - **GATE-10** (M5) Differential: on a toy key-value store with a planted divergence from its reference, the stage reports the shrunk input; with the divergence allowlisted, it passes; a generator whose planted bug goes undetected fails the stage.
 - **GATE-07** Total gate time for the Trellis repo at M3 is ≤ 10 minutes on a standard CI runner (reported, not gating, until M5).

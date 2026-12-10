@@ -23,6 +23,9 @@ const numberOf = (summary: StageSummary, key: string): number => {
 /**
  * Check counts per origin, read from the `origin.<name>.count/passed` keys the unit stage records,
  * and the share of checks that are independent (0 when no check ran).
+ *
+ * `independentShare` = independent checks / all checks, counting every check that ran, passed or
+ * failed (not only passed ones): failing independent tests still raise the share.
  */
 export const checksOf = (summary: StageSummary): Checks => {
   const entries = origins.map((origin) => ({
