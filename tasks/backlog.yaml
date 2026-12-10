@@ -160,7 +160,7 @@ tasks:
     goal: Certificate issuance + Sigstore signing + verification library
     accept: [GATE-05]
     dependsOn: [M3-02, M1-04]
-    status: todo
+    status: done
   - id: M3-06
     goal: Reproducibility job (rerun gate on N commits, compare reproHash)
     accept: [GATE-01]
