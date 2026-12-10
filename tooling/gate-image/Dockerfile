@@ -18,6 +18,7 @@ RUN sed -i "s|http://deb.debian.org/debian$|http://snapshot.debian.org/archive/d
  && /opt/semgrep/bin/pip install --no-compile --require-hashes -r /tmp/requirements.txt \
  && NODE_DISABLE_COMPILE_CACHE=1 npm install -g "pnpm@${PNPM_VERSION}" \
  && apt-get clean && rm -rf /var/lib/apt/lists/* /root/.cache /root/.npm /tmp/node-compile-cache /tmp/requirements.txt \
+    /var/log/apt /var/log/dpkg.log /var/log/alternatives.log /var/cache/ldconfig/aux-cache \
  && find /opt/semgrep -name __pycache__ -type d -prune -exec rm -rf {} +
 
 # Browsers are left out until drive needs them:
