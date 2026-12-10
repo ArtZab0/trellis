@@ -145,7 +145,7 @@ tasks:
     goal: Stages static, stack-rules, unit, build wired to existing tools
     accept: [each stage has pass/fail fixtures]
     dependsOn: [M3-01]
-    status: todo
+    status: done
   - id: M3-03
     goal: classify stage with diff-intent v0
     accept: [GATE-04]

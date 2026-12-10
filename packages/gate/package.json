@@ -5,6 +5,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./live/tool-runner": {
+      "types": "./dist/live/tool-runner.d.ts",
+      "default": "./dist/live/tool-runner.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
@@ -17,11 +21,15 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@trellis/core": "workspace:*",
     "@trellis/dst": "workspace:*",
+    "@trellis/rules": "workspace:*",
     "@trellis/schema": "workspace:*",
-    "effect": "4.1.4"
+    "effect": "4.1.4",
+    "minimatch": "11.0.9"
   },
   "devDependencies": {
+    "@trellis/stack-ts": "workspace:*",
     "fast-check": "4.10.2"
   }
 }

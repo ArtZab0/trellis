@@ -1,8 +1,12 @@
 import { Effect, FileSystem, Layer, Option } from "effect";
 import type { GateRun, Stage, StageResult } from "../src/index.js";
-import { runGate } from "../src/index.js";
+import { runGate, scriptedToolRunner } from "../src/index.js";
 
-export const fsLayer = Layer.succeed(FileSystem.FileSystem, FileSystem.makeNoop({}));
+/** A no-op file system plus a fake tool runner that answers every request with a clean exit. */
+export const fsLayer = Layer.mergeAll(
+  Layer.succeed(FileSystem.FileSystem, FileSystem.makeNoop({})),
+  scriptedToolRunner(() => ({ exitCode: 0, stdout: "", stderr: "" })).layer,
+);
 
 const digest = (char: string) => `sha256:${char.repeat(64)}`;
 

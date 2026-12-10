@@ -11,4 +11,30 @@ export type {
   StageSummary,
 } from "./stage.js";
 
+export { type StaticOptions, staticStage } from "./stages/static.js";
+
+export { type StackRulesOptions, stackRulesStage } from "./stages/stack-rules.js";
+
+export { parseDepcruise, parseEslint, parseTsc } from "./stages/static-parse.js";
+
+export { buildStage, parseBuildTsc, supportedBuildScript } from "./stages/build.js";
+
+export { parseVitest, unitStage } from "./stages/unit.js";
+
 export { unmeasured, unmeasuredDigest } from "./unmeasured.js";
+
+export {
+  isPinnedTool,
+  type PinnedTool,
+  pinnedTools,
+  runTool,
+  type Scripted,
+  scriptedToolRunner,
+  tempDirToken,
+  ToolError,
+  type ToolErrorKind,
+  type ToolRequest,
+  type ToolResult,
+  ToolRunner,
+  type ToolRunnerShape,
+} from "./tool-runner.js";

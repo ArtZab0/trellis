@@ -102,16 +102,28 @@ importers:
 
   packages/gate:
     dependencies:
+      '@trellis/core':
+        specifier: workspace:*
+        version: link:../core
       '@trellis/dst':
         specifier: workspace:*
         version: link:../dst
+      '@trellis/rules':
+        specifier: workspace:*
+        version: link:../rules
       '@trellis/schema':
         specifier: workspace:*
         version: link:../schema
       effect:
         specifier: 4.1.4
         version: 4.1.4
+      minimatch:
+        specifier: 11.0.9
+        version: 11.0.9
     devDependencies:
+      '@trellis/stack-ts':
+        specifier: workspace:*
+        version: link:../stack-ts
       fast-check:
         specifier: 4.10.2
         version: 4.10.2

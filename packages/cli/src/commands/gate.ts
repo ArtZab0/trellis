@@ -82,7 +82,10 @@ const gate = (args: typeof Args.Type, context: Context) =>
       ...facts,
     };
 
-    const report = yield* runGate(run).pipe(Effect.mapError((error) => config(error.message)));
+    const report = yield* runGate(run).pipe(
+      Effect.provide(wiring.tools),
+      Effect.mapError((error) => config(error.message)),
+    );
 
     if (!stagesRan(report)) return yield* noStage(context, args.stage);
     const json = yield* toJson(report);
