@@ -42,9 +42,18 @@ importers:
 
   packages/certificate:
     dependencies:
+      '@sigstore/bundle':
+        specifier: 4.0.0
+        version: 4.0.0
+      '@sigstore/protobuf-specs':
+        specifier: 0.5.2
+        version: 0.5.2
       '@sigstore/sign':
         specifier: 4.1.0
         version: 4.1.0
+      '@sigstore/verify':
+        specifier: 3.1.0
+        version: 3.1.0
       '@trellis/core':
         specifier: workspace:*
         version: link:../core
@@ -766,6 +775,10 @@ packages:
 
   '@sigstore/sign@4.1.0':
     resolution: {integrity: sha512-Vx1RmLxLGnSUqx/o5/VsCjkuN5L7y+vxEEwawvc7u+6WtX2W4GNa7b9HEjmcRWohw/d6BpATXmvOwc78m+Swdg==}
+    engines: {node: ^20.17.0 || >=22.9.0}
+
+  '@sigstore/verify@3.1.0':
+    resolution: {integrity: sha512-mNe0Iigql08YupSOGv197YdHpPPr+EzDZmfCgMc7RPNaZTw5aLN01nBl6CHJOh3BGtnMIj83EeN4butBchc8Ag==}
     engines: {node: ^20.17.0 || >=22.9.0}
 
   '@turbo/darwin-64@2.11.13':
@@ -2132,6 +2145,12 @@ snapshots:
       promise-retry: 2.0.1
     transitivePeerDependencies:
       - supports-color
+
+  '@sigstore/verify@3.1.0':
+    dependencies:
+      '@sigstore/bundle': 4.0.0
+      '@sigstore/core': 3.2.1
+      '@sigstore/protobuf-specs': 0.5.2
 
   '@turbo/darwin-64@2.11.13':
     optional: true
