@@ -17,11 +17,14 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@sigstore/sign": "4.1.0",
     "@trellis/core": "workspace:*",
     "@trellis/schema": "workspace:*",
     "effect": "4.1.4"
   },
   "devDependencies": {
+    "@sigstore/rekor-types": "5.0.0",
+    "@types/make-fetch-happen": "10.0.4",
     "fast-check": "4.10.2"
   }
 }
