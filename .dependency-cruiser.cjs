@@ -6,6 +6,7 @@ const allowed = {
   dst: ["schema", "core"],
   features: ["schema", "core"],
   evidence: ["schema", "core"],
+  certificate: ["schema", "core"],
   ledger: ["schema", "core"],
   diff: ["schema", "core"],
   "stack-ts": ["schema", "core", "rules"],
