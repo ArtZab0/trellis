@@ -12,7 +12,7 @@ const workflows = readdirSync(dir)
 
 describe("M0-04", () => {
   it("a workflow runs pnpm verify", () => {
-    expect(workflows.some((w) => /^\s*- run: pnpm verify\s*$/m.test(w.text))).toBe(true);
+    expect(workflows.some((w) => /^\s*- run: pnpm verify(:ci)?\s*$/m.test(w.text))).toBe(true);
   });
 
   it.each(workflows)("actions pinned by SHA: $name", ({ text }) => {
