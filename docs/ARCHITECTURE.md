@@ -4,7 +4,7 @@
 
 | Ring | Lives in | Changes when |
 |---|---|---|
-| 1. Core | `packages/{schema,core,gate,evidence,spec,dst,rules,ledger}` | Trellis releases |
+| 1. Core | `packages/{schema,core,gate,evidence,certificate,spec,dst,rules,ledger}` | Trellis releases |
 | 2. Adapters | `packages/orchestrator/src/adapters/*`, `packages/github`, `packages/evidence/src/stores/*` | A vendor changes (agent, code host, CI, sandbox, storage) |
 | 3. Engine plugins | `packages/rules/src/engines/*` | A language changes (ESLint, ast-grep, Semgrep, dependency-cruiser, Stryker, fast-check) |
 | 4. Stack pack | `packs/stack-*` + `packages/stack-ts` | A framework/stack changes |
@@ -15,11 +15,11 @@ Rings 1–4 talk to ring 5 **only** through the file formats in `docs/CONTRACTS.
 ## Package dependency rules (enforced by dependency-cruiser from M0)
 
 ```
-schema  ←  core  ←  rules, spec, dst, features, evidence, ledger
+schema  ←  core  ←  rules, spec, dst, features, evidence, certificate, ledger
                       ↑
                     stack-ts (rules)      diff ← drive (features)
                       ↑                      ↑
-                    gate  ←  (rules, spec, dst, features, evidence, diff, drive)
+                    gate  ←  (rules, spec, dst, features, evidence, certificate, diff, drive)
                       ↑
             github, orchestrator, drift, evals
                       ↑
