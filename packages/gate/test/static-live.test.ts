@@ -1,21 +1,35 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { staticStage } from "../src/index.js";
 import { expectNoAbsolutePaths, fixtureRoot, runLive } from "./live-helpers.js";
 
 const stage = (name: "pass" | "fail") => staticStage({ root: fixtureRoot(`static/${name}`) });
 
+type Runs = ReadonlyArray<Awaited<ReturnType<typeof runLive>>>;
+
 describe("static stage on fixtures (live tools)", () => {
-  it("passes the pass fixture, identically twice", async () => {
-    const first = await runLive(stage("pass"));
-    const second = await runLive(stage("pass"));
+  // The four live runs are independent, so they run once, together, and the tests share them.
+  let passes: Runs = [];
+  let fails: Runs = [];
+
+  beforeAll(async () => {
+    [passes, fails] = await Promise.all([
+      Promise.all([runLive(stage("pass")), runLive(stage("pass"))]),
+      Promise.all([runLive(stage("fail")), runLive(stage("fail"))]),
+    ]);
+  }, 120_000);
+
+  it("passes the pass fixture, identically twice", () => {
+    const [first, second] = passes;
+    if (first === undefined || second === undefined) throw new Error("missing runs");
 
     expect(first.results.static.verdict).toBe("pass");
     expect(first.failures).toEqual([]);
     expect(second.reproHash).toBe(first.reproHash);
-  }, 120_000);
+  });
 
-  it("fails the fail fixture with a type error, a lint error and a forbidden import", async () => {
-    const report = await runLive(stage("fail"));
+  it("fails the fail fixture with a type error, a lint error and a forbidden import", () => {
+    const report = fails[0];
+    if (report === undefined) throw new Error("missing run");
     const findings = report.failures[0]?.findings ?? [];
 
     expect(report.results.static.verdict).toBe("fail");
@@ -39,11 +53,11 @@ describe("static stage on fixtures (live tools)", () => {
         rule: "no-ui-to-data",
       },
     ]);
-  }, 120_000);
+  });
 
-  it("gives the same findings twice, with no absolute path, ANSI code or duration", async () => {
-    const first = await runLive(stage("fail"));
-    const second = await runLive(stage("fail"));
+  it("gives the same findings twice, with no absolute path, ANSI code or duration", () => {
+    const [first, second] = fails;
+    if (first === undefined || second === undefined) throw new Error("missing runs");
     const text = JSON.stringify(first.failures);
 
     expect(second.failures).toEqual(first.failures);
@@ -52,5 +66,5 @@ describe("static stage on fixtures (live tools)", () => {
     expectNoAbsolutePaths(text);
     expect(text).not.toContain(String.fromCharCode(27));
     expect(text).not.toMatch(/\d\s?ms\b/);
-  }, 120_000);
+  });
 });

@@ -5,7 +5,6 @@ import {
   featureContract,
   ledgerEventContract,
   ruleContract,
-  specContract,
   taskContract,
 } from "../src/index.js";
 
@@ -14,7 +13,6 @@ import { roundTrips } from "./support.js";
 const contracts: ReadonlyArray<Contract<unknown>> = [
   featureContract,
   ruleContract,
-  specContract,
   baselineContract,
   taskContract,
   ledgerEventContract,

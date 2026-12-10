@@ -40,13 +40,19 @@ describe("build stage on fixtures (live tsc)", () => {
   it("gives the same reproHash twice, and findings with no absolute path, ANSI code or duration", async () => {
     const pass = fixtureRoot("build-stage/pass");
     const fail = fixtureRoot("build-stage/fail");
-    const first = await runLive(buildStage(pass));
-    const second = await runLive(buildStage(pass));
-    const bad = await runLive(buildStage(fail));
+
+    // Independent live runs, started together.
+    const [first, second, bad, badAgain] = await Promise.all([
+      runLive(buildStage(pass)),
+      runLive(buildStage(pass)),
+      runLive(buildStage(fail)),
+      runLive(buildStage(fail)),
+    ]);
+
     const text = JSON.stringify(bad.failures);
 
     expect(second.reproHash).toBe(first.reproHash);
-    expect((await runLive(buildStage(fail))).reproHash).toBe(bad.reproHash);
+    expect(badAgain.reproHash).toBe(bad.reproHash);
     expect(text).not.toContain(fixtureRoot("build-stage"));
     expectNoAbsolutePaths(text);
     expect(text).not.toContain(String.fromCharCode(27));
