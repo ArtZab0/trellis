@@ -1,8 +1,20 @@
-import type { AreaTrust, Certificate, Constitution } from "@trellis/schema";
-import { Option } from "effect";
+import {
+  type AreaTrust,
+  Certificate,
+  CheckOrigin,
+  type Constitution,
+  StageName,
+} from "@trellis/schema";
+import { Option, Schema } from "effect";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type DecideInput, decide, outcomeRank, type Tier } from "../src/index.js";
+import {
+  type DecideInput,
+  decide,
+  outcomeRank,
+  type Tier,
+  type VerifierAdvice,
+} from "../src/index.js";
 import { RUNS } from "./support.js";
 
 const constitution = (tier0: boolean, tier1: boolean): Constitution => ({
@@ -36,14 +48,43 @@ const area = (state: "supervised" | "earned"): AreaTrust => ({
   log: [],
 });
 
+const digest = `sha256:${"a".repeat(64)}`;
+
 const certificate = (verdict: "pass" | "skipped"): Certificate => {
   const summary = { total: 1, passed: 1, failed: 0, skipped: 0, durationMs: 1 };
-  const result =
-    verdict === "pass" ? { verdict, summary } : { verdict, skipped: "not-in-pipeline", summary };
+  const pass = { verdict: "pass", summary };
+  const unit = verdict === "pass" ? pass : { verdict, skipped: "not-in-pipeline", summary };
 
-  return {
-    results: { unit: result, static: { verdict: "pass", summary } },
-  } as unknown as Certificate;
+  return Schema.decodeUnknownSync(Certificate)({
+    version: 1,
+    subject: { repo: "r", commit: "b".repeat(40) },
+    inputs: {
+      image: digest,
+      lockfile: digest,
+      configDigest: digest,
+      specDigest: digest,
+      constitutionDigest: digest,
+    },
+    bounds: { propertySeeds: [1], propertyRuns: 1, dstSeeds: [1], dstSteps: 0, machineDepth: 0 },
+    results: Object.fromEntries(
+      StageName.literals.map((name) => [name, name === "unit" ? unit : pass]),
+    ),
+    traceability: { clauses: 0, clausesChecked: 0, codeUnits: 0, codeUnitsTraced: 0 },
+    checks: {
+      byOrigin: Object.fromEntries(CheckOrigin.literals.map((o) => [o, { count: 0, passed: 0 }])),
+      independentShare: 0,
+    },
+    trends: {
+      erosion: 0,
+      verbosity: 0,
+      linesPerClause: 0,
+      buildSeconds: 0,
+      baselineCommit: "b".repeat(40),
+    },
+    uncertified: { zones: [], lines: 0 },
+    issuedAt: "2026-01-01T00:00:00Z",
+    reproHash: digest,
+  });
 };
 
 type Cert = "none" | "pass" | "skipped";
@@ -54,43 +95,83 @@ const input = (
   cert: Cert,
   breakerOpen: boolean,
   automerge: readonly [boolean, boolean] = [true, true],
+  advice?: VerifierAdvice,
 ): DecideInput => ({
   tier,
   certificate: cert === "none" ? Option.none() : Option.some(certificate(cert)),
   requiredStages: ["unit"],
   areas: [area(trust)],
   breakerOpen,
-  verifierAdvice: Option.none(),
+  verifierAdvice: Option.fromNullishOr(advice),
   constitution: constitution(...automerge),
   paths: ["src/x.ts"],
   sampleHit: true,
 });
 
-const expected = (tier: Tier, trust: string, cert: Cert, breaker: boolean): string => {
-  if (cert !== "pass") return "block";
+/**
+ * Independent oracle, written as rules rather than by mirroring decide():
+ *  1. No certificate, or the required stage skipped: block.
+ *  2. Otherwise an open breaker, or verifier advice reject/escalate: needs-human.
+ *  3. Otherwise only these tier/trust/tier0-flag/tier1-flag combinations auto-approve;
+ *     every other combination needs a human.
+ */
+const AUTO_APPROVE = new Set([
+  "0/supervised/true/true",
+  "0/supervised/true/false",
+  "0/earned/true/true",
+  "0/earned/true/false",
+  "1/earned/true/true",
+]);
 
-  if (breaker || tier >= 2) return "needs-human";
+const expected = (row: {
+  readonly tier: Tier;
+  readonly trust: string;
+  readonly cert: Cert;
+  readonly breaker: boolean;
+  readonly advice: VerifierAdvice | undefined;
+  readonly flags: readonly [boolean, boolean];
+}): string => {
+  if (row.cert !== "pass") return "block";
 
-  return tier === 0 || trust === "earned" ? "auto-approve" : "needs-human";
+  if (row.breaker || row.advice === "reject" || row.advice === "escalate") return "needs-human";
+
+  const key = [row.tier, row.trust, ...row.flags].join("/");
+
+  return AUTO_APPROVE.has(key) ? "auto-approve" : "needs-human";
 };
 
 describe("decide (POL-01)", () => {
   const tiers: Tier[] = [0, 1, 2, 3];
+  const advices: Array<VerifierAdvice | undefined> = [undefined, "approve", "reject", "escalate"];
+  const flagSets: ReadonlyArray<readonly [boolean, boolean]> = [
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false],
+  ];
 
   for (const tier of tiers) {
     for (const trust of ["supervised", "earned"] as const) {
       for (const cert of ["none", "pass", "skipped"] as const) {
         for (const breaker of [false, true]) {
-          it(`tier ${String(tier)} ${trust} cert=${cert} breaker=${String(breaker)}`, () => {
-            const decision = decide(input(tier, trust, cert, breaker));
-            expect(decision.outcome).toBe(expected(tier, trust, cert, breaker));
-            expect(decision.tier).toBe(tier);
-            expect(decision.certificate).toBe(cert === "none" ? "absent" : "present");
-            expect(decision.sampled).toBe(decision.outcome === "auto-approve" && tier > 0);
-            expect(decision.requiredApprovals !== undefined).toBe(
-              decision.outcome === "needs-human",
-            );
-          });
+          for (const advice of advices) {
+            for (const flags of flagSets) {
+              const name = `tier ${String(tier)} ${trust} cert=${cert} breaker=${String(breaker)} advice=${String(advice)} flags=${flags.join(",")}`;
+
+              it(name, () => {
+                const decision = decide(input(tier, trust, cert, breaker, flags, advice));
+                expect(decision.outcome).toBe(
+                  expected({ tier, trust, cert, breaker, advice, flags }),
+                );
+                expect(decision.tier).toBe(tier);
+                expect(decision.certificate).toBe(cert === "none" ? "absent" : "present");
+                expect(decision.sampled).toBe(decision.outcome === "auto-approve" && tier > 0);
+                expect(decision.requiredApprovals !== undefined).toBe(
+                  decision.outcome === "needs-human",
+                );
+              });
+            }
+          }
         }
       }
     }
@@ -117,17 +198,15 @@ describe("decide (POL-01)", () => {
   });
 });
 
-const arbInput = fc
-  .record({
-    tier: fc.constantFrom<Tier>(0, 1, 2, 3),
-    trust: fc.constantFrom("supervised", "earned"),
-    cert: fc.constantFrom<Cert>("none", "pass", "skipped"),
-    breaker: fc.boolean(),
-    tier0: fc.boolean(),
-    advice: fc.constantFrom("approve", "reject", "escalate", undefined),
-  })
-  // A sane constitution never automerges tier 1 while forbidding tier 0.
-  .map((v) => ({ ...v, tier1: v.tier0 }));
+const arbInput = fc.record({
+  tier: fc.constantFrom<Tier>(0, 1, 2, 3),
+  trust: fc.constantFrom("supervised", "earned"),
+  cert: fc.constantFrom<Cert>("none", "pass", "skipped"),
+  breaker: fc.boolean(),
+  tier0: fc.boolean(),
+  tier1: fc.boolean(),
+  advice: fc.constantFrom<VerifierAdvice | undefined>("approve", "reject", "escalate", undefined),
+});
 
 const rank = (d: DecideInput): number => outcomeRank(decide(d).outcome);
 
@@ -136,9 +215,9 @@ describe("decide monotonicity (POL-02)", () => {
     fc.assert(
       fc.property(arbInput, fc.constantFrom<Tier>(0, 1, 2, 3), (v, higher) => {
         const base = input(v.tier, v.trust, v.cert, v.breaker, [v.tier0, v.tier1]);
-        const withAdvice = (d: DecideInput, a: string | undefined): DecideInput => ({
+        const withAdvice = (d: DecideInput, a: VerifierAdvice | undefined): DecideInput => ({
           ...d,
-          verifierAdvice: a === undefined ? Option.none() : Option.some(a as "reject"),
+          verifierAdvice: Option.fromNullishOr(a),
         });
         const start = withAdvice(base, v.advice);
         const raised = { ...start, tier: Math.max(v.tier, higher) as Tier };

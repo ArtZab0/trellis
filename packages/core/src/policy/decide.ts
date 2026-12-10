@@ -53,7 +53,8 @@ const tierReasons = (input: DecideInput): ReadonlyArray<Reason> => {
       : [reason("automerge-disabled", "Tier 0 automerge is off.")];
   }
 
-  if (constitution.automerge.tier1 === false) {
+  // Tier 1 may auto-approve only when tier 0 may too (ADR-0021, monotonicity).
+  if (constitution.automerge.tier1 === false || !constitution.automerge.tier0) {
     return [reason("automerge-disabled", "Tier 1 automerge is off.")];
   }
 

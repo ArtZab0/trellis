@@ -20,7 +20,7 @@ Two new contracts go into `packages/schema` and CONTRACTS, both at `version: 1`.
   - `log`: list of transition entries `{ at, from, to, event }`. `event` is one of the earn criteria met (`earn`: `consecutiveCleanMerges`, `minMutationScore`, `require`) or a `demoteOn` event (`escaped_defect | revert | incident`) with a reference (PR number or incident id).
 - **Transitions.** `supervised -> earned` when the constitution's `trust.earn` criteria hold. `earned -> supervised` on any `trust.demoteOn` event. Every transition appends a log entry; nothing else changes `state`.
 - **Constitution inputs.** `automerge.tier0` (boolean) and `automerge.tier1` (`false` or `{ whenArea: earned, samplingRate }`) decide auto-approve. Tier 1 auto-approves only if every touched area is `earned` and `automerge.tier1` is enabled. Tiers 2 and 3 never auto-approve. The schema in `packages/schema/src/constitution.ts` is not changed.
-- **Monotonicity.** Adding a reason (advice, higher tier, open breaker, skipped required stage) never yields a more permissive outcome. Order: `auto-approve < needs-human < block`.
+- **Monotonicity.** Adding a reason (advice, higher tier, open breaker, skipped required stage) never yields a more permissive outcome. Order: `auto-approve < needs-human < block`. Tier 1 may auto-approve only when `automerge.tier0` is also enabled, so a lower tier is never stricter than a higher one.
 
 ## Why
 
