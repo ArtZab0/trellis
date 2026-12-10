@@ -48,8 +48,7 @@ const runPackage = (root: string, dir: string, source: OriginSource) =>
 const total = (runs: ReadonlyArray<PackageRun>, key: "tests" | "files"): number =>
   runs.reduce((sum, run) => sum + run[key], 0);
 
-/** `origin.<name>.count` and `origin.<name>.passed`, summed over packages. */
-const originSummary = (runs: ReadonlyArray<PackageRun>): Record<string, number> => {
+const originSummary = (runs: ReadonlyArray<PackageRun>) => {
   const sums: Record<string, number> = {};
 
   for (const run of runs) {

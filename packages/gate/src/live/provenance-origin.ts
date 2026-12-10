@@ -11,12 +11,13 @@ const originFor = (root: string, dir: string, file: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = dir === "." ? file : `${dir}/${file}`;
+
     const text = yield* fs.readFileString(`${root}/${path}`).pipe(Effect.orElseSucceed(() => ""));
+
     const human = yield* lastChangeInConstitutionPr(root, path).pipe(
       Effect.orElseSucceed(() => false),
     );
 
-    // Spec-generated, external-suite and reference evidence is empty until those producers exist.
     return computeOrigin({
       contentDigest: sha256(text),
       specGeneratedDigests: emptyDigests,

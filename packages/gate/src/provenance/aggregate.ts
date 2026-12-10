@@ -15,9 +15,9 @@ const origins: ReadonlyArray<CheckOrigin> = [
 ];
 
 const numberOf = (summary: StageSummary, key: string): number => {
-  const value = summary[key];
+  const value = Number(summary[key] ?? 0);
 
-  return typeof value === "number" ? value : 0;
+  return Number.isFinite(value) ? value : 0;
 };
 
 /**
@@ -32,6 +32,7 @@ export const checksOf = (summary: StageSummary): Checks => {
   }));
 
   const all = entries.reduce((sum, one) => sum + one.count, 0);
+
   const independent = entries.reduce(
     (sum, one) => sum + (isIndependent(one.origin) ? one.count : 0),
     0,

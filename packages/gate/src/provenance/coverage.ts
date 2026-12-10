@@ -21,8 +21,6 @@ export interface Coverage {
   readonly independentShare: number;
 }
 
-/** Whether an origin counts toward the guarantee: everything except `implementer`. */
-
 const emptyCounts = (): Record<Origin, number> => ({
   "spec-generated": 0,
   "external-suite": 0,
@@ -41,6 +39,7 @@ export const countCoverage = (
 
   for (const check of checks) {
     byOrigin[check.origin] += 1;
+
     if (isIndependent(check.origin)) {
       for (const clause of check.clauses) independentClauses.add(clause);
     }

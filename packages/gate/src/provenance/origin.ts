@@ -18,8 +18,11 @@ export interface OriginEvidence {
 /** Computes a check's origin; the first matching rule wins (ADR-0011). */
 export const computeOrigin = (evidence: OriginEvidence): CheckOrigin => {
   if (evidence.specGeneratedDigests.has(evidence.contentDigest)) return "spec-generated";
+
   if (evidence.externalSuiteDigests.has(evidence.contentDigest)) return "external-suite";
+
   if (evidence.isReferenceRun) return "reference";
+
   if (evidence.lastChangeInConstitutionPr) return "human";
 
   return "implementer";
