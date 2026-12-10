@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Option } from "effect";
@@ -58,6 +58,36 @@ describe("gitDiffSource", () => {
     expect(byPath.get("src/new.ts")?.headText).toEqual(Option.some("new\n"));
     expect(byPath.get("src/gone.ts")?.change).toBe("deleted");
     expect(byPath.get("src/gone.ts")?.headText).toEqual(Option.none());
+  });
+
+  it("resolves revisions to full commit ids", async () => {
+    const head = git("rev-parse", "HEAD");
+    const revisions = await Effect.runPromise(gitDiffSource(dir).revisions(Option.some("HEAD~1")));
+
+    expect(revisions).toEqual({ base: git("rev-parse", "HEAD~1"), head });
+  });
+
+  it("rejects an option-looking base instead of passing it to git", async () => {
+    const error = await Effect.runPromise(
+      Effect.flip(gitDiffSource(dir).diff(Option.some("--output=injected.txt"))),
+    );
+
+    expect(error._tag).toBe("DiffError");
+    expect(existsSync(join(dir, "injected.txt"))).toBe(false);
+  });
+
+  it("fails with DiffError, not none, when a file cannot be read", async () => {
+    const base = git("rev-parse", "HEAD");
+
+    writeFileSync(join(dir, "src/other.ts"), "o\n");
+    commit("other");
+    git("update-ref", "refs/heads/broken", "HEAD");
+    const blob = git("rev-parse", "HEAD:src/other.ts");
+
+    rmSync(join(dir, ".git/objects", blob.slice(0, 2), blob.slice(2)), { force: true });
+    const error = await Effect.runPromise(Effect.flip(gitDiffSource(dir).diff(Option.some(base))));
+
+    expect(error._tag).toBe("DiffError");
   });
 
   it("fails with DiffError on an unknown ref", async () => {

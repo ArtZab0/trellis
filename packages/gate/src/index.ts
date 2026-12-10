@@ -4,6 +4,7 @@ export {
   type DiffFile,
   DiffSource,
   type DiffSourceShape,
+  type Revisions,
   type DiffChange,
 } from "./diff.js";
 

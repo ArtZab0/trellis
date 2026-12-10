@@ -82,6 +82,30 @@ describe("classify signals", () => {
     );
   });
 
+  const yamlChange = (before: string, after: string): Diff => [
+    {
+      path: ".trellis/trellis.yaml",
+      change: "modified",
+      baseText: Option.some(before),
+      headText: Option.some(after),
+    },
+  ];
+
+  it.each([
+    ["floor removed", "gate: { thresholds: { mutation: 0.7 } }", "gate: { thresholds: {} }", true],
+    ["limit removed", "budgets: { usdPerTask: 8 }", "budgets: {}", false],
+    ["new limit", "budgets: {}", "budgets: { usdPerTask: 8 }", true],
+    ["limit raised", "budgets: { usdPerTask: 8 }", "budgets: { usdPerTask: 9 }", true],
+    ["limit lowered", "budgets: { usdPerTask: 8 }", "budgets: { usdPerTask: 7 }", false],
+    ["new floor", "gate: { thresholds: {} }", "gate: { thresholds: { mutation: 0.7 } }", false],
+    ["unrelated key with max", "other: { maximum: 1 }", "other: { maximum: 5 }", false],
+    ["unrelated coverage key", "other: { coverageNote: 5 }", "other: { coverageNote: 1 }", false],
+  ])("GATE-04 threshold-raise: %s", (_name, before, after, fires) => {
+    const names = detectSignals(yamlChange(before, after), limits).map((one) => one.signal);
+
+    expect(names.includes("threshold-raise")).toBe(fires);
+  });
+
   it("GATE-04 no signal on a plain edit", () => {
     expect(detectSignals(diffOf("none"), limits)).toEqual([]);
   });

@@ -20,7 +20,15 @@ export class DiffError extends Data.TaggedError("DiffError")<{
   readonly detail: string;
 }> {}
 
+/** The commits a diff was read between, as full object ids. */
+export interface Revisions {
+  readonly base: string;
+  readonly head: string;
+}
+
 export interface DiffSourceShape {
+  /** The resolved commit ids `diff` reads between. */
+  readonly revisions: (base: Option.Option<string>) => Effect.Effect<Revisions, DiffError>;
   /** The diff from `base` (a git ref; `none` means the merge base with `origin/main`) to HEAD. */
   readonly diff: (base: Option.Option<string>) => Effect.Effect<Diff, DiffError>;
 }

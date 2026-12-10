@@ -22,6 +22,32 @@ const higher = (a: Tier, b: Tier): Tier => (b > a ? b : a);
 const problem = (root: string, rule: string, message: string) =>
   finish(root, "classify", [{ message: cleanMessage(root, message), rule }], {});
 
+const diffDigests = (options: ClassifyOptions) =>
+  Effect.gen(function* () {
+    const revisions = yield* Effect.result(options.source.revisions(options.base));
+    const diff = yield* Effect.result(options.source.diff(options.base));
+
+    const resolved = Result.match(revisions, {
+      onFailure: (error) => `unresolved:${error.detail}`,
+      onSuccess: (one) => `${one.base}..${one.head}`,
+    });
+
+    const content = Result.match(diff, {
+      onFailure: (error) => `unreadable:${error.detail}`,
+      onSuccess: (files) =>
+        JSON.stringify(
+          files.map((file) => [
+            file.path,
+            file.change,
+            Option.getOrNull(file.baseText),
+            Option.getOrNull(file.headText),
+          ]),
+        ),
+    });
+
+    return [resolved, content];
+  });
+
 /**
  * The `classify` stage (GATE-04): the PR's tier is the highest of `tierOf` over the changed
  * paths and the tier each diff-intent signal raises it to. Signals only raise it. The stage passes
@@ -34,9 +60,14 @@ export const classifyStage = (options: ClassifyOptions): Stage => ({
       const constitution = yield* readOrMarker(`${options.root}/.trellis/constitution.yaml`);
       const config = yield* readOrMarker(`${options.root}/.trellis/trellis.yaml`);
 
-      return [constitution, config, Option.getOrElse(options.base, () => "origin/main")].map(
-        sha256,
-      );
+      const tail = yield* diffDigests(options);
+
+      return [
+        constitution,
+        config,
+        Option.getOrElse(options.base, () => "origin/main"),
+        ...tail,
+      ].map(sha256);
     }),
   run: () =>
     Effect.gen(function* () {

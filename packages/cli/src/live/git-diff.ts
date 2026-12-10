@@ -5,6 +5,7 @@ import {
   DiffError,
   type DiffSourceShape,
   type DiffChange,
+  type Revisions,
 } from "@trellis/gate";
 import { Effect, Option } from "effect";
 
@@ -52,44 +53,76 @@ export const parseNameStatus = (
   });
 };
 
-const showAt = (cwd: string, ref: string, path: string) =>
-  git(cwd, ["show", `${ref}:${path}`]).pipe(Effect.option);
+const showAt = (
+  cwd: string,
+  sha: string,
+  path: string,
+): Effect.Effect<Option.Option<string>, string> =>
+  Effect.gen(function* () {
+    const listed = yield* git(cwd, ["ls-tree", "-z", "--name-only", sha, "--", path]);
+
+    if (!listed.split("\0").includes(path)) return Option.none<string>();
+
+    return Option.some(yield* git(cwd, ["show", "--end-of-options", `${sha}:${path}`]));
+  });
 
 const fileOf = (
   cwd: string,
-  base: string,
+  revisions: Revisions,
   entry: { readonly change: DiffChange; readonly path: string },
-): Effect.Effect<DiffFile> =>
+): Effect.Effect<DiffFile, string> =>
   Effect.gen(function* () {
     const baseText =
-      entry.change === "added" ? Option.none() : yield* showAt(cwd, base, entry.path);
+      entry.change === "added" ? Option.none() : yield* showAt(cwd, revisions.base, entry.path);
 
     const headText =
-      entry.change === "deleted" ? Option.none() : yield* showAt(cwd, "HEAD", entry.path);
+      entry.change === "deleted" ? Option.none() : yield* showAt(cwd, revisions.head, entry.path);
 
     return { path: entry.path, change: entry.change, baseText, headText };
   });
 
+const commitOf = (cwd: string, rev: string) =>
+  git(cwd, ["rev-parse", "--verify", "--end-of-options", `${rev}^{commit}`]).pipe(
+    Effect.map((out) => out.trim()),
+  );
+
+const resolve = (cwd: string, requested: Option.Option<string>): Effect.Effect<Revisions, string> =>
+  Effect.gen(function* () {
+    const base = Option.isSome(requested)
+      ? yield* commitOf(cwd, requested.value)
+      : (yield* git(cwd, ["merge-base", "HEAD", "origin/main"])).trim();
+
+    return { base, head: yield* commitOf(cwd, "HEAD") };
+  });
+
+const failWith = (requested: Option.Option<string>) =>
+  Effect.mapError(
+    (detail: string) =>
+      new DiffError({ base: Option.getOrElse(requested, () => "origin/main"), detail }),
+  );
+
 /** Reads the diff from `git` in `cwd`: `base` to HEAD, or the merge base with `origin/main` to HEAD. */
 export const gitDiffSource = (cwd: string): DiffSourceShape => ({
+  revisions: (requested) => resolve(cwd, requested).pipe(failWith(requested)),
   diff: (requested) =>
     Effect.gen(function* () {
-      const base = Option.isSome(requested)
-        ? requested.value
-        : (yield* git(cwd, ["merge-base", "HEAD", "origin/main"])).trim();
+      const revisions = yield* resolve(cwd, requested);
 
-      const out = yield* git(cwd, ["diff", "--name-status", "-z", "--no-renames", base, "HEAD"]);
+      const out = yield* git(cwd, [
+        "diff",
+        "--name-status",
+        "-z",
+        "--no-renames",
+        revisions.base,
+        revisions.head,
+        "--",
+      ]);
 
       const files: Diff = yield* Effect.all(
-        parseNameStatus(out).map((entry) => fileOf(cwd, base, entry)),
+        parseNameStatus(out).map((entry) => fileOf(cwd, revisions, entry)),
         { concurrency: 8 },
       );
 
       return files;
-    }).pipe(
-      Effect.mapError(
-        (detail) =>
-          new DiffError({ base: Option.getOrElse(requested, () => "origin/main"), detail }),
-      ),
-    ),
+    }).pipe(failWith(requested)),
 });

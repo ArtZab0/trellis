@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { classifyStage, DiffError, scriptedToolRunner } from "../src/index.js";
 import type { Diff, DiffSourceShape } from "../src/index.js";
 import { runStage } from "../src/run-stage.js";
+import { failing } from "./helpers.js";
 import { memoryFileSystem } from "./stage-helpers.js";
 
 const repo = join(import.meta.dirname, "..", "..", "..");
@@ -24,7 +25,10 @@ const edit = (path: string, text = "x"): Diff[number] => ({
   headText: Option.some(text),
 });
 
-const sourceOf = (diff: Diff): DiffSourceShape => ({ diff: () => Effect.succeed(diff) });
+const sourceOf = (diff: Diff, head = "h1"): DiffSourceShape => ({
+  diff: () => Effect.succeed(diff),
+  revisions: () => Effect.succeed({ base: "b1", head }),
+});
 
 const run = (source: DiffSourceShape) =>
   Effect.runPromise(
@@ -64,9 +68,35 @@ describe("classify stage", () => {
   it("fails with a diff-unreadable finding when the diff cannot be read", async () => {
     const { result } = await run({
       diff: () => Effect.fail(new DiffError({ base: "x", detail: "bad ref" })),
+      revisions: () => Effect.fail(new DiffError({ base: "x", detail: "bad ref" })),
     });
 
     expect(result.verdict).toBe("fail");
+  });
+
+  it("GATE-04 inputs digest covers resolved SHAs and diff content", async () => {
+    const digests = async (source: DiffSourceShape) => {
+      const stage = classifyStage({ root: "/p", source, base: Option.none() });
+
+      const { failure } = await Effect.runPromise(
+        runStage({ ...stage, run: () => Effect.succeed(failing("x")) }, 0).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              memoryFileSystem(files),
+              scriptedToolRunner(() => ({ exitCode: 0, stdout: "", stderr: "" })).layer,
+            ),
+          ),
+        ),
+      );
+
+      return Option.getOrUndefined(failure)?.repro.inputs;
+    };
+
+    const one = await digests(sourceOf([edit("a.ts", "x")]));
+
+    expect(await digests(sourceOf([edit("a.ts", "x")]))).toEqual(one);
+    expect(await digests(sourceOf([edit("a.ts", "x")], "h2"))).not.toEqual(one);
+    expect(await digests(sourceOf([edit("a.ts", "y")]))).not.toEqual(one);
   });
 
   it("GATE-04 the tier is never below tierOf (property)", async () => {

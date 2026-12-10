@@ -27,12 +27,29 @@ const numbers = (value: Tree, prefix: string): Numbers => {
   );
 };
 
-const limitKey = /^(?:budgets|gate\.bounds|breaker)\.|max/i;
+const limitKey =
+  /^(?:budgets|gate\.bounds|breaker)\.|^gate\.thresholds\.max|(?:[Mm]ax|Max[A-Z]\w*)$/;
 
-const floorKey = /^gate\.thresholds\.|coverage|mutation/i;
+const floorKey = /^gate\.thresholds\./;
 
-const loosened = (key: string, before: number, after: number): boolean =>
-  limitKey.test(key) ? after > before : floorKey.test(key) && after < before;
+const loosened = (
+  key: string,
+  before: Option.Option<number>,
+  after: Option.Option<number>,
+): boolean => {
+  if (limitKey.test(key)) {
+    return (
+      Option.isSome(after) &&
+      Option.match(before, { onNone: () => true, onSome: (old) => after.value > old })
+    );
+  }
+
+  return (
+    floorKey.test(key) &&
+    Option.isSome(before) &&
+    Option.match(after, { onNone: () => true, onSome: (now) => now < before.value })
+  );
+};
 
 /** A numeric limit (max, budget, bound, breaker) went up, or a floor (mutation, coverage) went down. */
 export const thresholdRaise: Detector = (diff) =>
@@ -43,9 +60,18 @@ export const thresholdRaise: Detector = (diff) =>
       (file) => {
         const before = numbers(yamlOf(baseOf(file)), "");
 
-        return Array.from(numbers(yamlOf(headOf(file)), ""))
-          .filter(([key, value]) => loosened(key, before.get(key) ?? value, value))
-          .map(([key]) => `${file.path} ${key}`);
+        const after = numbers(yamlOf(headOf(file)), "");
+        const keys = new Set([...before.keys(), ...after.keys()]);
+
+        return Array.from(keys)
+          .filter((key) =>
+            loosened(
+              key,
+              Option.fromNullishOr(before.get(key)),
+              Option.fromNullishOr(after.get(key)),
+            ),
+          )
+          .map((key) => `${file.path} ${key}`);
       },
     ),
   );
