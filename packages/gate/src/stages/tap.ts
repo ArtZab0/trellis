@@ -1,5 +1,5 @@
 import type { Finding } from "@trellis/schema";
-import { cleanText, firstLine, type Parsed, relativize, stripAnsi } from "./exit-rules.js";
+import { cleanText, firstLine, type Parsed, relativeTo, stripAnsi } from "./findings.js";
 
 /** What a vitest TAP report held. */
 export interface TapReport extends Parsed {
@@ -55,7 +55,7 @@ const failureFinding = (root: string, dir: string, test: TapTest): Finding => {
 
   const finding: Finding = {
     message: cleanText(root, title === "" ? detail : `${title}: ${detail}`),
-    file: where === undefined ? own : relativize(root, where.path),
+    file: where === undefined ? own : relativeTo(root, where.path),
     rule: title === "" ? "suite-failed" : "test-failed",
   };
 
@@ -87,12 +87,12 @@ export const parseTap = (root: string, dir: string, stdout: string): TapReport =
   const text = stripAnsi(stdout);
   const start = text.indexOf("TAP version");
 
-  if (start === -1) return { parsed: false, findings: [], tests: 0, files: 0 };
+  if (start === -1) return { readable: false, findings: [], tests: 0, files: 0 };
 
   const found = tests(text.slice(start).split("\n"));
 
   return {
-    parsed: true,
+    readable: true,
     findings: found.filter((test) => !test.ok).map((test) => failureFinding(root, dir, test)),
     tests: found.length,
     files: new Set(found.map((test) => splitName(test.name).file)).size,

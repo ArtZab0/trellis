@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { unitStage } from "../src/index.js";
 import { liveToolRunner } from "../src/live/tool-runner.js";
 import { runStage } from "../src/run-stage.js";
+import { expectNoAbsolutePaths } from "./live-helpers.js";
 import { diskFileSystem, snapshotTree } from "./stage-helpers.js";
 
 const fixture = (kind: "pass" | "fail") => join(import.meta.dirname, "fixtures", "unit", kind);
@@ -38,7 +39,8 @@ describe("unit stage on fixtures (live vitest)", () => {
         rule: "test-failed",
       },
     ]);
-    expect(JSON.stringify(failure)).not.toMatch(/\/home\/|\/tmp\/|\u001b|\d+(\.\d+)?\s?ms/);
+    expect(JSON.stringify(failure)).not.toMatch(/\u001b|\d+(\.\d+)?\s?ms/);
+    expectNoAbsolutePaths(JSON.stringify(failure));
     expect(snapshotTree(dir)).toBe(before);
   });
 

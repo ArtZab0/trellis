@@ -65,19 +65,103 @@ describe("unit stage parsing", () => {
     expect(outcome.result).toEqual({ verdict: "pass", summary: { tests: 1, files: 1 } });
   });
 
-  it("passes an empty report (no test files) with exit 0", async () => {
+  it("passes when one package has no test files but another ran tests", async () => {
+    const two = { ...files, "/repo/packages/c/package.json": '{"scripts":{"test":"vitest run"}}' };
+
+    const { outcome } = await runWithFakes(unitStage(root), two, (request) => ({
+      exitCode: 0,
+      stdout: request.cwd.endsWith("/c") ? "TAP version 13\n1..0\n" : recordedPass,
+      stderr: "",
+    }));
+
+    expect(outcome.result).toEqual({ verdict: "pass", summary: { tests: 1, files: 1 } });
+  });
+
+  it("fails when no test ran in the whole repo, even with exit 0", async () => {
     const stdout = "TAP version 13\n1..0\n";
     const { outcome } = await run(() => ({ exitCode: 0, stdout, stderr: "" }));
 
-    expect(outcome.result).toEqual({ verdict: "pass", summary: { tests: 0, files: 0 } });
+    expect(outcome.result.verdict).toBe("fail");
+    expect(failureOf(outcome)?.findings.map((f) => f.rule)).toEqual(["no-tests"]);
+  });
+
+  it("fails when no package has a test script", async () => {
+    const none = { ...files, "/repo/packages/a/package.json": '{"scripts":{}}' };
+    const { outcome, calls } = await runWithFakes(unitStage(root), none, () => ({
+      exitCode: 0,
+      stdout: recordedPass,
+      stderr: "",
+    }));
+
+    expect(calls).toHaveLength(0);
+    expect(failureOf(outcome)?.findings.map((f) => f.rule)).toEqual(["no-tests"]);
+  });
+
+  it("fails on a package.json that cannot be parsed instead of dropping the package", async () => {
+    const broken = {
+      ...files,
+      "/repo/packages/c/package.json": "{nope",
+      "/repo/packages/d/package.json": '{"scripts":{"test":1}}',
+    };
+
+    const { outcome } = await runWithFakes(unitStage(root), broken, () => ({
+      exitCode: 0,
+      stdout: recordedPass,
+      stderr: "",
+    }));
+
+    expect(outcome.result.verdict).toBe("fail");
+    expect(failureOf(outcome)?.findings.map((f) => [f.file, f.rule])).toEqual([
+      ["packages/c/package.json", "workspace-error"],
+      ["packages/d/package.json", "workspace-error"],
+    ]);
+  });
+
+  it("fails on a workspace pattern it does not support", async () => {
+    const odd = {
+      ...files,
+      "/repo/pnpm-workspace.yaml": "packages:\n  - packages/*\n  - 'a/*/b'\n",
+    };
+    const { outcome } = await runWithFakes(unitStage(root), odd, () => ({
+      exitCode: 0,
+      stdout: recordedPass,
+      stderr: "",
+    }));
+
+    expect(failureOf(outcome)?.findings.map((f) => [f.file, f.rule])).toEqual([
+      ["pnpm-workspace.yaml", "workspace-error"],
+    ]);
+  });
+
+  it("supports exact, dir/*, dir/** and !negation patterns", async () => {
+    const tree = {
+      ...files,
+      "/repo/pnpm-workspace.yaml":
+        "packages:\n  - 'apps/web'\n  - \"tools/**\"\n  - packages/*\n  - '!packages/b'\n",
+      "/repo/apps/web/package.json": '{"scripts":{"test":"vitest run"}}',
+      "/repo/apps/other/package.json": '{"scripts":{"test":"vitest run"}}',
+      "/repo/tools/x/y/package.json": '{"scripts":{"test":"vitest run"}}',
+      "/repo/tools/x/node_modules/z/package.json": '{"scripts":{"test":"vitest run"}}',
+    };
+
+    const { outcome, calls } = await runWithFakes(unitStage(root), tree, () => ({
+      exitCode: 0,
+      stdout: recordedPass,
+      stderr: "",
+    }));
+
+    expect(outcome.result.verdict).toBe("pass");
+    expect(calls.map((call) => call.cwd).toSorted()).toEqual([
+      "/repo/apps/web",
+      "/repo/packages/a",
+      "/repo/tools/x/y",
+    ]);
   });
 
   it("fails an empty stdout even with exit 0", async () => {
     const { outcome } = await run(() => ({ exitCode: 0, stdout: "", stderr: "" }));
 
-    expect(failureOf(outcome)?.findings.map((finding) => finding.rule)).toEqual([
-      "unreadable-output",
-    ]);
+    expect(failureOf(outcome)?.findings.map((finding) => finding.rule)).toEqual(["tool-output"]);
   });
 
   it("fails a non-zero exit with no findings, with the last 20 stderr lines and no escapes", async () => {
@@ -89,7 +173,7 @@ describe("unit stage parsing", () => {
     const findings = failureOf(outcome)?.findings ?? [];
 
     expect(findings).toHaveLength(1);
-    expect(findings[0]?.rule).toBe("vitest-exit");
+    expect(findings[0]?.rule).toBe("tool-exit");
     expect(findings[0]?.message).toContain("line 29");
     expect(findings[0]?.message).not.toContain("line 9 ");
     expect(findings[0]?.message).not.toMatch(/\u001b|\/repo/);
@@ -98,15 +182,15 @@ describe("unit stage parsing", () => {
   it("names the exit code when a failed tool printed nothing", async () => {
     const { outcome } = await run(() => ({ exitCode: 7, stdout: "", stderr: "" }));
 
-    expect(failureOf(outcome)?.findings[0]?.message).toBe("vitest exited with code 7");
+    expect(failureOf(outcome)?.findings[0]?.message).toBe("vitest exited 7 with no findings");
   });
 
   it("treats garbage as unreadable on exit 0 and as an exit failure on non-zero", async () => {
     const zero = await run(() => ({ exitCode: 0, stdout: "{not tap", stderr: "" }));
     const one = await run(() => ({ exitCode: 1, stdout: "{not tap", stderr: "boom" }));
 
-    expect(failureOf(zero.outcome)?.findings[0]?.rule).toBe("unreadable-output");
-    expect(failureOf(one.outcome)?.findings[0]?.rule).toBe("vitest-exit");
+    expect(failureOf(zero.outcome)?.findings[0]?.rule).toBe("tool-output");
+    expect(failureOf(one.outcome)?.findings[0]?.rule).toBe("tool-exit");
   });
 
   it("fails a zero exit that still reports a failed test", async () => {
@@ -182,6 +266,10 @@ describe("unit stage inputs", () => {
     const base = await inputs({});
 
     expect(Object.keys(base ?? {})).toHaveLength(4);
+    expect(await inputs({ "/repo/packages/a/vitest.config.ts": "x" })).not.toEqual(base);
+    expect(
+      await inputs({ "/repo/packages/a/package.json": '{"scripts":{"test":"vitest"}}' }),
+    ).not.toEqual(base);
     expect(await inputs({})).toEqual(base);
     expect(await inputs({ "/repo/pnpm-lock.yaml": "lock: 2" })).not.toEqual(base);
     expect(await inputs({ "/repo/vitest.config.ts": "x" })).not.toEqual(base);

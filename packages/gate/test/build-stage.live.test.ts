@@ -2,7 +2,7 @@ import { Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 import { buildStage } from "../src/index.js";
 import { runStage } from "../src/run-stage.js";
-import { fixtureRoot, liveLayer, runLive } from "./live-helpers.js";
+import { expectNoAbsolutePaths, fixtureRoot, liveLayer, runLive } from "./live-helpers.js";
 import { snapshotTree } from "./stage-helpers.js";
 
 const run = (dir: string) =>
@@ -48,6 +48,7 @@ describe("build stage on fixtures (live tsc)", () => {
     expect(second.reproHash).toBe(first.reproHash);
     expect((await runLive(buildStage(fail))).reproHash).toBe(bad.reproHash);
     expect(text).not.toContain(fixtureRoot("build-stage"));
+    expectNoAbsolutePaths(text);
     expect(text).not.toContain(String.fromCharCode(27));
     expect(text).not.toMatch(/\d\s?ms\b/);
   }, 120_000);

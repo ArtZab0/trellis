@@ -1,3 +1,4 @@
+import { Effect, FileSystem } from "effect";
 import type { Finding } from "@trellis/schema";
 import type { StageFail, StageResult, StageSummary } from "../stage.js";
 import type { ToolResult } from "../tool-runner.js";
@@ -32,19 +33,36 @@ export const printable = (text: string): string =>
     .filter((char) => !isControl(char))
     .join("");
 
+const tempPath = /(?:[^\s'"()<>]*\/)?trellis-gate-[A-Za-z0-9_-]+\/?/g;
+
 const withSlash = (root: string): string => (root.endsWith("/") ? root : `${root}/`);
+
+/** Removes the absolute `root` and any `trellis-gate-*` temp path from `text`. */
+export const relativize = (root: string, text: string): string => {
+  const noTemp = text.replace(tempPath, "");
+
+  return root.startsWith("/") ? noTemp.split(withSlash(root)).join("") : noTemp;
+};
 
 /** Turns an absolute path under `root` into a repo-relative posix path; other paths pass through. */
 export const relativeTo = (root: string, path: string): string => {
+  const posix = path.replace(/\\/g, "/").replace(tempPath, "");
   const base = withSlash(root);
-  const posix = path.replace(/\\/g, "/");
 
   return posix.startsWith(base) ? posix.slice(base.length) : posix.replace(/^(?:\.\/)+/, "");
 };
 
-/** Cleans a tool message: no ANSI or control characters, no absolute `root` paths. */
+/** Text with no ANSI, no control characters, no absolute `root` path and no temp-dir path; may be empty. */
+export const cleanText = (root: string, text: string): string =>
+  printable(relativize(root, stripAnsi(text))).trim();
+
+/** The first non-empty line of a text, cleaned. */
+export const firstLine = (root: string, text: string): string =>
+  cleanText(root, text.split("\n").find((line) => line.trim() !== "") ?? "");
+
+/** Like `cleanText`, but never empty: schema text must be non-empty. */
 export const cleanMessage = (root: string, text: string): string => {
-  const cleaned = printable(text).split(withSlash(root)).join("").trim();
+  const cleaned = cleanText(root, text);
 
   return cleaned === "" ? "(no message)" : cleaned;
 };
@@ -63,15 +81,16 @@ export const tailMessage = (root: string, result: ToolResult): string => {
 
   const lines = text
     .split("\n")
-    .map((line) => cleanMessage(root, line))
-    .filter((line) => line !== "(no message)");
+    .map((line) => cleanText(root, line))
+    .filter((line) => line !== "");
 
   return lines.slice(-tailLines).join(" | ");
 };
 
 /**
- * What one tool run contributes. Any parsed finding counts, whatever the exit code. A non-zero exit
- * with none becomes one finding with the output tail. A zero exit with unreadable output is a failure too.
+ * What one tool run contributes (the only rule ids are `tool-exit` and `tool-output`). Any parsed
+ * finding counts, whatever the exit code. A non-zero exit with none becomes one finding with the
+ * output tail. A zero exit with unreadable output is a failure too.
  */
 export const judge = (
   root: string,
@@ -79,7 +98,7 @@ export const judge = (
   result: ToolResult,
   parsed: Parsed,
 ): ReadonlyArray<Finding> => {
-  if (parsed.findings.length > 0) return parsed.findings;
+  if (parsed.findings.length > 0) return sortFindings(parsed.findings);
 
   if (result.exitCode !== 0) {
     const tail = tailMessage(root, result);
@@ -115,3 +134,32 @@ export const verdictOf = (
 
   return failed;
 };
+
+const scrub = (real: string, finding: Finding): Finding => {
+  const message = relativize(real, finding.message);
+
+  return finding.file === undefined
+    ? { ...finding, message }
+    : { ...finding, message, file: relativeTo(real, finding.file) };
+};
+
+/**
+ * `verdictOf` after also stripping the real path of `root` (a symlinked checkout prints the
+ * resolved path in tool output) from every message and file.
+ */
+export const finish = (
+  root: string,
+  stage: string,
+  findings: ReadonlyArray<Finding>,
+  summary: StageSummary,
+): Effect.Effect<StageResult, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const real = yield* fs.realPath(root).pipe(Effect.orElseSucceed(() => root));
+
+    return verdictOf(
+      stage,
+      real === root ? findings : findings.map((finding) => scrub(real, finding)),
+      summary,
+    );
+  });

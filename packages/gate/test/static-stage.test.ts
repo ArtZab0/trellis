@@ -173,6 +173,6 @@ describe("static stage", () => {
   it("digests the lockfile, package.json and configs as inputs", async () => {
     const { failure } = await gate(() => ({ exitCode: 1, stdout: "", stderr: "x" }));
 
-    expect(Object.keys(failure?.repro.inputs ?? {})).toHaveLength(5);
+    expect(Object.keys(failure?.repro.inputs ?? {})).toHaveLength(1);
   });
 });

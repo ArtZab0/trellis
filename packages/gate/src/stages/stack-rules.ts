@@ -1,4 +1,4 @@
-import { Effect, Path } from "effect";
+import { Effect, FileSystem, Path } from "effect";
 import { configContract, loadContract } from "@trellis/core";
 import {
   applyBaselines,
@@ -12,8 +12,8 @@ import {
 } from "@trellis/rules";
 import type { Finding } from "@trellis/schema";
 import type { Stage } from "../stage.js";
-import { cleanMessage, cmp, verdictOf } from "./findings.js";
-import { fileDigests } from "./inputs.js";
+import { cleanMessage, cmp, finish } from "./findings.js";
+import { filesDigest, treeDigest } from "./input-digests.js";
 import { isExcluded, listFiles } from "./stack-rules-files.js";
 
 /** What the `stack-rules` stage checks. */
@@ -86,24 +86,66 @@ const findingsOf = (options: StackRulesOptions) =>
     Effect.provide(makeEngines({ plugins: options.plugins })),
   );
 
-const defaultInputs: ReadonlyArray<string> = [
-  "pnpm-lock.yaml",
-  "package.json",
-  ".trellis/trellis.yaml",
-];
+const ruleDirsOf = (root: string) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const config = yield* loadContract(configContract, `${root}/.trellis/trellis.yaml`);
+
+    return (config.rules?.dirs ?? ["rules"]).map((dir) => path.resolve(root, dir));
+  }).pipe(
+    Effect.catch(() => Effect.succeed([`${root}/rules`])),
+    Effect.provide(Path.layer),
+  );
+
+const pluginDirOf = (plugin: OxlintPlugin) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const start = path.dirname(plugin.entry);
+
+    const climb = (dir: string): Effect.Effect<string> =>
+      Effect.gen(function* () {
+        const has = yield* fs
+          .exists(path.join(dir, "package.json"))
+          .pipe(Effect.orElseSucceed(() => false));
+
+        const up = path.dirname(dir);
+
+        return has ? dir : up === dir ? start : yield* climb(up);
+      });
+
+    return yield* climb(start);
+  }).pipe(Effect.provide(Path.layer));
+
+const inputsOf = (options: StackRulesOptions) =>
+  Effect.gen(function* () {
+    const root = options.root;
+    const rules = yield* treeDigest(yield* ruleDirsOf(root));
+    const plugins = yield* treeDigest(yield* Effect.forEach(options.plugins, pluginDirOf));
+
+    const files = yield* filesDigest(root, [
+      "pnpm-lock.yaml",
+      "package.json",
+      ".trellis/trellis.yaml",
+      ".trellis/constitution.yaml",
+    ]);
+
+    return [files, rules, plugins];
+  });
 
 /**
  * The `stack-rules` stage: runs the project's rules (`rules.dirs` of `.trellis/trellis.yaml`) over
  * every file except `rules.exclude`, through `@trellis/rules` as a library (the path `trellis check`
  * uses). Every violation not covered by a baseline is a finding. It spawns no tool through the
  * `ToolRunner`; a rule-load, config or engine failure is a finding too. Inputs are digests of the
- * lockfile, `package.json` and the config.
+ * lockfile, `package.json`, the config and constitution, every file under `rules.dirs`, and the
+ * sources of the oxlint plugins.
  */
 export const stackRulesStage = (options: StackRulesOptions): Stage => ({
   name: "stack-rules",
-  inputs: () => fileDigests(options.root, defaultInputs),
+  inputs: () => inputsOf(options),
   run: () =>
-    Effect.map(findingsOf(options), (findings) =>
-      verdictOf("stack-rules", findings, { violations: findings.length }),
+    Effect.flatMap(findingsOf(options), (findings) =>
+      finish(options.root, "stack-rules", findings, { violations: findings.length }),
     ),
 });

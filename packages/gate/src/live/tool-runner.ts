@@ -1,10 +1,11 @@
-import { execFile } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Effect, Layer, Predicate } from "effect";
+import { Effect, Layer } from "effect";
 import {
   defaultTimeoutMs,
+  isPinnedTool,
   type PinnedTool,
   ToolError,
   type ToolErrorKind,
@@ -19,40 +20,111 @@ const MAX_BUFFER = 256 * 1024 * 1024;
 const describeCause = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
 
+const killGroup = (pid: number | undefined): void => {
+  if (pid === undefined) return;
+
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+    return;
+  }
+};
+
+const exitOf = (child: ChildProcess): Promise<void> =>
+  new Promise<void>((done) => {
+    child.once("exit", () => {
+      done();
+    });
+    child.once("error", () => {
+      done();
+    });
+  });
+
+interface Watch {
+  settled: boolean;
+  size: number;
+  timer: NodeJS.Timeout | undefined;
+}
+
+type Answer = Effect.Effect<ToolResult, ToolError>;
+
+const wire = (
+  child: ChildProcess,
+  tool: PinnedTool,
+  state: Watch,
+  settle: (answer: Answer) => void,
+) => {
+  const out: Buffer[] = [];
+  const err: Buffer[] = [];
+
+  const fail = (kind: ToolErrorKind, detail: string) => {
+    settle(Effect.fail(new ToolError({ tool, kind, detail })));
+  };
+
+  const collect = (into: Buffer[]) => (chunk: Buffer) => {
+    state.size += chunk.length;
+    into.push(chunk);
+
+    if (state.size > MAX_BUFFER) fail("overflow", `${tool} printed more than 256 MiB`);
+  };
+
+  child.stdout?.on("data", collect(out));
+  child.stderr?.on("data", collect(err));
+  child.once("error", (error) => {
+    fail("missing", `cannot run ${tool}: ${describeCause(error)}`);
+  });
+  child.once("close", (code) => {
+    settle(
+      Effect.succeed({
+        exitCode: code ?? 1,
+        stdout: Buffer.concat(out).toString("utf8"),
+        stderr: Buffer.concat(err).toString("utf8"),
+      }),
+    );
+  });
+
+  return fail;
+};
+
 const exec = (tool: PinnedTool, args: ReadonlyArray<string>, request: ToolRequest) =>
   Effect.callback<ToolResult, ToolError>((resume) => {
     const timeoutMs = request.timeoutMs ?? defaultTimeoutMs;
 
-    const fail = (kind: ToolErrorKind, detail: string) => {
-      resume(Effect.fail(new ToolError({ tool, kind, detail })));
+    const child = spawn(tool, [...args], {
+      cwd: request.cwd,
+      env: { PATH: process.env["PATH"] ?? "" },
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+
+    const exited = exitOf(child);
+    const state: Watch = { settled: false, size: 0, timer: undefined };
+
+    const settle = (answer: Answer) => {
+      if (state.settled) return;
+
+      state.settled = true;
+      clearTimeout(state.timer);
+      killGroup(child.pid);
+      void exited.then(() => {
+        resume(answer);
+      });
     };
 
-    execFile(
-      tool,
-      [...args],
-      {
-        cwd: request.cwd,
-        maxBuffer: MAX_BUFFER,
-        timeout: timeoutMs,
-        env: { PATH: process.env["PATH"] ?? "" },
-        windowsHide: true,
-      },
-      (error, stdout, stderr) => {
-        const e: { code?: unknown; killed?: boolean } = error ?? {};
+    const fail = wire(child, tool, state, settle);
 
-        if (e.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
-          fail("overflow", `${tool} printed more than 256 MiB`);
-        } else if (e.killed === true) {
-          fail("timeout", `${tool} timed out after ${String(timeoutMs)} ms`);
-        } else if (Predicate.isString(e.code)) {
-          fail("missing", `cannot run ${tool}: ${describeCause(error)}`);
-        } else {
-          const exitCode = Predicate.isNumber(e.code) ? e.code : error === null ? 0 : 1;
+    state.timer = setTimeout(() => {
+      fail("timeout", `${tool} timed out after ${String(timeoutMs)} ms`);
+    }, timeoutMs);
 
-          resume(Effect.succeed({ exitCode, stdout, stderr }));
-        }
-      },
-    );
+    return Effect.promise(() => {
+      state.settled = true;
+      clearTimeout(state.timer);
+      killGroup(child.pid);
+
+      return exited;
+    });
   });
 
 const makeDir = (tool: PinnedTool) =>
@@ -64,14 +136,29 @@ const makeDir = (tool: PinnedTool) =>
 const removeDir = (dir: string) =>
   Effect.promise(() => rm(dir, { recursive: true, force: true }).catch(() => undefined));
 
-const run = (request: ToolRequest): Effect.Effect<ToolResult, ToolError> =>
-  request.tempDir === true
+const run = (request: ToolRequest): Answer => {
+  if (!isPinnedTool(request.tool)) {
+    return Effect.fail(
+      new ToolError({
+        tool: String(request.tool),
+        kind: "unknown-tool",
+        detail: `${String(request.tool)} is not an allowlisted tool`,
+      }),
+    );
+  }
+
+  return request.tempDir === true
     ? Effect.acquireUseRelease(
         makeDir(request.tool),
         (dir) => exec(request.tool, withTempDir(request.args, dir), request),
         removeDir,
       )
     : exec(request.tool, request.args, request);
+};
 
-/** The live runner: `execFile`, no shell, PATH-only env, timeout, 256 MiB buffer, per-run temp dir. */
+/**
+ * The live runner: `spawn` in its own process group, no shell, PATH-only env, timeout, 256 MiB
+ * buffer, per-run temp dir. A timeout, an overflow or an interruption kills the whole process
+ * tree (SIGKILL to the group) and the temp dir is removed only after the child is dead.
+ */
 export const liveToolRunner = Layer.succeed(ToolRunner, { run });

@@ -3,7 +3,7 @@ import { Effect, FileSystem, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 import { runGate, scriptedToolRunner, stackRulesStage } from "../src/index.js";
 import { baseRun } from "./helpers.js";
-import { fixtureRoot, runLive } from "./live-helpers.js";
+import { expectNoAbsolutePaths, fixtureRoot, runLive } from "./live-helpers.js";
 
 const stage = (name: "pass" | "fail") =>
   stackRulesStage({ root: fixtureRoot(`stack-rules/${name}`), plugins: stackTsOxlintPlugins });
@@ -25,6 +25,7 @@ describe("stack-rules stage on fixtures (live rules)", () => {
     expect(failure?.findings).toHaveLength(1);
     expect(failure?.findings[0]).toMatchObject({ file: "src/index.ts", line: 1, rule: "no-any" });
     expect(JSON.stringify(report.failures)).not.toContain(fixtureRoot("stack-rules"));
+    expectNoAbsolutePaths(JSON.stringify(report.failures));
   }, 120_000);
 });
 

@@ -1,6 +1,8 @@
 import { sha256 } from "@trellis/schema";
 import { Effect, FileSystem, Option, Schema } from "effect";
 import type { DigestString } from "../stage.js";
+import { cmp } from "./findings.js";
+import { listFiles } from "./stack-rules-files.js";
 
 const decodeVersions = Schema.decodeUnknownOption(
   Schema.fromJsonString(
@@ -39,4 +41,39 @@ export const digestInputs = (
     const versions = yield* pinnedVersions(root, tools);
 
     return [...texts, versions].map(sha256);
+  });
+
+/**
+ * One digest of many files: each path (deduplicated, code-unit sorted) with its text, or a marker
+ * when it cannot be read. Changing, adding or removing any listed file changes the digest.
+ */
+export const filesDigest = (
+  root: string,
+  files: ReadonlyArray<string>,
+): Effect.Effect<DigestString, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const sorted = [...new Set(files)].sort(cmp);
+    const texts = yield* Effect.forEach(sorted, (file) => readOrMarker(`${root}/${file}`));
+    const parts = sorted.map((file, index) => `${file}\n${sha256(texts[index] ?? "")}`);
+
+    return sha256(parts.join("\n"));
+  });
+
+/**
+ * One digest of every file under each directory (code-unit sorted, content-hashed). A directory
+ * that cannot be listed digests as an unreadable marker, so fixing it changes the digest.
+ */
+export const treeDigest = (
+  dirs: ReadonlyArray<string>,
+): Effect.Effect<DigestString, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const parts = yield* Effect.forEach([...new Set(dirs)].sort(cmp), (dir) =>
+      listFiles(dir).pipe(
+        Effect.flatMap((files) => filesDigest(dir, files)),
+        Effect.catch((error) => Effect.succeed(`unreadable:${error.message}`)),
+        Effect.map((digest) => `${dir}\n${digest}`),
+      ),
+    );
+
+    return sha256(parts.join("\n"));
   });

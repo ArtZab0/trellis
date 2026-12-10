@@ -24,6 +24,7 @@ export { parseVitest, unitStage } from "./stages/unit.js";
 export { unmeasured, unmeasuredDigest } from "./unmeasured.js";
 
 export {
+  isPinnedTool,
   type PinnedTool,
   pinnedTools,
   runTool,

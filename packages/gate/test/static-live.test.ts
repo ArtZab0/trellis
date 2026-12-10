@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { staticStage } from "../src/index.js";
-import { fixtureRoot, runLive } from "./live-helpers.js";
+import { expectNoAbsolutePaths, fixtureRoot, runLive } from "./live-helpers.js";
 
 const stage = (name: "pass" | "fail") => staticStage({ root: fixtureRoot(`static/${name}`) });
 
@@ -49,6 +49,7 @@ describe("static stage on fixtures (live tools)", () => {
     expect(second.failures).toEqual(first.failures);
     expect(second.reproHash).toBe(first.reproHash);
     expect(text).not.toContain(fixtureRoot("static"));
+    expectNoAbsolutePaths(text);
     expect(text).not.toContain(String.fromCharCode(27));
     expect(text).not.toMatch(/\d\s?ms\b/);
   }, 120_000);

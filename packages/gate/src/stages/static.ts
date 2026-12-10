@@ -2,8 +2,8 @@ import { Effect } from "effect";
 import type { Finding } from "@trellis/schema";
 import type { Stage } from "../stage.js";
 import { runTool, type ToolResult } from "../tool-runner.js";
-import { judge, type Parsed, verdictOf } from "./findings.js";
-import { fileDigests } from "./inputs.js";
+import { finish, judge, type Parsed } from "./findings.js";
+import { filesDigest } from "./input-digests.js";
 import { parseDepcruise, parseEslint, parseTsc } from "./static-parse.js";
 
 /** What the `static` stage checks, all paths relative to `root`. */
@@ -26,7 +26,11 @@ export interface StaticOptions {
   readonly depcruiseConfig?: string;
   /** Paths for dependency-cruiser. Default `["src"]`. */
   readonly depcruisePaths?: ReadonlyArray<string>;
-  /** Files whose digests are the stage's inputs. Default: lockfile, package.json and the three configs. */
+  /**
+   * Files whose combined digest is the stage's input. Default: the lockfile, `package.json` and
+   * `tsconfig.base.json`, every tsconfig the stage runs, each lint project's `package.json` and
+   * eslint config, the root eslint config and the dependency-cruiser config.
+   */
   readonly inputFiles?: ReadonlyArray<string>;
 }
 
@@ -82,29 +86,34 @@ const depcruiseFindings = (options: StaticOptions) =>
     ),
   );
 
-const defaultInputs: ReadonlyArray<string> = [
-  "pnpm-lock.yaml",
-  "package.json",
-  "tsconfig.json",
-  "eslint.config.js",
-  ".dependency-cruiser.cjs",
-];
+const inputFilesOf = (options: StaticOptions): ReadonlyArray<string> =>
+  options.inputFiles ?? [
+    "pnpm-lock.yaml",
+    "package.json",
+    "tsconfig.base.json",
+    "eslint.config.js",
+    options.depcruiseConfig ?? ".dependency-cruiser.cjs",
+    ...(options.tsconfigs ?? ["tsconfig.json"]),
+    ...(options.lintProjects ?? []).flatMap((project) =>
+      project.dir === "." ? [] : [`${project.dir}/package.json`, `${project.dir}/eslint.config.js`],
+    ),
+  ];
 
 /**
  * The `static` stage: `tsc --noEmit`, eslint and dependency-cruiser, each through the `ToolRunner`.
  * Findings are repo-relative and sorted; a failing exit with no finding still fails the stage.
- * Inputs are digests of the lockfile, `package.json` (the pinned tool versions) and the configs.
+ * Inputs are the lockfile, `package.json` (the pinned tool versions) and every config the tools read.
  */
 export const staticStage = (options: StaticOptions): Stage => ({
   name: "static",
-  inputs: () => fileDigests(options.root, options.inputFiles ?? defaultInputs),
+  inputs: () => Effect.map(filesDigest(options.root, inputFilesOf(options)), (digest) => [digest]),
   run: () =>
     Effect.gen(function* () {
       const tsc = yield* tscFindings(options);
       const eslint = yield* eslintFindings(options);
       const depcruise = yield* depcruiseFindings(options);
 
-      return verdictOf("static", [...tsc, ...eslint, ...depcruise], {
+      return yield* finish(options.root, "static", [...tsc, ...eslint, ...depcruise], {
         tsc: tsc.length,
         eslint: eslint.length,
         depcruise: depcruise.length,

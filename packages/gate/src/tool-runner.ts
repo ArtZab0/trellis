@@ -6,6 +6,10 @@ export const pinnedTools = ["tsc", "eslint", "depcruise", "vitest", "turbo"] as 
 /** One allowlisted tool name, such as `"tsc"`. */
 export type PinnedTool = (typeof pinnedTools)[number];
 
+/** True when `name` is allowlisted; the live runner checks this at run time, whatever the types said. */
+export const isPinnedTool = (name: string): name is PinnedTool =>
+  pinnedTools.some((tool) => tool === name);
+
 /** In `args`, this token is replaced by the per-run temp directory (needs `tempDir: true`). */
 export const tempDirToken = "{tempDir}";
 
@@ -28,11 +32,11 @@ export interface ToolResult {
 }
 
 /** Why a tool could not give a result. */
-export type ToolErrorKind = "missing" | "timeout" | "overflow" | "temp-dir";
+export type ToolErrorKind = "missing" | "timeout" | "overflow" | "temp-dir" | "unknown-tool";
 
 /** The tool could not run to completion: missing, timed out, printed too much or no temp dir. */
 export class ToolError extends Data.TaggedError("ToolError")<{
-  readonly tool: PinnedTool;
+  readonly tool: string;
   readonly kind: ToolErrorKind;
   readonly detail: string;
 }> {}

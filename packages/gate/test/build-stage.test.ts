@@ -21,15 +21,29 @@ const files = {
 };
 
 const clean = { exitCode: 0, stdout: "", stderr: "" };
-const run = (answer: Parameters<typeof runWithFakes>[2]) =>
-  runWithFakes(buildStage(root), files, answer);
+const shown = (compilerOptions: object) => ({
+  exitCode: 0,
+  stdout: JSON.stringify({ compilerOptions }),
+  stderr: "",
+});
+
+type Answer = Parameters<typeof runWithFakes>[2];
+
+/** Answers `tsc --showConfig` with a plain config and every other request with `answer`. */
+const withConfig =
+  (answer: Answer): Answer =>
+  (request) =>
+    request.args.includes("--showConfig") ? shown({ strict: true }) : answer(request);
+
+const run = (answer: Answer) => runWithFakes(buildStage(root), files, withConfig(answer));
 
 const failureOf = (outcome: Awaited<ReturnType<typeof run>>["outcome"]) =>
   Option.getOrUndefined(outcome.failure);
 
 describe("build stage", () => {
   it("builds each package with a build script into its own temp dir, never the tree", async () => {
-    const { outcome, calls } = await run(() => clean);
+    const { outcome, calls: all } = await run(() => clean);
+    const calls = all.filter((call) => !call.args.includes("--showConfig"));
 
     expect(outcome.result).toEqual({ verdict: "pass", summary: { packages: 2 } });
     expect(calls.map((call) => call.args[1])).toEqual([
@@ -75,7 +89,7 @@ describe("build stage", () => {
   });
 
   it("passes empty output with exit 0", () => {
-    expect(parseBuildTsc(root, "")).toEqual({ parsed: true, findings: [] });
+    expect(parseBuildTsc(root, "")).toEqual({ readable: true, findings: [] });
   });
 
   it("fails a non-zero exit with no diagnostics, using stdout when stderr is empty", async () => {
@@ -83,8 +97,8 @@ describe("build stage", () => {
     const findings = failureOf(outcome)?.findings ?? [];
 
     expect(findings).toHaveLength(2);
-    expect(findings.map((f) => f.rule)).toEqual(["tsc-exit", "tsc-exit"]);
-    expect(findings[0]?.message).toBe("something odd");
+    expect(findings.map((f) => f.rule)).toEqual(["tool-exit", "tool-exit"]);
+    expect(findings[0]?.message).toBe("tsc exited 1 with no findings: something odd");
   });
 
   it("fails on garbage output with a non-zero exit and passes garbage with exit 0", async () => {
@@ -107,9 +121,13 @@ describe("build stage", () => {
       ...files,
       "/repo/packages/b/package.json": '{"scripts":{"build":"node build.js"}}',
     };
-    const { outcome, calls } = await runWithFakes(buildStage(root), odd, () => clean);
+    const { outcome, calls } = await runWithFakes(
+      buildStage(root),
+      odd,
+      withConfig(() => clean),
+    );
 
-    expect(calls).toHaveLength(1);
+    expect(calls.filter((call) => !call.args.includes("--showConfig"))).toHaveLength(1);
     expect(failureOf(outcome)?.findings).toEqual([
       {
         message: 'build script is not "tsc -p tsconfig.json"; the gate builds only that',
@@ -131,17 +149,23 @@ describe("build stage", () => {
     const inputs = async (changed: Record<string, string>) =>
       failureOf(
         (
-          await runWithFakes(buildStage(root), { ...files, ...changed }, () => ({
-            exitCode: 1,
-            stdout: "",
-            stderr: "x",
-          }))
+          await runWithFakes(
+            buildStage(root),
+            { ...files, ...changed },
+            withConfig(() => ({ exitCode: 1, stdout: "", stderr: "x" })),
+          )
         ).outcome,
       )?.repro.inputs;
 
     const base = await inputs({});
 
     expect(Object.keys(base ?? {})).toHaveLength(5);
+    expect(
+      await inputs({ "/repo/packages/a/package.json": script.replace("tsc", "tsc ") }),
+    ).not.toEqual(base);
+    expect(
+      await inputs({ "/repo/packages/b/package.json": script.replace("tsc", "tsc ") }),
+    ).not.toEqual(base);
     expect(await inputs({})).toEqual(base);
     expect(await inputs({ "/repo/pnpm-lock.yaml": "lock: 2" })).not.toEqual(base);
     expect(await inputs({ "/repo/packages/a/tsconfig.json": '{"include":["lib"]}' })).not.toEqual(
@@ -150,5 +174,49 @@ describe("build stage", () => {
     expect(
       await inputs({ "/repo/package.json": '{"devDependencies":{"typescript":"7.0.0"}}' }),
     ).not.toEqual(base);
+  });
+
+  it.each([
+    ["declarationDir", { declarationDir: "../types" }],
+    ["tsBuildInfoFile", { tsBuildInfoFile: "x.tsbuildinfo" }],
+  ])("rejects a tsconfig that sets %s, since it would write the tree", async (name, options) => {
+    const { outcome, calls } = await run(() => clean);
+    const rejected = await runWithFakes(buildStage(root), files, (request) =>
+      request.args.includes("--showConfig") ? shown(options) : clean,
+    );
+
+    expect(outcome.result.verdict).toBe("pass");
+    expect(calls.filter((call) => call.tempDir === true)).toHaveLength(2);
+    expect(rejected.calls.filter((call) => call.tempDir === true)).toHaveLength(0);
+    expect(failureOf(rejected.outcome)?.findings.map((f) => [f.file, f.rule])).toEqual([
+      ["packages/a/tsconfig.json", "unsupported-tsconfig"],
+      ["packages/b/tsconfig.json", "unsupported-tsconfig"],
+    ]);
+    expect(failureOf(rejected.outcome)?.findings[0]?.message).toContain(name);
+  });
+
+  it("strips the ToolRunner temp dir from a TS5055-style message", async () => {
+    const stdout =
+      "error TS5055: Cannot write file '/tmp/trellis-gate-Ab3dEf/out/index.d.ts' because it would overwrite input file.\n" +
+      "/var/folders/x/trellis-gate-Zz9/out/a.d.ts(1,1): error TS5055: Cannot write file '/var/folders/x/trellis-gate-Zz9/out/a.d.ts'.";
+    const { outcome } = await run(() => ({ exitCode: 2, stdout, stderr: "" }));
+    const findings = failureOf(outcome)?.findings ?? [];
+
+    expect(findings.length).toBeGreaterThan(0);
+    expect(JSON.stringify(findings)).not.toMatch(/trellis-gate|\/tmp|\/var\/folders/);
+    expect(findings[0]?.message).toContain("'out/index.d.ts'");
+  });
+
+  it("fails on workspace problems instead of dropping the package", async () => {
+    const broken = { ...files, "/repo/packages/b/package.json": "{not json" };
+    const { outcome } = await runWithFakes(
+      buildStage(root),
+      broken,
+      withConfig(() => clean),
+    );
+
+    expect(failureOf(outcome)?.findings.map((f) => [f.file, f.rule])).toEqual([
+      ["packages/b/package.json", "workspace-error"],
+    ]);
   });
 });
