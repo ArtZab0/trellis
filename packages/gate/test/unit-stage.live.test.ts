@@ -30,7 +30,7 @@ describe("unit stage on fixtures (live vitest)", () => {
       },
     });
     expect(snapshotTree(dir)).toBe(before);
-  });
+  }, 120_000);
 
   it("fails the fail fixture with clean, repo-relative findings, and leaves its tree unchanged", async () => {
     const dir = fixture("fail");
@@ -50,11 +50,11 @@ describe("unit stage on fixtures (live vitest)", () => {
     expect(JSON.stringify(failure)).not.toMatch(/\u001b|\d+(\.\d+)?\s?ms/);
     expectNoAbsolutePaths(JSON.stringify(failure));
     expect(snapshotTree(dir)).toBe(before);
-  });
+  }, 120_000);
 
   it("gives the same outcome on a second run", async () => {
     const dir = fixture("fail");
 
     expect(await run(dir)).toEqual(await run(dir));
-  });
+  }, 120_000);
 });

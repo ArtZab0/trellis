@@ -27,7 +27,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Turbo's local cache survives between runs, so packages whose inputs did not change are
       # replayed instead of rebuilt and retested. PRs read main's cache but cannot write to it.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: turbo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.head_ref || github.ref_name }}-${{ github.sha }}
@@ -35,3 +36,9 @@ jobs:
             turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.head_ref || github.ref_name }}-
             turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-main-
       - run: pnpm verify:ci
+      # Saved even when verify fails, so a red run still leaves a warm cache for the next one.
+      - if: always() && steps.turbo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: ${{ steps.turbo-cache.outputs.cache-primary-key }}
