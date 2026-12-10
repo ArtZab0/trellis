@@ -9,7 +9,7 @@ A pure `decide()` that maps a certificate, tier, area trust and constitution to 
 - **Later-milestone inputs.** Breaker state (M8), consecutive clean merges and mutation score are plain inputs to `decide()` and to `transition()`. M3-07 does not compute them.
 - **Two-human rule.** Changes under `paths.tier3` need two human approvals. The constitution has no separate list of security paths.
 - **Skipped stages.** Per ADR-0020, a `skipped` stage counts as not-passed when the tier requires it.
-- **Sampler.** It is deterministic: sha256 of `commit + area` taken mod 10000, compared against the sampling rate.
+- **Sampler.** It is deterministic: sha256 of `<PR number>:<seed>` taken mod 10000 (ADR-0021), compared against the sampling rate.
 
 ## Constraints
 - Lives in `packages/core/src/policy/` and `packages/core/src/trust/`. No I/O.

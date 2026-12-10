@@ -34,6 +34,6 @@ export { decide, type DecideInput, outcomeRank, type VerifierAdvice } from "./po
 
 export { sampleBucket, sampled } from "./policy/sampler.js";
 
-export { transition } from "./trust/transition.js";
+export { transition, type TransitionResult } from "./trust/transition.js";
 
 export { type Tier, tierOf } from "./tier/tier.js";

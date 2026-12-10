@@ -19,6 +19,8 @@ export interface DecideInput {
   readonly verifierAdvice: Option.Option<VerifierAdvice>;
   readonly constitution: Constitution;
   readonly paths: ReadonlyArray<string>;
+  /** CODEOWNERS owners of the changed paths; they become the required reviewers. */
+  readonly owners: ReadonlyArray<string>;
   /** True when the deterministic sampler picked this change for audit. */
   readonly sampleHit: boolean;
 }
@@ -53,7 +55,6 @@ const tierReasons = (input: DecideInput): ReadonlyArray<Reason> => {
       : [reason("automerge-disabled", "Tier 0 automerge is off.")];
   }
 
-  // Tier 1 may auto-approve only when tier 0 may too (ADR-0021, monotonicity).
   if (constitution.automerge.tier1 === false || !constitution.automerge.tier0) {
     return [reason("automerge-disabled", "Tier 1 automerge is off.")];
   }
@@ -110,7 +111,7 @@ export const decide = (input: DecideInput): Decision => {
         ...base,
         requiredApprovals: {
           count: input.tier === 3 && touchesTier3(input) ? 2 : 1,
-          reviewers: input.constitution.humans,
+          reviewers: input.owners,
         },
       }
     : base;

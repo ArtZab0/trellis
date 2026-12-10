@@ -105,6 +105,7 @@ const input = (
   verifierAdvice: Option.fromNullishOr(advice),
   constitution: constitution(...automerge),
   paths: ["src/x.ts"],
+  owners: ["@ArtZab0"],
   sampleHit: true,
 });
 
@@ -220,7 +221,7 @@ describe("decide monotonicity (POL-02)", () => {
           verifierAdvice: Option.fromNullishOr(a),
         });
         const start = withAdvice(base, v.advice);
-        const raised = { ...start, tier: Math.max(v.tier, higher) as Tier };
+        const raised = { ...start, tier: higher > v.tier ? higher : v.tier };
         const demoted = { ...start, areas: [area("supervised")] };
         const tripped = { ...start, breakerOpen: true };
         const advised = withAdvice(start, "escalate");

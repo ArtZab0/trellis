@@ -16,24 +16,40 @@ const move = (state: AreaTrust, to: AreaTrust["state"], at: AreaTrust["since"], 
   log: [...state.log, { at, from: state.state, to, event }],
 });
 
+/** Outcome of a transition: the new state, or the unchanged state with an explicit `ignored` marker. */
+export type TransitionResult =
+  | { readonly kind: "changed"; readonly state: AreaTrust }
+  | { readonly kind: "ignored"; readonly state: AreaTrust; readonly reason: string };
+
+const ignored = (state: AreaTrust, reason: string): TransitionResult => ({
+  kind: "ignored",
+  state,
+  reason,
+});
+
 /**
  * Pure area trust transition. A supervised area becomes earned when the earn event meets the
  * constitution criteria; an earned area is demoted when the event is listed in demoteOn.
- * Any other event leaves the state unchanged (and unlogged).
+ * Any other event returns the unchanged state as `ignored` with a reason, so callers can log it.
  */
 export const transition = (
   state: AreaTrust,
   event: Event,
   at: AreaTrust["since"],
   rules: TrustRules,
-): AreaTrust => {
+): TransitionResult => {
   if (event.kind === "earn") {
-    return state.state === "supervised" && earnAllowed(event, rules)
-      ? move(state, "earned", at, event)
-      : state;
+    if (state.state !== "supervised")
+      return ignored(state, "earn event on an area that is not supervised");
+
+    return earnAllowed(event, rules)
+      ? { kind: "changed", state: move(state, "earned", at, event) }
+      : ignored(state, "earn criteria not met");
   }
 
-  return state.state === "earned" && rules.demoteOn.includes(event.on)
-    ? move(state, "supervised", at, event)
-    : state;
+  if (state.state !== "earned") return ignored(state, "demote event on an area that is not earned");
+
+  return rules.demoteOn.includes(event.on)
+    ? { kind: "changed", state: move(state, "supervised", at, event) }
+    : ignored(state, `demote event ${event.on} is not listed in demoteOn`);
 };

@@ -4,8 +4,8 @@
 Turn tier + certificate + area trust state into a merge decision, and enforce it on GitHub.
 
 ## Policy
-`decide({ tier, certificate?, gateReport, areas: AreaTrust[], constitution, verifierAdvice? }) → Decision`
-- `Decision = { kind: "auto-approve" | "needs-human" | "block", reasons: string[], requiredReviewers?: string[] }`
+`decide({ tier, certificate?, requiredStages, areas: AreaTrust[], constitution, owners, verifierAdvice?, ... }) → Decision`
+- `Decision = { outcome: "auto-approve" | "needs-human" | "block", reasons: { code, message }[], requiredApprovals?: { count, reviewers: string[] } }` (ADR-0021; reviewers come from CODEOWNERS and the tier)
 - No certificate → `block`.
 - Tier 3 → `needs-human` (two humans if any path matches the security globs).
 - Tier 2 → `needs-human`.
