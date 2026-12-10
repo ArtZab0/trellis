@@ -1,6 +1,6 @@
 # ADR-0021: `Decision` and `AreaTrust` contracts
 
-Status: Proposed (2026-12-10)
+Status: Accepted (2026-12-10)
 
 ## Decision
 

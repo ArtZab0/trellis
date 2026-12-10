@@ -1,14 +1,8 @@
 import { Schema } from "effect";
-import { PositiveCount, Text } from "./common.js";
+import { Instant, PositiveCount, Text } from "./common.js";
 
 const Ulid = Schema.String.check(
   Schema.isPattern(/^[0-9A-HJKMNP-TV-Z]{26}$/, { expected: "a ULID (26 Crockford base32 chars)" }),
-);
-
-const Instant = Schema.String.check(
-  Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/, {
-    expected: "an ISO instant in UTC, such as 2026-11-25T19:45:34Z",
-  }),
 );
 
 /** One line of the correction ledger, stored as JSONL (CONTRACTS §7). */

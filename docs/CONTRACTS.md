@@ -326,3 +326,31 @@ failures: Array<{
 }>
 // Findings never contain excerpts of the code under test; messages are capped and stripped of control characters.
 ```
+
+---
+
+## 10. Decision and AreaTrust (ADR-0021)
+
+```ts
+type Decision = {                           // output of decide()
+  version: 1
+  outcome: "auto-approve" | "needs-human" | "block"
+  reasons: Array<{ code: string; message: string }>   // non-empty; e.g. tier-requires-human, area-supervised,
+                                                      // stage-not-passed, verifier-advice, breaker-open
+  requiredApprovals?: { count: number; reviewers: string[] }  // only for needs-human
+  sampled: boolean                          // only an auto-approve can be sampled for audit
+  tier: 0 | 1 | 2 | 3
+  certificate: "present" | "absent"
+}
+type AreaTrust = {                          // trust state of one feature-map area
+  version: 1
+  area: string
+  state: "supervised" | "earned"
+  since: string                             // ISO instant of the last transition
+  log: Array<{ at: string; from: State; to: State; event:
+    | { kind: "earn"; consecutiveCleanMerges: number; minMutationScore: number; require: Array<"driver" | "properties" | "spec-clauses"> }
+    | { kind: "demote"; on: "escaped_defect" | "revert" | "incident"; ref: string } }>  // ref: PR number or incident id
+}
+```
+
+Outcome order: `auto-approve < needs-human < block`. Adding a reason never yields a more permissive outcome.
