@@ -1,8 +1,9 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "globalDependencies": ["tsconfig.base.json", "eslint.config.js", ".nvmrc", "biome.json"],
   "tasks": {
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
-    "typecheck": { "dependsOn": ["^build"] },
+    "typecheck": { "dependsOn": ["^build", "build"] },
     "lint": { "dependsOn": ["^build"] },
     "test": {
       "dependsOn": ["^build", "build"],
@@ -13,12 +14,30 @@
         "$TURBO_ROOT$/CODEOWNERS",
         "$TURBO_ROOT$/schemas/**",
         "$TURBO_ROOT$/.dependency-cruiser.cjs",
+        "$TURBO_ROOT$/tooling/gate-image/**",
+        "$TURBO_ROOT$/packages/stack-ts/rules/**",
+        "$TURBO_ROOT$/packages/core/test/fixtures/**",
         "$TURBO_ROOT$/eslint.config.js",
         "$TURBO_ROOT$/biome.json",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/turbo.json"
       ]
+    },
+    "//#trellis-check": {
+      "dependsOn": ["@trellis/cli#build"],
+      "env": ["GITHUB_BASE_REF", "GITHUB_TOKEN", "GITHUB_ACTIONS", "CI"],
+      "inputs": [
+        "**",
+        "!**/node_modules/**",
+        "!**/dist/**",
+        "!**/.turbo/**",
+        "!**/coverage/**",
+        "!**/.vitest/**",
+        "!**/*.tsbuildinfo",
+        "!.git/**"
+      ],
+      "outputs": []
     }
   }
 }

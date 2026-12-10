@@ -11,11 +11,13 @@
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "test": "turbo run test",
-    "verify": "biome format . && turbo run build typecheck lint test && pnpm deps && pnpm trellis check",
+    "verify": "biome format . && turbo run build typecheck lint test //#trellis-check && pnpm deps",
+    "verify:ci": "biome format . && turbo run build typecheck lint test && turbo run //#trellis-check --force && pnpm deps",
     "format": "biome format --write .",
     "format:check": "biome format .",
     "deps": "depcruise -c .dependency-cruiser.cjs -T err packages/*/src packages/*/test apps/*/src packs/*/src tooling/*/src",
     "gen": "turbo run build --filter=@trellis/tooling-gen^... && pnpm --filter @trellis/tooling-gen gen",
+    "trellis-check": "node packages/cli/dist/live/bin.js check",
     "trellis": "turbo run build --filter=@trellis/cli --output-logs=errors-only && node packages/cli/dist/live/bin.js"
   },
   "devDependencies": {

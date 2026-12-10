@@ -24,9 +24,14 @@ const fsLayer = Layer.succeed(FileSystem.FileSystem, diskFs);
 const engines = makeEngines({ plugins: stackTsOxlintPlugins });
 const layer = Layer.mergeAll(engines.pipe(Layer.provide(fsLayer)), fsLayer, Path.layer);
 
-const loadAll = Effect.gen(function* () {
-  return yield* loadRules([rulesDir]);
-}).pipe(Effect.provide(layer));
+const loadOnce = Effect.runPromise(
+  Effect.gen(function* () {
+    return yield* loadRules([rulesDir]);
+  }).pipe(Effect.provide(layer)),
+);
+
+/** The rule packages load once per file; every test shares the result (they never mutate it). */
+const loadAll = Effect.promise(() => loadOnce);
 
 describe("stack-ts rule packages", () => {
   it("loads every package under rules/ with zero errors", async () => {
@@ -275,7 +280,7 @@ describe("stack-ts rule packages", () => {
   });
 
   for (const id of ids) {
-    it(`RULES-06 renders the violation messages for ${id}`, async () => {
+    it.concurrent(`RULES-06 renders the violation messages for ${id}`, async ({ expect }) => {
       const loaded = await Effect.runPromise(loadAll);
       const rule = loaded.rules.find((r) => r.pkg.id === id);
       expect(rule).toBeDefined();
@@ -308,7 +313,7 @@ describe("stack-ts rule packages", () => {
   }
 
   for (const id of ids) {
-    it(`testRule passes for ${id}`, async () => {
+    it.concurrent(`testRule passes for ${id}`, async ({ expect }) => {
       const loaded = await Effect.runPromise(loadAll);
       const rule = loaded.rules.find((r) => r.pkg.id === id);
       expect(rule).toBeDefined();

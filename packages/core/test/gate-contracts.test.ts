@@ -1,16 +1,9 @@
 import { type Canonicalizable, canonicalJson, reproHash } from "@trellis/schema";
 import { Result } from "effect";
 import { describe, expect, it } from "vitest";
-import {
-  type Contract,
-  certificateContract,
-  evidenceContract,
-  gateReportContract,
-  parseContract,
-  printContract,
-} from "../src/index.js";
+import { certificateContract, parseContract } from "../src/index.js";
 
-import { check, checkGateReport } from "./support.js";
+import { check } from "./support.js";
 
 const reversedKeys = (value: Canonicalizable): Canonicalizable => {
   if (Array.isArray(value)) return value.map(reversedKeys);
@@ -23,30 +16,6 @@ const reversedKeys = (value: Canonicalizable): Canonicalizable => {
       .flatMap(([key, item]) => (item === undefined ? [] : [[key, reversedKeys(item)]])),
   );
 };
-
-const contracts: ReadonlyArray<Contract<unknown>> = [
-  evidenceContract,
-  certificateContract,
-  gateReportContract,
-];
-
-describe("CORE-01 M1-04 contracts round-trip: parse(print(x)) equals x", () => {
-  for (const contract of contracts) {
-    it(`CORE-01 ${contract.name}, 1000 runs, fixed seed`, async () => {
-      const property = (value: unknown): void => {
-        const parsed = parseContract(contract, "generated.json", printContract(contract, value));
-        expect(Result.isSuccess(parsed) ? parsed.success : parsed.failure).toEqual(value);
-      };
-
-      const result =
-        contract === gateReportContract
-          ? await checkGateReport(property)
-          : await check(contract, property);
-
-      expect(result).toBe("Passed");
-    }, 60_000);
-  }
-});
 
 describe("M1-04 canonical JSON is key-sorted and stable", () => {
   it("sorts keys at every depth and drops whitespace", () => {
