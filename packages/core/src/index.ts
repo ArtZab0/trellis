@@ -32,4 +32,8 @@ export { loadProject, type Project, ProjectLoadFailed } from "./project/project.
 
 export { decide, type DecideInput, outcomeRank, type VerifierAdvice } from "./policy/decide.js";
 
+export { sampleBucket, sampled } from "./policy/sampler.js";
+
+export { transition } from "./trust/transition.js";
+
 export { type Tier, tierOf } from "./tier/tier.js";
