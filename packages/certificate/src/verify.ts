@@ -2,8 +2,7 @@ import { bundleFromJSON } from "@sigstore/bundle";
 import { TrustedRoot } from "@sigstore/protobuf-specs";
 import { PolicyError, toSignedEntity, toTrustMaterial, Verifier } from "@sigstore/verify";
 import { Data, Effect, Schema } from "effect";
-import { Certificate } from "@trellis/schema";
-import { sha256Hex } from "./live/sha256.js";
+import { Certificate, sha256 } from "@trellis/schema";
 import { CERTIFICATE_PAYLOAD_TYPE, type DsseBundle } from "./signer.js";
 
 /** The signer is not the trusted identity (Fulcio SAN or OIDC issuer differ). */
@@ -84,10 +83,11 @@ const runVerifier = (bundleJson: DsseBundle, options: VerifyOptions) =>
           }),
   });
 
-const parseCertificate = (signed: string) =>
-  Schema.decodeUnknownEffect(Schema.fromJsonString(Certificate))(signed).pipe(
-    Effect.mapError((cause) => new InvalidSignature({ reason: cause.message })),
-  );
+/** Strict decode of the signed payload: unknown fields are rejected. */
+export const parseCertificate = (signed: string) =>
+  Schema.decodeUnknownEffect(Schema.fromJsonString(Certificate), { onExcessProperty: "error" })(
+    signed,
+  ).pipe(Effect.mapError((cause) => new InvalidSignature({ reason: cause.message })));
 
 /**
  * Verify a signed certificate bundle (JSON form): Fulcio identity, signature, Rekor entry, that the
@@ -116,10 +116,10 @@ export const verify = (
     yield* runVerifier(bundleJson, options);
 
     const signed = Buffer.from(shape.dsseEnvelope.payload, "base64").toString("utf8");
-    const presented = sha256Hex(options.certificateJson);
+    const presented = sha256(options.certificateJson);
 
-    if (sha256Hex(signed) !== presented) {
-      return yield* new DigestMismatch({ signed: sha256Hex(signed), presented });
+    if (sha256(signed) !== presented) {
+      return yield* new DigestMismatch({ signed: sha256(signed), presented });
     }
 
     const certificate = yield* parseCertificate(signed);

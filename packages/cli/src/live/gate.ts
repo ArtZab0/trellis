@@ -71,6 +71,7 @@ const factsOf = (cwd: string): GateWiring["facts"] =>
   });
 
 const packageDirs: ReadonlyArray<string> = [
+  "packages/certificate",
   "packages/cli",
   "packages/core",
   "packages/diff",
@@ -101,6 +102,7 @@ const packageDirs: ReadonlyArray<string> = [
 ];
 
 const testProjects: ReadonlyArray<string> = [
+  "certificate",
   "cli",
   "core",
   "dst",

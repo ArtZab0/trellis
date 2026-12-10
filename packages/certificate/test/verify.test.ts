@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { Effect, Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { verify, type VerifyOptions } from "../src/index.js";
+import { parseCertificate } from "../src/verify.js";
 
 // Recorded offline with @sigstore/sign 4.1.0 against @sigstore/mock (ephemeral Fulcio CA,
 // CT log and Rekor sharing one key); fixtures/root.json is the matching trusted root.
@@ -122,5 +123,22 @@ describe("verify (GATE-05)", () => {
     expect(await tagOf(badSig)).toBe("InvalidSignature");
     expect(await tagOf(badPayload, { certificateJson: payload })).toBe("InvalidSignature");
     expect(await tagOf({ nope: 1 })).toBe("InvalidSignature");
+  });
+
+  it("rejects a signed payload with extra fields", async () => {
+    const extra = JSON.stringify({ ...JSON.parse(certificateJson), injected: true });
+    const tag = await Effect.runPromise(
+      parseCertificate(extra).pipe(
+        Effect.match({ onSuccess: () => "ok", onFailure: (e) => e._tag }),
+      ),
+    );
+    expect(tag).toBe("InvalidSignature");
+    expect(
+      await Effect.runPromise(
+        parseCertificate(certificateJson).pipe(
+          Effect.match({ onSuccess: () => "ok", onFailure: (e) => e._tag }),
+        ),
+      ),
+    ).toBe("ok");
   });
 });
