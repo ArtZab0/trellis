@@ -1,7 +1,14 @@
 import { execFile } from "node:child_process";
-import { unmeasuredDigest } from "@trellis/gate";
+import {
+  buildStage,
+  stackRulesStage,
+  staticStage,
+  unitStage,
+  unmeasuredDigest,
+} from "@trellis/gate";
 import { liveToolRunner } from "@trellis/gate/live/tool-runner";
 import { sha256 } from "@trellis/schema";
+import { stackTsOxlintPlugins } from "@trellis/stack-ts/live/plugins";
 import { Effect, FileSystem, Option } from "effect";
 import { HostLookup, parseRemote } from "../github-access.js";
 import { ConfigError, type GateFacts, type GateWiring } from "../registry.js";
@@ -60,9 +67,74 @@ const factsOf = (cwd: string): GateWiring["facts"] =>
     return facts;
   });
 
-/** The live gate wiring: no stages until M3-02, project facts from git and the working tree. */
+const packageDirs: ReadonlyArray<string> = [
+  "packages/cli",
+  "packages/core",
+  "packages/diff",
+  "packages/drift",
+  "packages/drive",
+  "packages/dst",
+  "packages/evals",
+  "packages/evidence",
+  "packages/features",
+  "packages/gate",
+  "packages/github",
+  "packages/ledger",
+  "packages/orchestrator",
+  "packages/rules",
+  "packages/schema",
+  "packages/spec",
+  "packages/stack-ts",
+  "apps/control-plane",
+  "apps/github-app",
+  "packs/spec-accounts-roles",
+  "packs/spec-file-storage",
+  "packs/spec-ledger",
+  "packs/stack-ts-v1",
+  "tooling/dep-checks",
+  "tooling/gen",
+  "tooling/lint-checks",
+  "tooling/repo-checks",
+];
+
+const testProjects: ReadonlyArray<string> = [
+  "cli",
+  "core",
+  "dst",
+  "gate",
+  "github",
+  "rules",
+  "schema",
+  "stack-ts",
+].map((name) => `packages/${name}/test/tsconfig.json`);
+
+const lintProjects = packageDirs.map((dir) => ({
+  dir,
+  paths: ["src", ...(testProjects.includes(`${dir}/test/tsconfig.json`) ? ["test"] : [])],
+}));
+
+const staticOptionsOf = (cwd: string) => ({
+  root: cwd,
+  tsconfigs: [...packageDirs.map((dir) => `${dir}/tsconfig.json`), ...testProjects].toSorted(),
+  lintProjects,
+  depcruiseConfig: ".dependency-cruiser.cjs",
+  depcruisePaths: [
+    "packages/*/src",
+    "packages/*/test",
+    "apps/*/src",
+    "packs/*/src",
+    "tooling/*/src",
+  ],
+});
+
+/** The live gate wiring: `static`, `stack-rules`, `unit` and `build` on this project; facts from git and the tree. */
 export const liveGate = (cwd: string): GateWiring => ({
-  stages: [],
+  stages: [
+    staticStage(staticOptionsOf(cwd)),
+    stackRulesStage({ root: cwd, plugins: stackTsOxlintPlugins }),
+    unitStage(cwd),
+    buildStage(cwd),
+  ],
   tools: liveToolRunner,
   facts: factsOf(cwd),
 });

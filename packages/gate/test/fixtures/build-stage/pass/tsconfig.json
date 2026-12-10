@@ -1,0 +1,1 @@
+{ "compilerOptions": { "strict": true, "outDir": "dist", "rootDir": "src", "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "types": [], "skipLibCheck": true }, "include": ["src"] }

@@ -14,6 +14,14 @@ export interface StaticOptions {
   readonly tsconfigs?: ReadonlyArray<string>;
   /** Paths for eslint. Default `["."]`. */
   readonly lintPaths?: ReadonlyArray<string>;
+  /**
+   * Run eslint once per directory (relative to `root`) with its own paths, instead of once at
+   * `root`. A monorepo needs this: typed linting over every package at once runs out of memory.
+   */
+  readonly lintProjects?: ReadonlyArray<{
+    readonly dir: string;
+    readonly paths: ReadonlyArray<string>;
+  }>;
   /** dependency-cruiser config. Default `.dependency-cruiser.cjs`. */
   readonly depcruiseConfig?: string;
   /** Paths for dependency-cruiser. Default `["src"]`. */
@@ -44,12 +52,22 @@ const tscFindings = (options: StaticOptions) =>
     ),
   ).pipe(Effect.map((all) => all.flat()));
 
-const eslintFindings = (options: StaticOptions) =>
-  tool(options, "eslint", ["-f", "json", ...(options.lintPaths ?? ["."])]).pipe(
+const eslintIn = (options: StaticOptions, dir: string, paths: ReadonlyArray<string>) =>
+  runTool({
+    tool: "eslint",
+    args: ["-f", "json", ...paths],
+    cwd: dir === "." ? options.root : `${options.root}/${dir}`,
+  }).pipe(
     Effect.map((result) =>
       outcome(options, "eslint", result, parseEslint(options.root, result.stdout)),
     ),
   );
+
+const eslintFindings = (options: StaticOptions) =>
+  Effect.forEach(
+    options.lintProjects ?? [{ dir: ".", paths: options.lintPaths ?? ["."] }],
+    (project) => eslintIn(options, project.dir, project.paths),
+  ).pipe(Effect.map((all) => all.flat()));
 
 const depcruiseFindings = (options: StaticOptions) =>
   tool(options, "depcruise", [

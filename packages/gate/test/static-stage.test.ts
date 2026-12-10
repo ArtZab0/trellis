@@ -47,6 +47,29 @@ describe("static stage", () => {
     expect(calls[1]?.args).toEqual(["-f", "json", "."]);
   });
 
+  it("runs eslint once per lint project, in that directory with its own paths", async () => {
+    const fake = scriptedToolRunner(clean);
+    const layer = Layer.mergeAll(
+      Layer.succeed(FileSystem.FileSystem, FileSystem.makeNoop({})),
+      fake.layer,
+    );
+    const lintProjects = [
+      { dir: "packages/a", paths: ["src", "test"] },
+      { dir: "packages/b", paths: ["src"] },
+    ];
+
+    await Effect.runPromise(
+      runGate(baseRun([staticStage({ root, lintProjects })])).pipe(Effect.provide(layer)),
+    );
+
+    expect(
+      fake.calls.filter((c) => c.tool === "eslint").map((c) => [c.cwd, c.args.slice(2)]),
+    ).toEqual([
+      [`${root}/packages/a`, ["src", "test"]],
+      [`${root}/packages/b`, ["src"]],
+    ]);
+  });
+
   it("runs tsc once per configured project", async () => {
     const fake = scriptedToolRunner(clean);
     const layer = Layer.mergeAll(
