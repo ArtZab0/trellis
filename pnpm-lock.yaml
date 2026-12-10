@@ -120,6 +120,9 @@ importers:
       minimatch:
         specifier: 11.0.9
         version: 11.0.9
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
     devDependencies:
       '@trellis/stack-ts':
         specifier: workspace:*

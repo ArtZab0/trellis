@@ -1,3 +1,13 @@
+export {
+  type Diff,
+  DiffError,
+  type DiffFile,
+  DiffSource,
+  type DiffSourceShape,
+  type Revisions,
+  type DiffChange,
+} from "./diff.js";
+
 export { type GateRun, runGate, stagesRan } from "./run.js";
 
 export { maxFindings, maxWhat, rerunCommand, stripControl } from "./shape.js";
@@ -16,6 +26,8 @@ export { type StaticOptions, staticStage } from "./stages/static.js";
 export { type StackRulesOptions, stackRulesStage } from "./stages/stack-rules.js";
 
 export { parseDepcruise, parseEslint, parseTsc } from "./stages/static-parse.js";
+
+export { type ClassifyOptions, classifyStage } from "./stages/classify.js";
 
 export { buildStage, parseBuildTsc, supportedBuildScript } from "./stages/build.js";
 

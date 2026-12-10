@@ -6,6 +6,7 @@ import { ConfigError, defineCommand, UsageError, type Context, type Report } fro
 const Args = Schema.Struct({
   stage: Schema.optionalKey(StageName),
   seed: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^\d+$/))),
+  base: Schema.optionalKey(Schema.String),
 });
 
 const config = (message: string) => new ConfigError({ message });
@@ -101,13 +102,14 @@ const defectMessage = (cause: unknown): string => {
 };
 
 /**
- * `trellis gate [--stage <name>] [--seed <n>]`: runs the pipeline's stages under the gate's
- * deterministic services and reports every failing stage with the exact command to rerun it. With
+ * `trellis gate [--stage <name>] [--seed <n>] [--base <ref>]`: runs the pipeline's stages under the gate's
+ * deterministic services (`--base` is the ref `classify` diffs against, default the merge base with origin/main) and reports every failing stage with the exact command to rerun it. With
  * `--json` the answer is the `GateReport`. Exit 2 when no stage ran.
  */
 export const gateCommand = defineCommand({
   name: "gate",
-  summary: "Run the gate stages (--stage <name> --seed <n>); exit 1 when a stage fails",
+  summary:
+    "Run the gate stages (--stage <name> --seed <n> --base <ref>); exit 1 when a stage fails",
   args: Args,
   run: (args, context) =>
     gate(args, context).pipe(
