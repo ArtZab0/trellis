@@ -20,7 +20,7 @@ describe("unit stage on fixtures (live vitest)", () => {
     const before = snapshotTree(dir);
     const outcome = await run(dir);
 
-    expect(outcome.result).toEqual({ verdict: "pass", summary: { tests: 1, files: 1 } });
+    expect(outcome.result).toEqual({ verdict: "pass", summary: { tests: 1, files: 1, "origin.implementer.count": 1, "origin.implementer.passed": 1 } });
     expect(snapshotTree(dir)).toBe(before);
   });
 

@@ -4,7 +4,7 @@ import type { Stage } from "../stage.js";
 import { runTool } from "../tool-runner.js";
 import { finish, judge } from "./findings.js";
 import { digestInputs, filesDigest } from "./input-digests.js";
-import { parseTap } from "./tap.js";
+import { type OriginCounts, type OriginOf, parseTap } from "./tap.js";
 import { workspacePackages } from "./workspace.js";
 
 /** Findings from vitest's TAP report: one per failed test, one per test file that could not run. */
@@ -22,24 +22,40 @@ interface PackageRun {
   readonly findings: ReadonlyArray<Finding>;
   readonly tests: number;
   readonly files: number;
+  readonly origins: OriginCounts;
 }
 
-const runPackage = (root: string, dir: string) =>
+const runPackage = (root: string, dir: string, originOf: OriginOf) =>
   Effect.map(
     runTool({ tool: "vitest", args: vitestArgs, cwd: dir === "." ? root : `${root}/${dir}` }),
     (result): PackageRun => {
-      const parsed = parseTap(root, dir, result.stdout);
+      const parsed = parseTap(root, dir, result.stdout, originOf);
 
       return {
         findings: judge(root, "vitest", result, parsed),
         tests: parsed.tests,
         files: parsed.files,
+        origins: parsed.origins,
       };
     },
   );
 
 const total = (runs: ReadonlyArray<PackageRun>, key: "tests" | "files"): number =>
   runs.reduce((sum, run) => sum + run[key], 0);
+
+/** `origin.<name>.count` and `origin.<name>.passed`, summed over packages. */
+const originSummary = (runs: ReadonlyArray<PackageRun>): Record<string, number> => {
+  const sums: Record<string, number> = {};
+
+  for (const run of runs) {
+    for (const [name, one] of Object.entries(run.origins)) {
+      sums[`origin.${name}.count`] = (sums[`origin.${name}.count`] ?? 0) + one.count;
+      sums[`origin.${name}.passed`] = (sums[`origin.${name}.passed`] ?? 0) + one.passed;
+    }
+  }
+
+  return sums;
+};
 
 const noTests: Finding = {
   message: "no test ran in any workspace package",
@@ -58,6 +74,7 @@ const verdictOf = (
   return finish(root, "unit", found.length === 0 && tests === 0 ? [noTests] : found, {
     tests,
     files: total(runs, "files"),
+    ...originSummary(runs),
   });
 };
 
@@ -82,10 +99,13 @@ const inDir = (dir: string, name: string): string => (dir === "." ? name : `${di
  * written (caches are off too). `--passWithNoTests` lets one package without test files pass; the
  * repo-wide `no-tests` finding catches the case where nothing ran anywhere.
  *
+ * Each test gets a computed origin via `originOf` (default: implementer); the summary carries
+ * `origin.<name>.count` / `.passed`. Failures block whatever the origin.
+ *
  * Inputs: lockfile, workspace file, pinned vitest version, and one digest over the root's and
  * every package's `package.json` and vitest config.
  */
-export const unitStage = (root: string): Stage => ({
+export const unitStage = (root: string, originOf: OriginOf = () => "implementer"): Stage => ({
   name: "unit",
   inputs: () =>
     Effect.gen(function* () {
@@ -106,7 +126,7 @@ export const unitStage = (root: string): Stage => ({
         (one) => one.dir === "." || one.scripts["test"] !== undefined,
       );
 
-      const runs = yield* Effect.forEach(tested, (one) => runPackage(root, one.dir));
+      const runs = yield* Effect.forEach(tested, (one) => runPackage(root, one.dir, originOf));
 
       return yield* verdictOf(root, runs, found.problems);
     }),

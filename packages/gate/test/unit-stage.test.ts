@@ -38,6 +38,26 @@ const run = (script: Parameters<typeof runWithFakes>[2]) =>
 const failureOf = (outcome: Awaited<ReturnType<typeof run>>["outcome"]) =>
   Option.getOrUndefined(outcome.failure);
 
+describe("unit stage origins", () => {
+  it("counts tests per computed origin and still fails on a failing human test", async () => {
+    const originOf = (file: string) => (file.startsWith("checks/") ? "human" : "implementer");
+    const stdout = recordedFail.replace("ok 2 - checks/add", "ok 2 - other/add");
+    const { outcome } = await runWithFakes(unitStage(root, originOf), files, () => ({
+      exitCode: 1,
+      stdout,
+      stderr: "",
+    }));
+
+    expect(outcome.result.verdict).toBe("fail");
+    expect(outcome.result.summary).toMatchObject({
+      "origin.human.count": 1,
+      "origin.human.passed": 0,
+      "origin.implementer.count": 1,
+      "origin.implementer.passed": 1,
+    });
+  });
+});
+
 describe("unit stage parsing", () => {
   it("turns a failed test into a repo-relative finding with no ANSI, path, stack or duration", async () => {
     const stdout = `${esc}[31m${recordedFail}${esc}[0m`;
@@ -62,7 +82,7 @@ describe("unit stage parsing", () => {
   it("passes a clean report and counts tests and files", async () => {
     const { outcome } = await run(() => ({ exitCode: 0, stdout: recordedPass, stderr: "" }));
 
-    expect(outcome.result).toEqual({ verdict: "pass", summary: { tests: 1, files: 1 } });
+    expect(outcome.result).toEqual({ verdict: "pass", summary: { tests: 1, files: 1, "origin.implementer.count": 1, "origin.implementer.passed": 1 } });
   });
 
   it("passes when one package has no test files but another ran tests", async () => {
@@ -74,7 +94,7 @@ describe("unit stage parsing", () => {
       stderr: "",
     }));
 
-    expect(outcome.result).toEqual({ verdict: "pass", summary: { tests: 1, files: 1 } });
+    expect(outcome.result).toEqual({ verdict: "pass", summary: { tests: 1, files: 1, "origin.implementer.count": 1, "origin.implementer.passed": 1 } });
   });
 
   it("fails when no test ran in the whole repo, even with exit 0", async () => {
