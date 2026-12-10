@@ -1,0 +1,124 @@
+name: gate-image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - tooling/gate-image/**
+      - .nvmrc
+      - .github/workflows/gate-image.yml
+  pull_request:
+    paths:
+      - tooling/gate-image/**
+      - .nvmrc
+      - .github/workflows/gate-image.yml
+  workflow_dispatch:
+
+permissions: read-all
+
+env:
+  IMAGE: ghcr.io/artzab0/trellis-gate
+  SOURCE_DATE_EPOCH: "1767225600" # 2026-01-01T00:00:00Z, fixed so rebuilds are comparable
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.b1.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Check tool versions against the pins
+        env:
+          BUILD_FLAGS: --load
+        run: tooling/gate-image/check.sh trellis-gate:ci
+      - name: Build 1
+        id: b1
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: tooling/gate-image
+          outputs: type=oci,dest=${{ runner.temp }}/b1.tar,rewrite-timestamp=true
+          no-cache: true
+          provenance: false
+          sbom: false
+          build-args: SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
+      - name: Build 2
+        id: b2
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: tooling/gate-image
+          outputs: type=oci,dest=${{ runner.temp }}/b2.tar,rewrite-timestamp=true
+          no-cache: true
+          provenance: false
+          sbom: false
+          build-args: SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
+      - name: Compare digests
+        env:
+          D1: ${{ steps.b1.outputs.digest }}
+          D2: ${{ steps.b2.outputs.digest }}
+        run: |
+          {
+            echo "### Reproducibility"
+            echo "- build 1: \`$D1\`"
+            echo "- build 2: \`$D2\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$D1" ] || [ -z "$D2" ] || [ "$D1" != "$D2" ]; then
+            echo "::error::rebuild is not reproducible or a digest is missing; document the difference in docs/questions/M3-04.md"
+            exit 1
+          fi
+      - name: Upload both builds for diagnosis
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-image-builds
+          path: |
+            ${{ runner.temp }}/b1.tar
+            ${{ runner.temp }}/b2.tar
+          retention-days: 3
+      - name: Keep the verified image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-image-oci
+          path: ${{ runner.temp }}/b1.tar
+          retention-days: 1
+
+  push:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gate-image-oci
+          path: ${{ runner.temp }}
+      - name: Push the verified image
+        env:
+          EXPECTED: ${{ needs.build.outputs.digest }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          TMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          skopeo copy --preserve-digests --digestfile "$TMP/pushed.digest" \
+            --dest-creds "$ACTOR:$TOKEN" \
+            "oci-archive:$TMP/b1.tar" "docker://$IMAGE"
+          PUSHED=$(cat "$TMP/pushed.digest")
+          if [ -z "$EXPECTED" ] || [ "$PUSHED" != "$EXPECTED" ]; then
+            echo "::error::pushed digest $PUSHED != verified digest $EXPECTED"
+            exit 1
+          fi
+          echo "Gate image: $IMAGE@$PUSHED"
+          {
+            echo "### Gate image"
+            echo "\`$IMAGE@$PUSHED\`"
+          } >> "$GITHUB_STEP_SUMMARY"
