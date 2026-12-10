@@ -1,0 +1,86 @@
+name: gate-image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - tooling/gate-image/**
+      - .nvmrc
+      - .github/workflows/gate-image.yml
+  pull_request:
+    paths:
+      - tooling/gate-image/**
+      - .nvmrc
+      - .github/workflows/gate-image.yml
+  workflow_dispatch:
+
+permissions: read-all
+
+env:
+  IMAGE: ghcr.io/artzab0/trellis-gate
+  SOURCE_DATE_EPOCH: "1767225600" # 2026-01-01T00:00:00Z, fixed so rebuilds are comparable
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Check tool versions against the pins
+        run: tooling/gate-image/check.sh trellis-gate:ci
+      - name: Build 1
+        id: b1
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: tooling/gate-image
+          outputs: type=oci,dest=${{ runner.temp }}/b1.tar,rewrite-timestamp=true
+          no-cache: true
+      - name: Build 2
+        id: b2
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: tooling/gate-image
+          outputs: type=oci,dest=${{ runner.temp }}/b2.tar,rewrite-timestamp=true
+          no-cache: true
+      - name: Compare digests
+        env:
+          D1: ${{ steps.b1.outputs.digest }}
+          D2: ${{ steps.b2.outputs.digest }}
+        run: |
+          {
+            echo "### Reproducibility"
+            echo "- build 1: \`$D1\`"
+            echo "- build 2: \`$D2\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$D1" != "$D2" ]; then
+            echo "::error::rebuild is not reproducible; document the difference in docs/questions/M3-04.md"
+            exit 1
+          fi
+      - name: Log in to ghcr
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push
+        id: push
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: tooling/gate-image
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true,rewrite-timestamp=true
+      - name: Publish digest
+        if: steps.push.outcome == 'success'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          echo "Gate image: $IMAGE@$DIGEST"
+          echo "### Gate image" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`$IMAGE@$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
