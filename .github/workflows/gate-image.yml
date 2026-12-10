@@ -26,7 +26,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      packages: write
+    outputs:
+      digest: ${{ steps.b1.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,26 +67,45 @@ jobs:
             echo "::error::rebuild is not reproducible or a digest is missing; document the difference in docs/questions/M3-04.md"
             exit 1
           fi
-      - name: Log in to ghcr
+      - name: Keep the verified image
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Push
-        id: push
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+          name: gate-image-oci
+          path: ${{ runner.temp }}/b1.tar
+          retention-days: 1
+
+  push:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          context: tooling/gate-image
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true,rewrite-timestamp=true
-          build-args: SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
-      - name: Publish digest
-        if: steps.push.outcome == 'success'
+          name: gate-image-oci
+          path: ${{ runner.temp }}
+      - name: Push the verified image
         env:
-          DIGEST: ${{ steps.push.outputs.digest }}
+          EXPECTED: ${{ needs.build.outputs.digest }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          TMP: ${{ runner.temp }}
         run: |
-          echo "Gate image: $IMAGE@$DIGEST"
-          echo "### Gate image" >> "$GITHUB_STEP_SUMMARY"
-          echo "\`$IMAGE@$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          skopeo copy --preserve-digests --digestfile "$TMP/pushed.digest" \
+            --dest-creds "$ACTOR:$TOKEN" \
+            "oci-archive:$TMP/b1.tar" "docker://$IMAGE"
+          PUSHED=$(cat "$TMP/pushed.digest")
+          if [ -z "$EXPECTED" ] || [ "$PUSHED" != "$EXPECTED" ]; then
+            echo "::error::pushed digest $PUSHED != verified digest $EXPECTED"
+            exit 1
+          fi
+          echo "Gate image: $IMAGE@$PUSHED"
+          {
+            echo "### Gate image"
+            echo "\`$IMAGE@$PUSHED\`"
+          } >> "$GITHUB_STEP_SUMMARY"
