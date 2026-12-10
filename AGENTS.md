@@ -8,7 +8,7 @@ Read `HANDOFF.md` first. This file is a map, not a manual. Keep it under 120 lin
 |---|---|
 | `pnpm install` | Install (pnpm, frozen lockfile in CI) |
 | `pnpm verify` | typecheck + lint + certified-stack rules + tests (+ gate from M3) |
-| `pnpm test --filter <pkg>` | Tests for one package |
+| `pnpm test --filter @trellis/<pkg>` | Tests for one package (scoped name required) |
 | `pnpm trellis <cmd>` | Run the CLI from source |
 | `pnpm gen` | Regenerate derived files (`schemas/*.schema.json` and `CODEOWNERS`; CI fails if stale) |
 
