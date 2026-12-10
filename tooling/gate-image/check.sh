@@ -16,6 +16,7 @@ expect() {
 }
 expect node "$(pin NODE_VERSION)" "$(docker run --rm "$tag" node --version | sed 's/^v//')"
 expect pnpm "$(pin PNPM_VERSION)" "$(docker run --rm "$tag" pnpm --version)"
-expect semgrep "$(pin SEMGREP_VERSION)" "$(docker run --rm "$tag" semgrep --version | head -1)"
+expect semgrep "$(sed -n 's/^semgrep==\([0-9.]*\).*/\1/p' "$here/requirements.txt")" "$(docker run --rm "$tag" semgrep --version | head -1)"
+expect pnpm-pkg "$(sed -n 's/.*"packageManager": "pnpm@\([^"]*\)".*/\1/p' "$here/../../package.json")" "$(pin PNPM_VERSION)"
 expect nvmrc "$(tr -d '[:space:]' < "$here/../../.nvmrc")" "$(pin NODE_VERSION)"
 exit "$fail"
