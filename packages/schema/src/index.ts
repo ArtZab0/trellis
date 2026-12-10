@@ -34,6 +34,8 @@ export { Feature } from "./feature.js";
 
 export { LedgerEvent } from "./ledger.js";
 
+export { AreaTrust, Decision } from "./policy.js";
+
 export { Baseline, RulePackage, TrellisCheckConfig } from "./rule.js";
 
 export { TaskSpec } from "./task.js";

@@ -30,4 +30,10 @@ export { type Contract, parseContract, printContract } from "./load/parse.js";
 
 export { loadProject, type Project, ProjectLoadFailed } from "./project/project.js";
 
+export { decide, type DecideInput, outcomeRank, type VerifierAdvice } from "./policy/decide.js";
+
+export { sampleBucket, sampled } from "./policy/sampler.js";
+
+export { transition, type TransitionResult } from "./trust/transition.js";
+
 export { type Tier, tierOf } from "./tier/tier.js";

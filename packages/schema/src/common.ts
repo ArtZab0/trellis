@@ -39,3 +39,10 @@ export const ClauseId = Schema.String.check(
     expected: 'a clause id such as "INV-balanced"',
   }),
 );
+
+/** An ISO instant in UTC. */
+export const Instant = Schema.String.check(
+  Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/, {
+    expected: "an ISO instant in UTC, such as 2026-11-25T19:45:34Z",
+  }),
+);

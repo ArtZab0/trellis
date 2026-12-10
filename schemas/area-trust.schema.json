@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "area-trust",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "enum": [
+        1
+      ]
+    },
+    "area": {
+      "type": "string",
+      "minLength": 1
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "supervised",
+        "earned"
+      ]
+    },
+    "since": {
+      "type": "string"
+    },
+    "log": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "supervised",
+              "earned"
+            ]
+          },
+          "to": {
+            "type": "string",
+            "enum": [
+              "supervised",
+              "earned"
+            ]
+          },
+          "event": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "earn"
+                    ]
+                  },
+                  "consecutiveCleanMerges": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "minMutationScore": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "require": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "driver",
+                        "properties",
+                        "spec-clauses"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "consecutiveCleanMerges",
+                  "minMutationScore",
+                  "require"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "demote"
+                    ]
+                  },
+                  "on": {
+                    "type": "string",
+                    "enum": [
+                      "escaped_defect",
+                      "revert",
+                      "incident"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "on",
+                  "ref"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "from",
+          "to",
+          "event"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "version",
+    "area",
+    "state",
+    "since",
+    "log"
+  ],
+  "additionalProperties": false
+}

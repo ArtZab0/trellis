@@ -170,7 +170,7 @@ tasks:
     goal: Policy engine (decide) + area trust state machine
     accept: [POL-01, POL-02, POL-03]
     dependsOn: [M1-06]
-    status: todo
+    status: done
   - id: M3-08
     goal: GitHub App server — webhooks, trellis/policy check, labels, policy-app approvals, idempotency
     accept: [GH-01, GH-02, GH-03]

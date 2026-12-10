@@ -13,8 +13,8 @@ describe("generated files are committed and current (run pnpm gen if these fail)
     expect(derived.flatMap((d) => (Result.isFailure(d) ? [d.failure] : []))).toEqual([]);
   });
 
-  it("M1-05: one JSON Schema per contract (12)", () => {
-    expect(schemas).toHaveLength(12);
+  it("M1-05: one JSON Schema per contract (14)", () => {
+    expect(schemas).toHaveLength(14);
   });
 
   for (const { path, text } of files) {

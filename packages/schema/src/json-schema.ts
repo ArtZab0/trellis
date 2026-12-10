@@ -5,6 +5,7 @@ import { Constitution } from "./constitution.js";
 import { EvidenceBundle } from "./evidence.js";
 import { Feature } from "./feature.js";
 import { LedgerEvent } from "./ledger.js";
+import { AreaTrust, Decision } from "./policy.js";
 import { Baseline, RulePackage, TrellisCheckConfig } from "./rule.js";
 import { Spec } from "./spec.js";
 import { TaskSpec } from "./task.js";
@@ -26,6 +27,8 @@ export const contractSchemas: ReadonlyArray<{
   { stem: "evidence-bundle", schema: EvidenceBundle },
   { stem: "certificate", schema: Certificate },
   { stem: "gate-report", schema: GateReport },
+  { stem: "decision", schema: Decision },
+  { stem: "area-trust", schema: AreaTrust },
 ];
 
 /** A generated file: its path under `schemas/` and its exact text. */
