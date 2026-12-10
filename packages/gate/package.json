@@ -9,6 +9,10 @@
       "types": "./dist/live/tool-runner.d.ts",
       "default": "./dist/live/tool-runner.js"
     },
+    "./live/provenance-origin": {
+      "types": "./dist/live/provenance-origin.d.ts",
+      "default": "./dist/live/provenance-origin.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"

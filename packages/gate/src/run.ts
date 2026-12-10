@@ -5,6 +5,7 @@ import type { SkipReason } from "@trellis/schema";
 import { runStage, type StageOutcome } from "./run-stage.js";
 import type { Stage, StageId } from "./stage.js";
 import type { ToolRunner } from "./tool-runner.js";
+import { checksOf } from "./provenance/aggregate.js";
 import { unmeasured } from "./unmeasured.js";
 
 /** Everything one gate run needs; the CLI fills `subject`, `inputs` and `issuedAt` in `live/`. */
@@ -60,6 +61,7 @@ const assemble = (run: GateRun, outcomes: ReadonlyArray<StageOutcome>) =>
     subject: run.subject,
     inputs: run.inputs,
     ...unmeasured,
+    checks: checksOf(outcomes[StageName.literals.indexOf("unit")]?.result.summary ?? {}),
     results: Object.fromEntries(
       StageName.literals.map((name, index) => [name, outcomes[index]?.result]),
     ),

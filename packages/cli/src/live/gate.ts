@@ -8,6 +8,7 @@ import {
   unmeasuredDigest,
 } from "@trellis/gate";
 import { SigstoreSigner } from "@trellis/certificate/live/sigstore-signer";
+import { gitOriginOf } from "@trellis/gate/live/provenance-origin";
 import { liveToolRunner } from "@trellis/gate/live/tool-runner";
 import { sha256 } from "@trellis/schema";
 import { stackTsOxlintPlugins } from "@trellis/stack-ts/live/plugins";
@@ -139,7 +140,7 @@ export const liveGate = (cwd: string, base: Option.Option<string> = Option.none(
       classifyStage({ root: cwd, source: gitDiffSource(cwd), base }),
       staticStage(staticOptionsOf(cwd)),
       stackRulesStage({ root: cwd, plugins: stackTsOxlintPlugins }),
-      unitStage(cwd),
+      unitStage(cwd, undefined, (dir) => gitOriginOf(cwd, dir)),
       buildStage(cwd),
     ],
     tools: liveToolRunner,

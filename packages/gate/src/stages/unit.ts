@@ -1,6 +1,6 @@
 import type { Finding } from "@trellis/schema";
 import { Effect } from "effect";
-import type { Stage } from "../stage.js";
+import type { GateServices, Stage } from "../stage.js";
 import { runTool } from "../tool-runner.js";
 import { finish, judge } from "./findings.js";
 import { digestInputs, filesDigest } from "./input-digests.js";
@@ -25,8 +25,12 @@ interface PackageRun {
   readonly origins: OriginCounts;
 }
 
-const runPackage = (root: string, dir: string, originOf: OriginOf) =>
-  Effect.map(
+/** Resolves the origin lookup for one package directory (default: a fixed one). */
+export type OriginSource = (dir: string) => Effect.Effect<OriginOf, never, GateServices>;
+
+const runPackage = (root: string, dir: string, source: OriginSource) =>
+  Effect.flatMap(source(dir), (originOf) =>
+    Effect.map(
     runTool({ tool: "vitest", args: vitestArgs, cwd: dir === "." ? root : `${root}/${dir}` }),
     (result): PackageRun => {
       const parsed = parseTap(root, dir, result.stdout, originOf);
@@ -38,7 +42,7 @@ const runPackage = (root: string, dir: string, originOf: OriginOf) =>
         origins: parsed.origins,
       };
     },
-  );
+  ));
 
 const total = (runs: ReadonlyArray<PackageRun>, key: "tests" | "files"): number =>
   runs.reduce((sum, run) => sum + run[key], 0);
@@ -105,7 +109,11 @@ const inDir = (dir: string, name: string): string => (dir === "." ? name : `${di
  * Inputs: lockfile, workspace file, pinned vitest version, and one digest over the root's and
  * every package's `package.json` and vitest config.
  */
-export const unitStage = (root: string, originOf: OriginOf = () => "implementer"): Stage => ({
+export const unitStage = (
+  root: string,
+  originOf: OriginOf = () => "implementer",
+  source: OriginSource = () => Effect.succeed(originOf),
+): Stage => ({
   name: "unit",
   inputs: () =>
     Effect.gen(function* () {
@@ -126,7 +134,7 @@ export const unitStage = (root: string, originOf: OriginOf = () => "implementer"
         (one) => one.dir === "." || one.scripts["test"] !== undefined,
       );
 
-      const runs = yield* Effect.forEach(tested, (one) => runPackage(root, one.dir, originOf));
+      const runs = yield* Effect.forEach(tested, (one) => runPackage(root, one.dir, source));
 
       return yield* verdictOf(root, runs, found.problems);
     }),
