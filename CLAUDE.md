@@ -9,3 +9,5 @@
 - Briefs name exact files/sections to read; agents work in place on the branch (no worktrees) unless editing in parallel.
 - Suggest `/clear` after each merged task; the main session never reads diffs or logs itself.
 - PRs: merge yourself with a plain `gh pr merge --squash` once `verify` is green; never `--admin` (main enforces checks for admins too).
+- Turbo filters need the scoped name: `pnpm test --filter @trellis/<pkg>` (bare `<pkg>` matches nothing).
+- Run the final `pnpm verify` and CI-failure triage with the `tester` agent (haiku), not an implementer; implementers then get only the failing lines.
