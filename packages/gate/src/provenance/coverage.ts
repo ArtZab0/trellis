@@ -46,7 +46,6 @@ export const countCoverage = (
   }
 
   const unique = Array.from(new Set(clauses));
-  // independentShare: independent checks / all checks (any outcome), as in aggregate.ts.
   const independent = checks.filter((check) => isIndependent(check.origin)).length;
 
   return {

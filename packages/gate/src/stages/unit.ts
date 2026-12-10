@@ -66,7 +66,6 @@ const inDir = (dir: string, name: string): string => (dir === "." ? name : `${di
 
 const testFile = /\.(test|spec)\.[cm]?[jt]sx?$/;
 
-/** One digest of the origin of every test file (sorted path:origin lines), so origin changes change inputs. */
 const originDigest = (root: string, dirs: ReadonlyArray<string>, source: OriginSource) =>
   Effect.gen(function* () {
     const lines: Array<string> = [];
