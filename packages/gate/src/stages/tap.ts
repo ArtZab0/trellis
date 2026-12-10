@@ -1,11 +1,35 @@
-import type { Finding } from "@trellis/schema";
+import type { CheckOrigin as CheckOriginSchema, Finding } from "@trellis/schema";
 import { cleanText, firstLine, type Parsed, relativeTo, stripAnsi } from "./findings.js";
+
+type CheckOrigin = typeof CheckOriginSchema.Type;
+
+/** Tests seen and passed per origin; only origins with at least one test appear. */
+export type OriginCounts = Readonly<
+  Partial<Record<CheckOrigin, { count: number; passed: number }>>
+>;
+
+/** Computed origin of a test file (repo-relative to the package dir); unknown files are implementer. */
+export type OriginOf = (file: string) => CheckOrigin;
 
 /** What a vitest TAP report held. */
 export interface TapReport extends Parsed {
   readonly tests: number;
   readonly files: number;
+  readonly origins: OriginCounts;
 }
+
+const countOrigins = (found: ReadonlyArray<TapTest>, originOf: OriginOf): OriginCounts => {
+  const counts: Partial<Record<CheckOrigin, { count: number; passed: number }>> = {};
+
+  for (const test of found) {
+    const origin = originOf(splitName(test.name).file);
+    const seen = counts[origin] ?? { count: 0, passed: 0 };
+
+    counts[origin] = { count: seen.count + 1, passed: seen.passed + (test.ok ? 1 : 0) };
+  }
+
+  return counts;
+};
 
 interface TapTest {
   readonly ok: boolean;
@@ -83,11 +107,16 @@ const tests = (lines: ReadonlyArray<string>): ReadonlyArray<TapTest> => {
  * the repo root (absolute paths are made relative to it) and `dir` the package directory the run
  * used as cwd. Durations (`# time=`) and stack text are dropped.
  */
-export const parseTap = (root: string, dir: string, stdout: string): TapReport => {
+export const parseTap = (
+  root: string,
+  dir: string,
+  stdout: string,
+  originOf: OriginOf = () => "implementer",
+): TapReport => {
   const text = stripAnsi(stdout);
   const start = text.indexOf("TAP version");
 
-  if (start === -1) return { readable: false, findings: [], tests: 0, files: 0 };
+  if (start === -1) return { readable: false, findings: [], tests: 0, files: 0, origins: {} };
 
   const found = tests(text.slice(start).split("\n"));
 
@@ -96,5 +125,6 @@ export const parseTap = (root: string, dir: string, stdout: string): TapReport =
     findings: found.filter((test) => !test.ok).map((test) => failureFinding(root, dir, test)),
     tests: found.length,
     files: new Set(found.map((test) => splitName(test.name).file)).size,
+    origins: countOrigins(found, originOf),
   };
 };

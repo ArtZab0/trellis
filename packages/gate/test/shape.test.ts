@@ -55,6 +55,7 @@ describe("ADR-0017 failure shaping", () => {
     expect(Schema.decodeUnknownSync(GateReport)(report)).toEqual(report);
     expect(report.bounds.propertySeeds).toEqual([]);
     expect(report.checks.independentShare).toBe(0);
+    expect(report.checks.byOrigin.implementer).toEqual({ count: 0, passed: 0 });
   });
 
   it("caps what at 200 UTF-16 units without splitting a surrogate pair (150 emoji end to end)", async () => {

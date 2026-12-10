@@ -31,7 +31,7 @@ export { type ClassifyOptions, classifyStage } from "./stages/classify.js";
 
 export { buildStage, parseBuildTsc, supportedBuildScript } from "./stages/build.js";
 
-export { parseVitest, unitStage } from "./stages/unit.js";
+export { type OriginSource, parseVitest, unitStage } from "./stages/unit.js";
 
 export { unmeasured, unmeasuredDigest } from "./unmeasured.js";
 

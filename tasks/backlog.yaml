@@ -185,7 +185,7 @@ tasks:
     goal: Check provenance — compute CheckOrigin per test/check; traceability counts independent origins only; certificate checks block
     accept: [GATE-08]
     dependsOn: [M3-02, M3-05]
-    status: todo
+    status: done
   - id: M3-11
     goal: Trend metrics library — erosion, verbosity, lines per clause, build time; METRICS.md definitions (constitution file)
     accept: [metric functions are pure and property-tested; definitions reviewed by a human]
