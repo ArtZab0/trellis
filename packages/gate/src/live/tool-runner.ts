@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { Effect, Layer } from "effect";
 import {
   defaultTimeoutMs,
+  hardenGitArgs,
+  isGitSubcommandAllowed,
   isPinnedTool,
   type PinnedTool,
   ToolError,
@@ -147,13 +149,26 @@ const run = (request: ToolRequest): Answer => {
     );
   }
 
-  return request.tempDir === true
+  if (request.tool === "git" && !isGitSubcommandAllowed(request.args)) {
+    return Effect.fail(
+      new ToolError({
+        tool: "git",
+        kind: "git-subcommand",
+        detail: `git ${request.args[0] ?? ""} is not an allowlisted subcommand`,
+      }),
+    );
+  }
+
+  const hardened =
+    request.tool === "git" ? { ...request, args: hardenGitArgs(request.args) } : request;
+
+  return hardened.tempDir === true
     ? Effect.acquireUseRelease(
         makeDir(request.tool),
-        (dir) => exec(request.tool, withTempDir(request.args, dir), request),
+        (dir) => exec(request.tool, withTempDir(hardened.args, dir), hardened),
         removeDir,
       )
-    : exec(request.tool, request.args, request);
+    : exec(request.tool, hardened.args, hardened);
 };
 
 /**

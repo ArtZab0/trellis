@@ -20,6 +20,8 @@ describe("gitOriginOf", () => {
         return { exitCode: 0, stdout: "pkg/a.test.ts\npkg/b.test.ts\npkg/src/x.ts\n", stderr: "" };
       }
 
+      if (request.args[0] === "status") return { exitCode: 0, stdout: "", stderr: "" };
+
       if (request.args[0] === "log") {
         const isA = request.args.some((arg) => arg.endsWith("a.test.ts"));
 

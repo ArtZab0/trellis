@@ -6,6 +6,30 @@ export const pinnedTools = ["tsc", "eslint", "depcruise", "vitest", "turbo", "gi
 /** One allowlisted tool name, such as `"tsc"`. */
 export type PinnedTool = (typeof pinnedTools)[number];
 
+/** The only git subcommands a stage may run (read-only history and status queries). */
+export const gitSubcommands = ["log", "show", "ls-files", "diff-tree", "status"] as const;
+
+/** Config that stops a repo from running code through git (fsmonitor, hooks, external diff). */
+export const gitHardeningArgs: ReadonlyArray<string> = [
+  "-c",
+  "core.fsmonitor=false",
+  "-c",
+  "core.hooksPath=/dev/null",
+  "-c",
+  "diff.external=",
+  "--no-pager",
+];
+
+/** True when `args` start with an allowlisted git subcommand. */
+export const isGitSubcommandAllowed = (args: ReadonlyArray<string>): boolean =>
+  gitSubcommands.some((sub) => sub === args[0]);
+
+/** Hardening flags first, then the caller's args (subcommand first). */
+export const hardenGitArgs = (args: ReadonlyArray<string>): ReadonlyArray<string> => [
+  ...gitHardeningArgs,
+  ...args,
+];
+
 /** True when `name` is allowlisted; the live runner checks this at run time, whatever the types said. */
 export const isPinnedTool = (name: string): name is PinnedTool =>
   pinnedTools.some((tool) => tool === name);
@@ -32,7 +56,13 @@ export interface ToolResult {
 }
 
 /** Why a tool could not give a result. */
-export type ToolErrorKind = "missing" | "timeout" | "overflow" | "temp-dir" | "unknown-tool";
+export type ToolErrorKind =
+  | "missing"
+  | "timeout"
+  | "overflow"
+  | "temp-dir"
+  | "unknown-tool"
+  | "git-subcommand";
 
 /** The tool could not run to completion: missing, timed out, printed too much or no temp dir. */
 export class ToolError extends Data.TaggedError("ToolError")<{

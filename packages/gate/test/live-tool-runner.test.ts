@@ -129,6 +129,16 @@ describe("live ToolRunner process tree", () => {
     expect(existsSync(dir)).toBe(false);
   }, 20_000);
 
+  it("rejects git subcommands outside the allowlist with a typed error", async () => {
+    for (const sub of ["config", "checkout", "fetch", "-c"]) {
+      const error = await live(
+        Effect.flip(runTool({ tool: "git", args: [sub, "x"], cwd: sandbox })),
+      );
+
+      expect(error.kind).toBe("git-subcommand");
+    }
+  });
+
   it("refuses a tool outside the allowlist at run time", async () => {
     const request: ToolRequest = Object.assign(
       { tool: "tsc", args: ["-rf", "x"], cwd: sandbox } satisfies ToolRequest,
