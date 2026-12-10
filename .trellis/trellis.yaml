@@ -11,7 +11,7 @@ adapters:
   artifactStore: { kind: s3, endpoint: "https://s3.example.com", bucket: evidence }
 mode: maintenance
 gate:
-  image: "ghcr.io/trellis-dev/gate@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  image: "ghcr.io/artzab0/trellis-gate@sha256:21846ebc399e5c3b38c98e7ac9454d7a65bdff2f1d95c32da1a93a5ddbedbf0a"
   seeds: { properties: [1, 2, 3], dst: [7], mutation: 42 }
   bounds: { machineDepth: 12, dstStepsPerSeed: 10000, propertyRuns: 1000 }
   thresholds: { mutation: 0.7, maxPrLines: 400 }
