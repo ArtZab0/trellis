@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import {
   buildStage,
+  classifyStage,
   stackRulesStage,
   staticStage,
   unitStage,
@@ -12,6 +13,7 @@ import { stackTsOxlintPlugins } from "@trellis/stack-ts/live/plugins";
 import { Effect, FileSystem, Option } from "effect";
 import { HostLookup, parseRemote } from "../github-access.js";
 import { ConfigError, type GateFacts, type GateWiring } from "../registry.js";
+import { gitDiffSource } from "./git-diff.js";
 import { nodeHostLookup } from "./host-lookup.js";
 
 const git = (cwd: string, args: ReadonlyArray<string>) =>
@@ -127,9 +129,10 @@ const staticOptionsOf = (cwd: string) => ({
   ],
 });
 
-/** The live gate wiring: `static`, `stack-rules`, `unit` and `build` on this project; facts from git and the tree. */
-export const liveGate = (cwd: string): GateWiring => ({
+/** The live gate wiring: `classify` (against `base`), `static`, `stack-rules`, `unit` and `build` on this project; facts from git and the tree. */
+export const liveGate = (cwd: string, base: Option.Option<string> = Option.none()): GateWiring => ({
   stages: [
+    classifyStage({ root: cwd, source: gitDiffSource(cwd), base }),
     staticStage(staticOptionsOf(cwd)),
     stackRulesStage({ root: cwd, plugins: stackTsOxlintPlugins }),
     unitStage(cwd),

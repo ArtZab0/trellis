@@ -1,4 +1,5 @@
-import { Predicate } from "effect";
+import { Option, Predicate } from "effect";
+import type { DiffFile } from "../diff.js";
 import {
   at,
   baseName,
@@ -28,7 +29,12 @@ const numbers = (value: Tree, prefix: string): Numbers => {
 
 const limitKey = /^(?:budgets|gate\.bounds|breaker)\.|max/i;
 
-/** A numeric limit (max, budget, bound, breaker) in project config went up. */
+const floorKey = /^gate\.thresholds\.|coverage|mutation/i;
+
+const loosened = (key: string, before: number, after: number): boolean =>
+  limitKey.test(key) ? after > before : floorKey.test(key) && after < before;
+
+/** A numeric limit (max, budget, bound, breaker) went up, or a floor (mutation, coverage) went down. */
 export const thresholdRaise: Detector = (diff) =>
   found(
     2,
@@ -38,11 +44,18 @@ export const thresholdRaise: Detector = (diff) =>
         const before = numbers(yamlOf(baseOf(file)), "");
 
         return Array.from(numbers(yamlOf(headOf(file)), ""))
-          .filter(([key, value]) => limitKey.test(key) && value > (before.get(key) ?? value))
+          .filter(([key, value]) => loosened(key, before.get(key) ?? value, value))
           .map(([key]) => `${file.path} ${key}`);
       },
     ),
   );
+
+const flagged = (data: Tree): boolean =>
+  Option.contains(at(data, ["enabled"]), false) || Option.contains(at(data, ["disabled"]), true);
+
+const ruleDisabled = (file: DiffFile): boolean =>
+  baseName(file.path) === "rule.yaml" &&
+  (file.change === "deleted" || (!flagged(yamlOf(baseOf(file))) && flagged(yamlOf(headOf(file)))));
 
 /** A rule's `include` lost a glob, or a scope gained an `exclude`. */
 export const scopeNarrow: Detector = (diff) =>
@@ -51,6 +64,7 @@ export const scopeNarrow: Detector = (diff) =>
     "scope-narrow",
     filesWhere(diff, (path) => baseName(path) === "rule.yaml" || baseName(path) === "trellis.yaml")
       .filter((file) => {
+        if (ruleDisabled(file)) return true;
         const rule = baseName(file.path) === "rule.yaml";
         const includePath = rule ? ["scope", "include"] : ["rules", "dirs"];
         const excludePath = rule ? ["scope", "exclude"] : ["rules", "exclude"];

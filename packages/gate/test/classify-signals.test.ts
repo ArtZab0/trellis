@@ -69,6 +69,19 @@ describe("classify signals", () => {
     });
   }
 
+  it.each([
+    ["scope-narrow-disabled", true],
+    ["scope-narrow-removed", true],
+    ["threshold-lowered", true],
+    ["threshold-tightened", false],
+  ])("GATE-04 loosening fixture %s", (name, fires) => {
+    const names = detectSignals(diffOf(name), limits).map((finding) => finding.signal);
+
+    expect(names.some((signal) => signal === "scope-narrow" || signal === "threshold-raise")).toBe(
+      fires,
+    );
+  });
+
   it("GATE-04 no signal on a plain edit", () => {
     expect(detectSignals(diffOf("none"), limits)).toEqual([]);
   });
