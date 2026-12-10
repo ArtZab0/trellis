@@ -4,7 +4,7 @@ import { PolicyError, toSignedEntity, toTrustMaterial, Verifier } from "@sigstor
 import { Data, Effect, Schema } from "effect";
 import { Certificate } from "@trellis/schema";
 import { sha256Hex } from "./live/sha256.js";
-import type { DsseBundle } from "./signer.js";
+import { CERTIFICATE_PAYLOAD_TYPE, type DsseBundle } from "./signer.js";
 
 /** The signer is not the trusted identity (Fulcio SAN or OIDC issuer differ). */
 export class WrongIdentity extends Data.TaggedError("WrongIdentity")<{ readonly reason: string }> {}
@@ -15,7 +15,13 @@ export class DigestMismatch extends Data.TaggedError("DigestMismatch")<{
   readonly presented: string;
 }> {}
 
-/** The certificate is for a different commit than expected. */
+/** The DSSE envelope does not carry a Trellis certificate payload type. */
+export class WrongPayloadType extends Data.TaggedError("WrongPayloadType")<{
+  readonly expected: string;
+  readonly actual: string;
+}> {}
+
+/** The certificate is for a different commit or repo than expected. */
 export class SubjectMismatch extends Data.TaggedError("SubjectMismatch")<{
   readonly expected: string;
   readonly actual: string;
@@ -33,6 +39,7 @@ export type VerifyError =
   | WrongIdentity
   | DigestMismatch
   | SubjectMismatch
+  | WrongPayloadType
   | NoTlogEntry
   | InvalidSignature;
 
@@ -41,6 +48,8 @@ export interface VerifyOptions {
   readonly identity: { readonly subjectAlternativeName: string; readonly issuer: string };
   /** The commit the certificate must be for. */
   readonly commit: string;
+  /** The repository the certificate must be for. */
+  readonly repo: string;
   /** The certificate JSON presented next to the bundle. */
   readonly certificateJson: string;
   /** Sigstore trusted root JSON (public-good root from TUF, or a test root). */
@@ -48,7 +57,7 @@ export interface VerifyOptions {
 }
 
 const DsseBundleJson = Schema.Struct({
-  dsseEnvelope: Schema.Struct({ payload: Schema.String }),
+  dsseEnvelope: Schema.Struct({ payload: Schema.String, payloadType: Schema.String }),
   verificationMaterial: Schema.Struct({
     tlogEntries: Schema.optional(Schema.Array(Schema.Unknown)),
   }),
@@ -62,7 +71,7 @@ const runVerifier = (bundleJson: DsseBundle, options: VerifyOptions) =>
       const trust = toTrustMaterial(TrustedRoot.fromJSON(options.trustedRoot));
       const entity = toSignedEntity(bundleFromJSON(bundleJson));
 
-      new Verifier(trust).verify(entity, {
+      new Verifier(trust, { tlogThreshold: 1 }).verify(entity, {
         subjectAlternativeName: options.identity.subjectAlternativeName,
         extensions: { issuer: options.identity.issuer },
       });
@@ -97,6 +106,13 @@ export const verify = (
       return yield* new NoTlogEntry({ reason: "bundle has no Rekor entry" });
     }
 
+    if (shape.dsseEnvelope.payloadType !== CERTIFICATE_PAYLOAD_TYPE) {
+      return yield* new WrongPayloadType({
+        expected: CERTIFICATE_PAYLOAD_TYPE,
+        actual: shape.dsseEnvelope.payloadType,
+      });
+    }
+
     yield* runVerifier(bundleJson, options);
 
     const signed = Buffer.from(shape.dsseEnvelope.payload, "base64").toString("utf8");
@@ -112,6 +128,13 @@ export const verify = (
       return yield* new SubjectMismatch({
         expected: options.commit,
         actual: certificate.subject.commit,
+      });
+    }
+
+    if (certificate.subject.repo !== options.repo) {
+      return yield* new SubjectMismatch({
+        expected: options.repo,
+        actual: certificate.subject.repo,
       });
     }
 

@@ -19,6 +19,7 @@ const base: VerifyOptions = {
     issuer: "https://token.actions.githubusercontent.com",
   },
   commit: "a".repeat(40),
+  repo: "example/repo",
   certificateJson,
   trustedRoot: parse(read("root.json")),
 };
@@ -47,6 +48,33 @@ describe("verify (GATE-05)", () => {
         identity: { ...identity, issuer: "https://evil.example" },
       }),
     ).toBe("WrongIdentity");
+  });
+
+  it("matches the identity exactly (near misses fail)", async () => {
+    const { identity } = base;
+    const san = identity.subjectAlternativeName;
+    for (const subjectAlternativeName of [
+      san + "2",
+      san.replace("refs/heads/main", "refs/heads/dev"),
+    ]) {
+      expect(await tagOf(bundle, { identity: { ...identity, subjectAlternativeName } })).toBe(
+        "WrongIdentity",
+      );
+    }
+    expect(await tagOf(bundle, { identity: { ...identity, issuer: identity.issuer + "/" } })).toBe(
+      "WrongIdentity",
+    );
+  });
+
+  it("rejects a certificate for a different repo", async () => {
+    expect(await tagOf(bundle, { repo: "other/repo" })).toBe("SubjectMismatch");
+  });
+
+  it("rejects a wrong DSSE payload type", async () => {
+    const env = bundle["dsseEnvelope"] as object;
+    expect(await tagOf({ ...bundle, dsseEnvelope: { ...env, payloadType: "text/plain" } })).toBe(
+      "WrongPayloadType",
+    );
   });
 
   it("rejects modified certificate JSON", async () => {
