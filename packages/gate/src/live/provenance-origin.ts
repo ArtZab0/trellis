@@ -12,7 +12,9 @@ const originFor = (root: string, dir: string, file: string) =>
     const fs = yield* FileSystem.FileSystem;
     const path = dir === "." ? file : `${dir}/${file}`;
     const text = yield* fs.readFileString(`${root}/${path}`).pipe(Effect.orElseSucceed(() => ""));
-    const human = yield* lastChangeInConstitutionPr(root, path).pipe(Effect.orElseSucceed(() => false));
+    const human = yield* lastChangeInConstitutionPr(root, path).pipe(
+      Effect.orElseSucceed(() => false),
+    );
 
     // Spec-generated, external-suite and reference evidence is empty until those producers exist.
     return computeOrigin({
@@ -34,7 +36,10 @@ export const gitOriginOf = (root: string, dir: string) =>
       tool: "git",
       args: ["ls-files", "--", dir === "." ? "." : `${dir}/`],
       cwd: root,
-    }).pipe(Effect.map((result) => (result.exitCode === 0 ? result.stdout : "")), Effect.orElseSucceed(() => ""));
+    }).pipe(
+      Effect.map((result) => (result.exitCode === 0 ? result.stdout : "")),
+      Effect.orElseSucceed(() => ""),
+    );
 
     const prefix = dir === "." ? "" : `${dir}/`;
 

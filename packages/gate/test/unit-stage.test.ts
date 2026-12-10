@@ -82,7 +82,15 @@ describe("unit stage parsing", () => {
   it("passes a clean report and counts tests and files", async () => {
     const { outcome } = await run(() => ({ exitCode: 0, stdout: recordedPass, stderr: "" }));
 
-    expect(outcome.result).toEqual({ verdict: "pass", summary: { tests: 1, files: 1, "origin.implementer.count": 1, "origin.implementer.passed": 1 } });
+    expect(outcome.result).toEqual({
+      verdict: "pass",
+      summary: {
+        tests: 1,
+        files: 1,
+        "origin.implementer.count": 1,
+        "origin.implementer.passed": 1,
+      },
+    });
   });
 
   it("passes when one package has no test files but another ran tests", async () => {
@@ -94,7 +102,15 @@ describe("unit stage parsing", () => {
       stderr: "",
     }));
 
-    expect(outcome.result).toEqual({ verdict: "pass", summary: { tests: 1, files: 1, "origin.implementer.count": 1, "origin.implementer.passed": 1 } });
+    expect(outcome.result).toEqual({
+      verdict: "pass",
+      summary: {
+        tests: 1,
+        files: 1,
+        "origin.implementer.count": 1,
+        "origin.implementer.passed": 1,
+      },
+    });
   });
 
   it("fails when no test ran in the whole repo, even with exit 0", async () => {

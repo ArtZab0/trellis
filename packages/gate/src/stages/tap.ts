@@ -4,7 +4,9 @@ import { cleanText, firstLine, type Parsed, relativeTo, stripAnsi } from "./find
 type CheckOrigin = typeof CheckOriginSchema.Type;
 
 /** Tests seen and passed per origin; only origins with at least one test appear. */
-export type OriginCounts = Readonly<Partial<Record<CheckOrigin, { count: number; passed: number }>>>;
+export type OriginCounts = Readonly<
+  Partial<Record<CheckOrigin, { count: number; passed: number }>>
+>;
 
 /** Computed origin of a test file (repo-relative to the package dir); unknown files are implementer. */
 export type OriginOf = (file: string) => CheckOrigin;

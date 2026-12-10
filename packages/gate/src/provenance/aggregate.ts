@@ -32,7 +32,10 @@ export const checksOf = (summary: StageSummary): Checks => {
   }));
 
   const all = entries.reduce((sum, one) => sum + one.count, 0);
-  const independent = entries.reduce((sum, one) => sum + (isIndependent(one.origin) ? one.count : 0), 0);
+  const independent = entries.reduce(
+    (sum, one) => sum + (isIndependent(one.origin) ? one.count : 0),
+    0,
+  );
 
   return {
     byOrigin: {
@@ -41,7 +44,9 @@ export const checksOf = (summary: StageSummary): Checks => {
       reference: { count: 0, passed: 0 },
       human: { count: 0, passed: 0 },
       implementer: { count: 0, passed: 0 },
-      ...Object.fromEntries(entries.map((one) => [one.origin, { count: one.count, passed: one.passed }])),
+      ...Object.fromEntries(
+        entries.map((one) => [one.origin, { count: one.count, passed: one.passed }]),
+      ),
     },
     independentShare: all === 0 ? 0 : independent / all,
   };

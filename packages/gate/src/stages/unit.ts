@@ -31,18 +31,19 @@ export type OriginSource = (dir: string) => Effect.Effect<OriginOf, never, GateS
 const runPackage = (root: string, dir: string, source: OriginSource) =>
   Effect.flatMap(source(dir), (originOf) =>
     Effect.map(
-    runTool({ tool: "vitest", args: vitestArgs, cwd: dir === "." ? root : `${root}/${dir}` }),
-    (result): PackageRun => {
-      const parsed = parseTap(root, dir, result.stdout, originOf);
+      runTool({ tool: "vitest", args: vitestArgs, cwd: dir === "." ? root : `${root}/${dir}` }),
+      (result): PackageRun => {
+        const parsed = parseTap(root, dir, result.stdout, originOf);
 
-      return {
-        findings: judge(root, "vitest", result, parsed),
-        tests: parsed.tests,
-        files: parsed.files,
-        origins: parsed.origins,
-      };
-    },
-  ));
+        return {
+          findings: judge(root, "vitest", result, parsed),
+          tests: parsed.tests,
+          files: parsed.files,
+          origins: parsed.origins,
+        };
+      },
+    ),
+  );
 
 const total = (runs: ReadonlyArray<PackageRun>, key: "tests" | "files"): number =>
   runs.reduce((sum, run) => sum + run[key], 0);
